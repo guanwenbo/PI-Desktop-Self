@@ -1,0 +1,14 @@
+.github/workflows/release-windows.yml
+  h_b98c004121ae66 114-124
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "8baba974d3357643e973ee67d29f2c749dc3b3f9",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
