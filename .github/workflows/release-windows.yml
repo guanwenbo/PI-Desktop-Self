@@ -112,12 +112,10 @@ jobs:
         run: pnpm --filter @pi-desktop/desktop run dist:win -- --x64
 
       - name: Re-emit the NSIS update feed
-        # dist:win builds nsis, then zip, then portable, and electron-builder
-        # rewrites `latest.yml` on every run that supports updates. The zip run
-        # therefore leaves the feed pointing at `PI-Desktop-Portable-*.zip`,
-        # which the NSIS updater cannot install, and the portable run leaves it
-        # where the zip run put it. Rebuilding just the NSIS target is the
-        # smallest way to hand electron-updater the installer it expects.
+        # dist:win builds nsis, then zip, then portable, and more than one of
+        # those runs can rewrite `latest.yml`. Rebuilding the NSIS target last
+        # makes the feed name the installer electron-updater expects, whatever
+        # the other targets wrote before it.
         run: >-
           pnpm --filter @pi-desktop/desktop exec electron-builder
           --win nsis --x64 --publish never
@@ -128,14 +126,22 @@ jobs:
         # workflow exists to end.
         run: |
           set -euo pipefail
+          ls -la apps/desktop/release
           test -f apps/desktop/release/latest.yml
+          echo "--- latest.yml ---"
+          cat apps/desktop/release/latest.yml
           node --input-type=module - <<'NODE'
           import { readFile } from "node:fs/promises";
-          const feed = await readFile("apps/desktop/release/latest.yml", "utf8");
+          // electron-builder writes CRLF on Windows and a `test()` regex without
+          // the multiline flag anchors `$` at the end of the whole file, not the
+          // end of a line. Normalise both before matching.
+          const feed = (await readFile("apps/desktop/release/latest.yml", "utf8"))
+            .replaceAll("\r\n", "\n");
           const version = /^version:\s*(\S+)$/m.exec(feed)?.[1];
           if (!version) throw new Error("latest.yml carries no version");
-          if (!/\.exe$/.test(feed)) throw new Error("latest.yml names no installer");
-          console.log(`latest.yml: ${version}`);
+          const installer = /^path:\s*(\S+\.exe)$/m.exec(feed)?.[1];
+          if (!installer) throw new Error("latest.yml names no installer path");
+          console.log(`latest.yml: ${version} -> ${installer}`);
           NODE
 
       - name: Attach to the release
