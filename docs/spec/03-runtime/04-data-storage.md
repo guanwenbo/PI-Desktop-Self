@@ -447,7 +447,9 @@ Rules:
 - Writers append with flush + fsync (message durability ≈ WAL
   `synchronous=NORMAL`); full transcript rewrites (regenerate/edit, revision
   switch, import) go through a sibling temp file + atomic rename. A normal
-  context checkpoint is one appended line and never rewrites visible messages.
+  context checkpoint is one appended line and never rewrites visible messages;
+  a message update rewrites the file that way, but parses only the lines whose
+  bytes already carry the id and copies every other line through unchanged.
   A rewrite carries forward every checkpoint that is still valid against the
   rewritten messages, not just the newest one.
 - Ordering: the file is written **before** the DB index transaction. A crash
@@ -1656,11 +1658,16 @@ cached read is proportional to the requested page. Consequences:
   selected message line and verifies its ID before returning its position.
 - Reuse requires a matching identity and modification/change-time generation.
   Host-owned appends from that proven generation extend an in-memory prefix
-  incrementally. A lagging disk cache or an unknown change forces a rescan,
-  including an equal-length ID edit followed by append. A transcript rewrite
-  invalidates both in-memory and disk layouts
-  only after its atomic replacement succeeds; delete also removes both. Cache
-  invalidation stays in transcript rewrite/delete ownership, not the generic
+  incrementally, and a host-owned one-line message replacement corrects the
+  offsets of that prefix instead of discarding it: the message count cannot
+  change, so every offset behind the replaced line moves by exactly the length
+  difference. The correction applies only when the prefix covers the replaced
+  line, its recorded generation matches the file the write started from, and
+  exactly one line was replaced; anything else — a lagging disk cache, an unknown
+  change, an equal-length ID edit followed by append, more than one line — forces
+  a rescan. A full transcript rewrite still invalidates both in-memory and disk
+  layouts only after its atomic replacement succeeds; delete also removes both.
+  Cache invalidation stays in transcript rewrite/delete ownership, not the generic
   atomic-swap helper used by unrelated files.
 - A point read that finds an invalid indexed line boundary drops both cache
   layers, scans the complete transcript without consulting the disk cache, and

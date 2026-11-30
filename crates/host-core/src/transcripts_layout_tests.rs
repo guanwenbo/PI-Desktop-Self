@@ -1,7 +1,8 @@
 use super::*;
 use crate::transcripts::{
-    append_message, read_transcript_window_with_layout, remove_session_files, transcript_path,
-    update_message, write_transcript, MessageRecord,
+    append_compaction, append_message, append_tool_review_state,
+    read_transcript_window_with_layout, remove_session_files, transcript_path, update_message,
+    write_transcript, CompactionRecord, MessageRecord,
 };
 use serde_json::json;
 use tempfile::tempdir;
@@ -468,4 +469,135 @@ fn remove_session_files_cleans_up_layout_cache_and_tmp() {
     assert!(!layout.exists());
     assert!(!layout_tmp.exists());
     assert!(!legacy_tmp.exists());
+}
+
+/// Lines `scan_layout` read on this thread since the last call.
+fn scanned_lines() -> usize {
+    SCANNED_LINES.with(|lines| lines.replace(0))
+}
+
+fn large_messages() -> Vec<MessageRecord> {
+    let body = "中文🙂".repeat(800);
+    (0..120)
+        .map(|index| message(&format!("m{index}"), &body))
+        .collect()
+}
+
+#[test]
+fn updating_an_earlier_message_corrects_the_offsets_instead_of_rescanning() {
+    let dir = tempdir().unwrap();
+    let mut messages = large_messages();
+    seed_cache(dir.path(), &messages);
+    // A checkpoint and a review-state line behind the row that changes, so both
+    // kinds of offset have to move with it.
+    append_compaction(
+        dir.path(),
+        "layout-regression",
+        CREATED_AT,
+        &CompactionRecord {
+            id: "c1".into(),
+            summary: "checkpoint".into(),
+            first_kept_message_id: None,
+            through_message_id: "m119".into(),
+            tokens_before: 10,
+            provider_id: None,
+            model_id: None,
+            created_at: CREATED_AT.into(),
+            usage: None,
+            retained_tail: None,
+            details: None,
+        },
+    )
+    .unwrap();
+    append_tool_review_state(
+        dir.path(),
+        "layout-regression",
+        "m1",
+        "snapshot-1",
+        "approved",
+    )
+    .unwrap();
+
+    let before = session_layout(dir.path(), "layout-regression").unwrap();
+    assert_eq!(before.message_count(), messages.len());
+    assert_eq!(before.compaction_offsets.len(), 1);
+    assert_eq!(before.tool_review_state_offsets.len(), 1);
+
+    // Everything up to here is setup: what this write costs is measured from here.
+    scanned_lines();
+    messages[60] = message("m60", &format!("{}改", "中文🙂".repeat(800)));
+    assert!(update_message(dir.path(), "layout-regression", &messages[60]).unwrap());
+
+    // The offsets behind the rewritten row are corrected, not rediscovered: a
+    // rescan here is what used to make one metadata stamp cost two full passes
+    // over a session holding hundreds of MB.
+    assert_eq!(scanned_lines(), 0);
+    let after = session_layout(dir.path(), "layout-regression").unwrap();
+    let delta = after.file_len as i64 - before.file_len as i64;
+    assert!(delta > 0);
+    assert_eq!(after.message_count(), before.message_count());
+    assert_eq!(
+        fs::metadata(transcript_path(dir.path(), "layout-regression").unwrap())
+            .unwrap()
+            .len(),
+        after.file_len
+    );
+    assert_eq!(after.message_offsets[..60], before.message_offsets[..60]);
+    for (shifted, original) in after.message_offsets[61..]
+        .iter()
+        .zip(&before.message_offsets[61..])
+    {
+        assert_eq!(*shifted as i64, *original as i64 + delta);
+    }
+    assert_eq!(
+        after.compaction_offsets[0] as i64,
+        before.compaction_offsets[0] as i64 + delta
+    );
+    assert_eq!(
+        after.tool_review_state_offsets[0] as i64,
+        before.tool_review_state_offsets[0] as i64 + delta
+    );
+
+    let read = read_transcript_window_with_layout(dir.path(), "layout-regression", &after, 0, None)
+        .unwrap();
+    assert_messages(&read.messages, &messages);
+    assert_eq!(read.compactions.len(), 1);
+}
+
+#[test]
+fn a_splice_after_an_unnoticed_write_drops_the_offsets_instead_of_shifting_them() {
+    use std::io::Write;
+
+    let dir = tempdir().unwrap();
+    let mut messages = large_messages();
+    seed_cache(dir.path(), &messages);
+    let before = session_layout(dir.path(), "layout-regression").unwrap();
+    let path = transcript_path(dir.path(), "layout-regression").unwrap();
+
+    // A line this process did not write and did not prove: the cached prefix now
+    // describes a generation that is gone, so none of its offsets may be reused.
+    let line = "{\"type\":\"message\",\"id\":\"m120\",\"role\":\"user\",\"blocks\":[],\
+                \"createdAt\":\"2026-10-11T00:00:00.000Z\"}\n";
+    let mut file = fs::OpenOptions::new().append(true).open(&path).unwrap();
+    file.write_all(line.as_bytes()).unwrap();
+    file.sync_all().unwrap();
+
+    messages[60] = message("m60", &format!("{}改", "中文🙂".repeat(800)));
+    assert!(update_message(dir.path(), "layout-regression", &messages[60]).unwrap());
+    assert!(layout_cache()
+        .lock()
+        .unwrap()
+        .get(&layout_key(dir.path(), "layout-regression"))
+        .is_none());
+
+    let refreshed = session_layout(dir.path(), "layout-regression").unwrap();
+    assert_eq!(refreshed.message_count(), before.message_count() + 1);
+    let read =
+        read_transcript_window_with_layout(dir.path(), "layout-regression", &refreshed, 0, None)
+            .unwrap();
+    assert_eq!(read.messages.len(), messages.len() + 1);
+    assert_eq!(
+        read.messages[60].blocks[0]["text"].as_str(),
+        messages[60].blocks[0]["text"].as_str()
+    );
 }
