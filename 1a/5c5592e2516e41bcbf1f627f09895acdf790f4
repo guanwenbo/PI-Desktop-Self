@@ -1,0 +1,16 @@
+docs/release-self-signed-macos.md
+  h_b98c004121ae66 119-123
+scripts/release-self-signed.sh
+  h_b98c004121ae66 85-88,90-96,98-106
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "1a5c5592e2516e41bcbf1f627f09895acdf790f4",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
