@@ -1,0 +1,149 @@
+# Windows installers for a fork release
+#
+# This fork has no Apple Developer ID, so macOS artifacts are cut locally with
+# `scripts/release-self-signed.sh` (see docs/release-self-signed-macos.md). That
+# script only knows how to package and publish the macOS lane, which is why
+# releases up to v0.27.5 carried `latest-mac.yml` and nothing else: Windows
+# users had no installer for any version this fork shipped, and the in-app
+# updater on Windows had no `latest.yml` to read.
+#
+# This workflow fills that lane. It builds the Windows x64 installers on a
+# hosted Windows runner — the Rust sidecar has to be a real win32 executable,
+# so it cannot be produced on the release machine — and attaches them, with the
+# electron-updater feed, to the release the macOS lane already published.
+#
+# Trigger: automatically when a release is published, or by hand for a version
+# whose installers are missing or need rebuilding.
+
+name: Release Windows
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to build and attach to (for example v0.27.6)"
+        required: true
+        type: string
+      upload:
+        description: "Attach the artifacts to that release"
+        required: false
+        default: true
+        type: boolean
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-windows-${{ github.event.release.tag_name || inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  windows:
+    name: Windows x64 installers
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    env:
+      RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.release.tag_name || inputs.tag }}
+          fetch-depth: 0
+
+      - name: Compare release tag with apps/desktop/package.json
+        # Same gate the tag lane uses: the artifacts must be built from the
+        # tree whose version they claim.
+        run: |
+          set -euo pipefail
+          tag_version="${RELEASE_TAG#v}"
+          app_version="$(node -p "require('./apps/desktop/package.json').version")"
+          if [ "$tag_version" != "$app_version" ]; then
+            echo "::error::Release $RELEASE_TAG does not match apps/desktop/package.json version $app_version."
+            exit 1
+          fi
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          # Match the Node that Electron 43 bundles (24.18).
+          node-version: 24
+          cache: pnpm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Prepare package inputs
+        # Mirrors release.yml: build host-core with --locked so a drifted
+        # Cargo.lock fails here instead of being silently rewritten by the
+        # desktop `build:host-release` script, which does not pass --locked.
+        run: |
+          set -euo pipefail
+          cargo build --release --locked -p host-core &
+          host_build_pid=$!
+          trap 'kill "$host_build_pid" 2>/dev/null || true' EXIT
+
+          pnpm install --frozen-lockfile
+          pnpm --filter '@pi-desktop/desktop^...' --fail-if-no-match build
+
+          wait "$host_build_pid"
+          trap - EXIT
+
+      - name: Build Windows installers
+        # dist:win runs electron-builder three times (nsis, zip, portable) with
+        # --publish never: the attach step below owns the release, and a
+        # builder-published release would not match the macOS lane's tag.
+        run: pnpm --filter @pi-desktop/desktop run dist:win -- --x64
+
+      - name: Verify the Windows update feed
+        # electron-updater on Windows reads `latest.yml`. A release without it
+        # installs once and then never updates, which is the state this
+        # workflow exists to end.
+        run: |
+          set -euo pipefail
+          test -f apps/desktop/release/latest.yml
+          node --input-type=module - <<'NODE'
+          import { readFile } from "node:fs/promises";
+          const feed = await readFile("apps/desktop/release/latest.yml", "utf8");
+          const version = /^version:\s*(\S+)$/m.exec(feed)?.[1];
+          if (!version) throw new Error("latest.yml carries no version");
+          if (!/\.exe$/.test(feed)) throw new Error("latest.yml names no installer");
+          console.log(`latest.yml: ${version}`);
+          NODE
+
+      - name: Attach to the release
+        if: github.event_name == 'release' || inputs.upload
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          files=(
+            apps/desktop/release/*.exe
+            apps/desktop/release/*.exe.blockmap
+            apps/desktop/release/*.zip
+            apps/desktop/release/latest.yml
+          )
+          if [ ${#files[@]} -eq 0 ]; then
+            echo "::error::No Windows artifacts were produced."
+            exit 1
+          fi
+          gh release upload "$RELEASE_TAG" "${files[@]}" --repo "${{ github.repository }}" --clobber
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: pi-desktop-windows-x64
+          if-no-files-found: error
+          retention-days: 14
+          path: |
+            apps/desktop/release/*.exe
+            apps/desktop/release/*.exe.blockmap
+            apps/desktop/release/*.zip
+            apps/desktop/release/latest.yml
