@@ -82,8 +82,28 @@ fi
 log "bumping the workspace to $VERSION"
 # The upstream 9-locale changelog + README gate is upstream release discipline;
 # this fork releases from code, so it is skipped deliberately here.
+# The rewritten files are the difference the bump makes to the tree, so an
+# unrelated edit that was already there is not swept into the release commit.
+# Plain string comparison, not `mapfile`: macOS ships bash 3.2.
+dirty_before="$(git status --porcelain | cut -c4-)"
 RELEASE_DOCS_CHECK=0 node "$SCRIPT_DIR/release.mjs" "$VERSION" --skip-docs-check
+BUMP_PATHS=()
+while IFS= read -r path; do
+  [[ -n "$path" ]] || continue
+  if ! printf '%s\n' "$dirty_before" | grep -qxF -- "$path"; then
+    BUMP_PATHS+=("$path")
+  fi
+done < <(git status --porcelain | cut -c4-)
 
+# Commit the bump before anything is tagged. `release.mjs` only rewrites the
+# version files, so tagging straight after it put the *previous* version inside
+# the tag: the artifacts shipped $VERSION while `git show <tag>:package.json`
+# still said the old one, and the Windows lane refused to build against it.
+if [[ ${#BUMP_PATHS[@]} -gt 0 ]]; then
+  log "committing the version bump"
+  git add -- "${BUMP_PATHS[@]}"
+  git commit -m "chore(release): $TAG_NAME" -- "${BUMP_PATHS[@]}"
+fi
 export PATH="$HOME/.cargo/bin:$PATH"
 command -v cargo >/dev/null || die "cargo not found; install Rust from https://rustup.rs"
 

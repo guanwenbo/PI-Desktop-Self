@@ -116,6 +116,11 @@ Partial runs:
 `.blockmap` files, and `latest-mac.yml`. The ZIP is what the in-app updater
 downloads; the DMG is what people install manually the first time.
 
+The script commits the version bump before it tags. `release.mjs` only rewrites
+the version files, so tagging straight after it left the *previous* version
+inside the tag while the artifacts shipped the new one; the Windows lane reads
+`package.json` from the tag and refuses to build against that mismatch.
+
 ### What publishes the Windows installers
 
 `release-self-signed.sh` only knows the macOS lane, so the release it creates
