@@ -31,6 +31,10 @@ on:
         required: false
         default: true
         type: boolean
+      source_ref:
+        description: "Commit or branch to build from when the tag itself predates its version bump (defaults to the tag)"
+        required: false
+        type: string
 
 permissions:
   contents: write
@@ -49,21 +53,27 @@ jobs:
         shell: bash
     env:
       RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      SOURCE_REF: ${{ inputs.source_ref || github.event.release.tag_name || inputs.tag }}
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ github.event.release.tag_name || inputs.tag }}
+          ref: ${{ inputs.source_ref || github.event.release.tag_name || inputs.tag }}
           fetch-depth: 0
 
       - name: Compare release tag with apps/desktop/package.json
-        # Same gate the tag lane uses: the artifacts must be built from the
-        # tree whose version they claim.
+        # The artifact carries the version in the tree it was built from, so the
+        # tree has to declare the release it is attached to. It is not required
+        # to be the tagged commit itself: `release-self-signed.sh` packages the
+        # bumped working tree and tags the commit it is on, which leaves an
+        # older `package.json` inside the tag. `source_ref` names the commit that
+        # carries the bump for those versions.
         run: |
           set -euo pipefail
           tag_version="${RELEASE_TAG#v}"
           app_version="$(node -p "require('./apps/desktop/package.json').version")"
           if [ "$tag_version" != "$app_version" ]; then
-            echo "::error::Release $RELEASE_TAG does not match apps/desktop/package.json version $app_version."
+            echo "::error::Building $RELEASE_TAG from $SOURCE_REF yields apps/desktop/package.json $app_version."
+            echo "Pass source_ref=<commit> whose package.json version is $tag_version."
             exit 1
           fi
 
