@@ -116,6 +116,30 @@ Partial runs:
 `.blockmap` files, and `latest-mac.yml`. The ZIP is what the in-app updater
 downloads; the DMG is what people install manually the first time.
 
+### What publishes the Windows installers
+
+`release-self-signed.sh` only knows the macOS lane, so the release it creates
+carries `latest-mac.yml` and nothing else. That is why every release of this
+fork up to 0.27.5 had no Windows installer and no `latest.yml` feed for
+`electron-updater` to read.
+
+`.github/workflows/release-windows.yml` fills that lane. It runs when the
+release is published, or on demand for a version whose installers are missing:
+
+```bash
+gh workflow run release-windows.yml -f tag=v0.27.5
+```
+
+It builds on `windows-latest` because the Rust sidecar has to be a real win32
+binary, runs `dist:win` (NSIS installer, ZIP, portable EXE), asserts that
+`latest.yml` exists and names an installer, then attaches every artifact to the
+same release. The macOS script stays macOS-only on purpose: it cannot produce a
+Windows sidecar.
+
+Windows builds are unsigned, so installing or updating shows a SmartScreen
+warning. A code-signing certificate can be added later without touching this
+workflow; `electron-updater` would then also verify the publisher name.
+
 ## Installing on another machine
 
 One command downloads, verifies and installs:
