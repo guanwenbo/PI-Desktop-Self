@@ -1356,7 +1356,7 @@ fn swap_into_place(tmp: &Path, path: &Path) -> Result<()> {
     Ok(())
 }
 
-/// Rewrite exactly one message line, copying every other line through
+/// Replace the message line carrying `record`, copying every other line through
 /// verbatim. Returns false when the id is not in the file.
 ///
 /// The file is re-read here instead of being handed in by the caller, so a line
@@ -1364,22 +1364,28 @@ fn swap_into_place(tmp: &Path, path: &Path) -> Result<()> {
 /// difference that matters: a metadata stamp must never cost the transcript its
 /// newest messages the way a full `write_transcript` from a stale snapshot does.
 ///
-/// Still O(history), deliberately. Appending the replacement instead — which the
-/// reader's last-write-wins dedupe resolves correctly for *content* — moves the
-/// message's line to the end of the file, and every window in the read path is
-/// expressed in physical line coordinates: `find_message_position` returns the
-/// last physical occurrence and `get_session_with_options` centres
-/// `messageAround` on it. A search jump to an updated message would then open on
-/// the tail of the session instead of its neighbourhood. Making the replace
-/// cheap needs the window coordinates to become deduplicated-logical first; that
-/// is a read-path change, not a write-path one. It costs 4.5 ms at 1.3 MB,
-/// 27.1 ms at 21 MB and about 1.3 s at 1 GB.
+/// Still O(history) in bytes moved, deliberately. Appending the replacement
+/// instead — which the reader's last-write-wins dedupe resolves correctly for
+/// *content* — moves the message's line to the end of the file, and every window
+/// in the read path is expressed in physical line coordinates:
+/// `find_message_position` returns the last physical occurrence and
+/// `get_session_with_options` centres `messageAround` on it. A search jump to an
+/// updated message would then open on the tail of the session instead of its
+/// neighbourhood, and a page boundary falling between the two copies would show
+/// the same message twice. Making the replace cheap needs the window coordinates
+/// to become deduplicated-logical first; that is a read-path change, not a
+/// write-path one.
+///
+/// What does not have to be paid twice is the work around the copy. Only a line
+/// whose bytes already contain the id is parsed, and the transcript's layout is
+/// corrected by the length difference afterwards instead of being thrown away.
+/// Both used to be the larger half of this path on a session holding hundreds of
+/// MB: a full JSON parse of every line here, then a full rescan of the same bytes
+/// by the next window read.
 ///
 /// One pass is skipped because it only ever costs work: a replacement identical
 /// to the line already stored leaves the file untouched instead of rewriting the
-/// whole transcript. That is the shape of a retried metadata stamp, and it turns
-/// a 3.9 ms rewrite into a 1.0 ms read at 1.3 MB and a 25 ms one into 19 ms at
-/// 21 MB, measured against the always-rewrite splice on the same fixture.
+/// whole transcript. That is the shape of a retried metadata stamp.
 pub fn update_message(data_dir: &Path, session_id: &str, record: &MessageRecord) -> Result<bool> {
     let path = transcript_path(data_dir, session_id)?;
     if binary_migration::prepare(&path, Some(&header_line(session_id, &record.created_at)?))? {
@@ -1401,61 +1407,124 @@ pub fn update_message(data_dir: &Path, session_id: &str, record: &MessageRecord)
     }
     #[cfg(test)]
     WHOLE_FILE_READS.with(|reads| reads.set(reads.get() + 1));
-    let raw = match fs::read(&path) {
-        Ok(bytes) => match String::from_utf8(bytes) {
-            Ok(raw) => raw,
-            // A crash mid-append can tear a multi-byte character in the tail.
-            // Every reader in this file tolerates that (`read_line_tolerant`)
-            // and `append_line` repairs the tail on the next append, so an
-            // update must not be the one path that answers InvalidData for it.
-            Err(error) => {
-                let bytes = error.into_bytes();
-                String::from_utf8_lossy(&bytes).into_owned()
-            }
-        },
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(false),
-        Err(e) => return Err(e).with_context(|| format!("read {}", path.display())),
+    // The generation this write starts from: the layout may only keep its offsets
+    // across the swap while it can still be proven to describe this file.
+    let before = match fs::metadata(&path) {
+        Ok(metadata) => metadata,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(false),
+        Err(error) => return Err(error).with_context(|| format!("stat {}", path.display())),
     };
-    let tmp = path.with_extension("jsonl.tmp");
-    let mut rewrote = false;
-    let mut carries_target = false;
+    let before_stamp = layout::modification_stamp(&path, &before);
+    let (start, delta, count) = match splice_message_lines(&path, &replacement, &record.id)? {
+        LineSplice::Absent => return Ok(false),
+        LineSplice::Unchanged => return Ok(true),
+        LineSplice::Replaced {
+            start,
+            delta,
+            count,
+        } => (start, delta, count),
+    };
+    binary_integrity::invalidate(&path);
+    // One line replaced by one line leaves the message count alone: every offset
+    // behind the replacement moves by exactly the length difference. The swap
+    // gave the file a new identity, so a layout that cannot be proven to describe
+    // this write's input is dropped the way it always was — and that drop is what
+    // costs the next window read a rescan of the whole history.
+    if count != 1
+        || !layout::note_splice(&path, start, delta, before.len(), before_stamp.as_deref())
     {
-        let file = File::create(&tmp)?;
-        let mut writer = BufWriter::new(file);
-        for line in raw.lines() {
-            let trimmed = line.trim();
-            let is_target = !trimmed.is_empty()
-                && serde_json::from_str::<Value>(trimmed).is_ok_and(|value| {
-                    value.get("type").and_then(Value::as_str) == Some("message")
-                        && value.get("id").and_then(Value::as_str) == Some(record.id.as_str())
-                });
-            if is_target {
-                carries_target = true;
+        layout::invalidate(data_dir, session_id);
+    }
+    Ok(true)
+}
+
+/// What a transcript rewrite found for the record it was given.
+enum LineSplice {
+    /// No line carries the id.
+    Absent,
+    /// Every line carrying the id already holds exactly this record.
+    Unchanged,
+    /// `count` lines carried the id; `start` is the first one's byte offset and
+    /// `delta` the net length change of the rewrite.
+    Replaced {
+        start: u64,
+        delta: i64,
+        count: usize,
+    },
+}
+
+/// Copy the transcript through a temp file, substituting `replacement` for every
+/// line that carries `id`, and swap the result in.
+///
+/// A retried append can leave the same id on two lines, and keep-last dedupe
+/// means each of them decides the message, so every copy is substituted. The
+/// bytes of every other line are copied as they are, which also leaves a torn
+/// tail for the next append to terminate exactly as it found it.
+fn splice_message_lines(path: &Path, replacement: &str, id: &str) -> Result<LineSplice> {
+    let tmp = path.with_extension("jsonl.tmp");
+    let verbatim = is_json_verbatim(id);
+    let replacement_len = replacement.len() as u64 + 1;
+    let (start, delta, count) = {
+        let mut reader =
+            BufReader::new(File::open(path).with_context(|| format!("read {}", path.display()))?);
+        let mut writer = BufWriter::new(File::create(&tmp)?);
+        let mut raw = Vec::new();
+        let mut line = String::new();
+        let mut offset = 0u64;
+        let mut replaced: Option<(u64, i64, usize)> = None;
+        let mut carries = false;
+        loop {
+            let (read, invalid_utf8) = read_line_tolerant(&mut reader, &mut raw, &mut line)?;
+            if read == 0 {
+                break;
             }
-            if is_target && line != replacement {
-                // A retried append can leave the same id on two lines; keep-last
-                // dedupe means every copy has to carry the new metadata.
-                writer.write_all(replacement.as_bytes())?;
-                rewrote = true;
-            } else {
-                writer.write_all(line.as_bytes())?;
+            let line_start = offset;
+            offset += read as u64;
+            // The line's bytes as they are on disk: `line` is a lossy view of a
+            // torn tail, and `raw` still holds its original bytes.
+            let written: &[u8] = if invalid_utf8 { &raw } else { line.as_bytes() };
+            // The id is opaque, so only a line whose bytes already contain it can
+            // be the target: serde would otherwise walk every byte of every tool
+            // payload in the history just to reject the line.
+            let target = (!verbatim || line.contains(id)) && line_carries(&line, id);
+            if !target {
+                writer.write_all(written)?;
+                continue;
             }
+            carries = true;
+            if line.trim_end_matches(['\r', '\n']) == replacement {
+                writer.write_all(written)?;
+                continue;
+            }
+            writer.write_all(replacement.as_bytes())?;
             writer.write_all(b"\n")?;
+            let line_delta = replacement_len as i64 - read as i64;
+            replaced = Some(match replaced {
+                Some((first, total, lines)) => (first, total + line_delta, lines + 1),
+                None => (line_start, line_delta, 1),
+            });
         }
         writer.flush()?;
-        if !rewrote {
+        let Some(replaced) = replaced else {
             // Nothing to swap in: the id is absent, or every copy already
             // carries exactly this metadata. Leave the live transcript alone.
             drop(writer);
             let _ = fs::remove_file(&tmp);
-            return Ok(carries_target);
-        }
+            return Ok(if carries {
+                LineSplice::Unchanged
+            } else {
+                LineSplice::Absent
+            });
+        };
         writer.get_ref().sync_data()?;
-    }
-    swap_into_place(&tmp, &path)?;
-    binary_integrity::invalidate(&path);
-    layout::invalidate(data_dir, session_id);
-    Ok(true)
+        replaced
+    };
+    swap_into_place(&tmp, path)?;
+    Ok(LineSplice::Replaced {
+        start,
+        delta,
+        count,
+    })
 }
 
 /// The file's last line, if it can be read on its own. `None` means the file is
@@ -2392,6 +2461,92 @@ mod tests {
         let after = read_transcript(dir.path(), "s1").unwrap();
         assert_eq!(after.len(), 2);
         assert_eq!(after[1].id, "m2");
+    }
+
+    #[test]
+    fn update_message_replaces_every_copy_of_a_retried_append() {
+        let dir = tempdir().unwrap();
+        append_message(
+            dir.path(),
+            "s1",
+            "2026-07-26T00:00:00Z",
+            &record("m1", "first"),
+        )
+        .unwrap();
+        append_message(
+            dir.path(),
+            "s1",
+            "2026-07-26T00:00:00Z",
+            &record("m2", "second"),
+        )
+        .unwrap();
+        // A retried append keeps the same id on two lines; keep-last dedupe means
+        // every copy has to carry the new metadata.
+        append_message(
+            dir.path(),
+            "s1",
+            "2026-07-26T00:00:00Z",
+            &record("m1", "first"),
+        )
+        .unwrap();
+        append_message(
+            dir.path(),
+            "s1",
+            "2026-07-26T00:00:00Z",
+            &record("m3", "third"),
+        )
+        .unwrap();
+
+        let mut updated = record("m1", "settled");
+        updated.role = "assistant".into();
+        assert!(update_message(dir.path(), "s1", &updated).unwrap());
+
+        let path = transcript_path(dir.path(), "s1").unwrap();
+        let raw = fs::read_to_string(&path).unwrap();
+        assert_eq!(raw.matches("\"settled\"").count(), 2);
+        assert!(!raw.contains("\"first\""));
+        // The file keeps four lines: both copies of the id stay where they are and
+        // each of them carries the new metadata. Collapsing them into one message
+        // is the session read's job, not this write's.
+        let loaded = read_transcript(dir.path(), "s1").unwrap();
+        assert_eq!(
+            loaded.iter().map(|m| m.id.as_str()).collect::<Vec<_>>(),
+            ["m1", "m2", "m1", "m3"]
+        );
+        for copy in loaded.iter().filter(|message| message.id == "m1") {
+            assert_eq!(copy.role, "assistant");
+            assert_eq!(copy.blocks[0]["text"].as_str(), Some("settled"));
+        }
+    }
+
+    #[test]
+    fn update_message_leaves_every_other_line_byte_identical() {
+        let dir = tempdir().unwrap();
+        let body = "before ".to_string() + &"🙂中文".repeat(400);
+        let messages = vec![
+            record("m1", "one"),
+            record("m2", &body),
+            record("m3", "three"),
+        ];
+        for message in &messages {
+            append_message(dir.path(), "s1", "2026-07-26T00:00:00Z", message).unwrap();
+        }
+        let path = transcript_path(dir.path(), "s1").unwrap();
+        let before = fs::read_to_string(&path).unwrap();
+        let mut updated = record("m2", "settled");
+        updated.role = "assistant".into();
+        assert!(update_message(dir.path(), "s1", &updated).unwrap());
+        let after = fs::read_to_string(&path).unwrap();
+
+        // The header and every line but the target survive byte for byte.
+        let before_lines: Vec<&str> = before.lines().collect();
+        let after_lines: Vec<&str> = after.lines().collect();
+        assert_eq!(before_lines.len(), after_lines.len());
+        assert_eq!(before_lines[0], after_lines[0]);
+        assert_eq!(before_lines[1], after_lines[1]);
+        assert_ne!(before_lines[2], after_lines[2]);
+        assert_eq!(before_lines[3], after_lines[3]);
+        assert!(after.ends_with('\n'));
     }
 
     #[test]

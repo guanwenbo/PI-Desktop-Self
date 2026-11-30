@@ -195,6 +195,96 @@ pub(super) fn note_append(path: &Path, before: &fs::Metadata, before_stamp: Opti
     }
 }
 
+/// Correct a cached prefix across the one-line replacement this writer just made.
+///
+/// A message update substitutes one line for another, so the message count does
+/// not move and every offset behind the replacement shifts by exactly the length
+/// difference. Keeping those offsets is what stops the update from also costing
+/// the next window read a rescan of the whole history — on a session holding
+/// hundreds of MB, two full passes over the same bytes for one metadata stamp.
+///
+/// Returns false when the cache cannot be proven to describe the file this write
+/// started from; the caller then invalidates instead of trusting a guess. The swap
+/// leaves the transcript with a new identity, so the persisted cache is rewritten
+/// for it rather than left to be rejected on the next start.
+pub(super) fn note_splice(
+    path: &Path,
+    replace_at: u64,
+    delta: i64,
+    before_len: u64,
+    before_stamp: Option<&str>,
+) -> bool {
+    let Some((data_dir, session_id)) = path.parent().and_then(Path::parent).zip(
+        path.file_name()
+            .and_then(|name| name.to_str())
+            .and_then(|name| name.strip_suffix(".jsonl")),
+    ) else {
+        return false;
+    };
+    let Ok(mut guard) = layout_cache().lock() else {
+        return false;
+    };
+    let Some(layout) = guard.get_mut(&layout_key(data_dir, session_id)) else {
+        return false;
+    };
+    // The cache may describe only a prefix of the file — an append extends the
+    // generation proof without rescanning — and a splice inside that prefix still
+    // moves every offset the prefix holds. What it may not describe is a
+    // different generation: an unmatched stamp means another writer reached the
+    // file last, and then no offset here is a fact.
+    if before_stamp.is_none()
+        || layout.modification_stamp.as_deref() != before_stamp
+        || layout.file_len > before_len
+        || replace_at >= layout.file_len
+    {
+        return false;
+    }
+    let mut shifted = true;
+    for offsets in [
+        &mut layout.message_offsets,
+        &mut layout.compaction_offsets,
+        &mut layout.tool_review_state_offsets,
+    ] {
+        for offset in offsets.iter_mut().filter(|offset| **offset > replace_at) {
+            let target = i128::from(*offset) + i128::from(delta);
+            match u64::try_from(target) {
+                Ok(shifted_offset) if shifted_offset > replace_at => *offset = shifted_offset,
+                _ => shifted = false,
+            }
+        }
+    }
+    let after = match fs::metadata(path) {
+        Ok(metadata) => metadata,
+        Err(error) => {
+            tracing::warn!(%error, "failed to refresh transcript layout generation after splice");
+            layout.modification_stamp = None;
+            return false;
+        }
+    };
+    // The file must be exactly the length the splice predicted. Anything else
+    // means another writer reached it first, and no offset here is a fact.
+    let prefix_end = i128::from(layout.file_len) + i128::from(delta);
+    if !shifted || i128::from(after.len()) != i128::from(before_len) + i128::from(delta) {
+        layout.modification_stamp = None;
+        return false;
+    }
+    let Ok(prefix_end) = u64::try_from(prefix_end) else {
+        layout.modification_stamp = None;
+        return false;
+    };
+    layout.file_len = prefix_end;
+    layout.identity = file_identity(path, &after);
+    layout.modification_stamp = modification_stamp(path, &after);
+    let spliced = layout.clone();
+    drop(guard);
+    if let Err(error) = store_layout_cache(data_dir, session_id, &spliced) {
+        // The in-process offsets are already correct; only a later cold start
+        // pays a rescan for this.
+        tracing::warn!(%error, "failed to persist transcript layout cache after splice");
+    }
+    true
+}
+
 fn layout_cache_path(data_dir: &Path, session_id: &str) -> Result<PathBuf> {
     Ok(transcript_path(data_dir, session_id)?.with_extension("jsonl.layout"))
 }
