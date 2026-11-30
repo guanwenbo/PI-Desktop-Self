@@ -2,6 +2,34 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const trEntries: ChangelogEntry[] = [
   {
+    version: "0.27.5",
+    date: "2026-11-30",
+    highlights: [
+      "Uzun bir oturumda daha eski bir iletinin düzenlenmesi artık uygulamayı dondurmuyor: transkript satır satır ayrıştırılıp baştan yazılmıyor ve atılan konumlar bir sonraki okumayı tüm oturumu taramaya zorlamıyor.",
+    ],
+  },
+  {
+    version: "0.27.4",
+    date: "2026-11-25",
+    highlights: [
+      "Satır içi görseller baytlarının gerçekten taşıdığı ortam türüyle gönderiliyor; uzantısı kodlamasıyla uyuşmayan bir görsel artık sağlayıcı tarafından reddedilmiyor ve yanlış biçimde okunmuyor.",
+    ],
+  },
+  {
+    version: "0.27.3",
+    date: "2026-11-25",
+    highlights: [
+      "Yapıştırılan görseller artık PNG olarak etiketlenmek yerine gerçek kodlamalarıyla saklanıyor, böylece yeniden açıldığında kendi biçimlerinde görünüyor.",
+    ],
+  },
+  {
+    version: "0.27.2",
+    date: "2026-11-23",
+    highlights: [
+      "Eşzamanlılık sınırına ulaşıldığı için bir istek reddedildiğinde, mesaj artık hangi delegasyonların çalıştığını söylüyor; bunları oturumda aramanız gerekmiyor.",
+    ],
+  },
+  {
     version: "0.27.1",
     highlights: [
       "Tarayıcı açıkken çalışma panelini yeniden boyutlandırmak yine akıcı: ayırıcı tüm genişliği boyunca tutulabiliyor ve web sayfası boş bir şerit bırakıp geride kalmak yerine panel kenarını hemen izliyor.",
@@ -16,6 +44,66 @@ export const trEntries: ChangelogEntry[] = [
       "Alt ajanın tamamlanma raporu sıradaki normal iletilerin arkasında beklemek yerine öne geçer.",
       "Oturum işbirliği çalışan eşzamanlılığı yapılandırılabilir; varsayılan olarak üst oturum başına dört, eklenti başına on altıdır.",
       "Belgeler yinelenen Çince kopyayı kaldırır, ADR ve spec iskeletini korur.",
+    ],
+  },
+  {
+    version: "0.26.6",
+    date: "2026-11-19",
+    highlights: [
+      "Bir sonraki tur başladığında tamamlanmış Todo kontrol listesini temizleyin, böylece biten liste yeni işin yanında durmaya devam etmesin.",
+    ],
+  },
+  {
+    version: "0.26.5",
+    date: "2026-11-19",
+    highlights: [
+      "Kenar çubuğunda proje başına bir yerine beş oturum gösterin.",
+    ],
+  },
+  {
+    version: "0.26.4",
+    date: "2026-11-18",
+    highlights: [
+      "Her soru seçeneğinin sonucunu belirtmesini zorunlu kılın ve seçeneklerinde sonuç bulunmayan bir soruyu reddedin.",
+      "Hiçbir seçenek uymadığında soruyu yanıtlamak yerine aracıya geri verin.",
+      "Soru kararını ana makine giriş yolundan geçirin, böylece bekleyen bir soru onu soran turu sürdürsün.",
+    ],
+  },
+  {
+    version: "0.26.3",
+    date: "2026-11-18",
+    highlights: [
+      "Karar vermeden önce her seçeneğin sonucunu yanında okuyun ve reddettiğinizde kimin karar verdiğini söyleyin.",
+      "Bir soru seçeneğinin sonuç taşımasını sağlayın ve reddine bir sonuç durumu atayın.",
+    ],
+  },
+  {
+    version: "0.26.2",
+    date: "2026-11-17",
+    highlights: [
+      "SessionSearch ile oturumlar arasında geçmiş işlerde arama yapın.",
+      "Aşırı büyük eklenti ve MCP araç sonuçlarını scratch alanına taşırın ve bir özetten önce aşırı büyük eski sonuçları budayın, böylece büyük bir araç çıktısı konuşmayı dışarı itemesin.",
+      "Devredilmiş bir alt aracıdan başlatılan zamanlanmış otomasyonları reddedin.",
+      "Aynı araç tekrarlandığında, bir döngü bir tur daha harcamadan önce bilgilendirici bir hatırlatma alın.",
+      "Task açıklamasında orkestrasyon sözlüğünü adlandırın, böylece devretme araçların kullandığı terimlerle anlatılsın.",
+    ],
+  },
+  {
+    version: "0.26.1",
+    date: "2026-11-17",
+    highlights: [
+      "Reddedilen bir thinking imzasını yerinde onarın ve bir reddin ardından sonraki thinking bloklarını bırakın, böylece imza hatasına takılan tur başarısız olmak yerine devam etsin.",
+    ],
+  },
+  {
+    version: "0.24.0",
+    date: "2026-11-13",
+    highlights: [
+      "Kayıtlı barındırılan arama yeniden oynatımı bozuk olduğunda oturumu kullanılabilir tutun: sonraki tüm turların başarısız olması yerine o yeniden oynatımı bırakın.",
+      "İstem akış başlamadan reddedildiğinde, istemi sonuçsuz bırakmak yerine güvenli hata nedeniyle birlikte kalıcı bir asistan hata satırı gösterin.",
+      "Sabitlenmiş bağlam penceresini tek tıkla kataloğa döndürün, böylece yanlış bir sabitleme bağlam sıkıştırmayı sessizce devre dışı bırakmasın.",
+      "Bir görselin baytları okunabilir bir PNG, JPEG, GIF veya WebP değilse onu model isteğinin dışında tutun, sağlayıcının reddettiği bir isteği yeniden oynatmak yerine.",
+      "Yayınlanmış bir derlemeyi, bu çatalın kendi kimliğiyle imzalanmış tek bir doğrulanmış komutla yükleyin veya yükseltin.",
     ],
   },
   {
@@ -194,7 +282,6 @@ export const trEntries: ChangelogEntry[] = [
       "Üretim bağımlılıkları artık yamalanmış brace-expansion ve js-yaml sürümlerini çözümlüyor.",
     ],
   },
-
   {
     "version": "0.16.0",
     "date": "2026-10-02",
@@ -227,7 +314,6 @@ export const trEntries: ChangelogEntry[] = [
       "Renderer'ı yeniden yüklemek bir oturumun bekleyen onay ve soru kartlarını korur.",
     ],
   },
-
   {
     "version": "0.15.10",
     "date": "2026-09-28",
@@ -235,7 +321,6 @@ export const trEntries: ChangelogEntry[] = [
       "Eklenti pazarı artık eklentileri alfabetik sıra yerine rastgele sırada gösteriyor.",
     ],
   },
-
   {
     "version": "0.15.9",
     "date": "2026-09-27",
@@ -243,7 +328,6 @@ export const trEntries: ChangelogEntry[] = [
       "macOS DMG ve ZIP paketlerindeki eski ilk açılış yardım dosyalarını kaldırır.",
     ],
   },
-
   {
     "version": "0.15.6",
     "date": "2026-09-23",
@@ -252,7 +336,6 @@ export const trEntries: ChangelogEntry[] = [
       "OpenAI ve ChatGPT/Codex model kataloglarında GPT-6 Astra, Sol ve Luna desteği eklenir.",
     ],
   },
-
   {
     "version": "0.15.5",
     "date": "2026-09-23",
@@ -260,7 +343,6 @@ export const trEntries: ChangelogEntry[] = [
       "OpenAI ve ChatGPT/Codex model kataloglarında GPT-6 Astra, Sol ve Luna desteği eklenir.",
     ],
   },
-
   {
     "version": "0.15.2",
     "date": "2026-09-21",
@@ -274,7 +356,6 @@ export const trEntries: ChangelogEntry[] = [
       "Ayarlara, ağ ve geçici sağlayıcı hatalarını başarılı olana kadar yeniden deneyen isteğe bağlı bir anahtar ekler.",
     ],
   },
-
   {
     "version": "0.15.1",
     "date": "2026-09-19",
@@ -292,7 +373,6 @@ export const trEntries: ChangelogEntry[] = [
       "Takılı bir gönderim kuyruğunu kurtarır ve sahte steering kökenlerini yok sayar.",
     ],
   },
-
   {
     "version": "0.15.0",
     "date": "2026-09-17",
@@ -309,7 +389,6 @@ export const trEntries: ChangelogEntry[] = [
       "Araç satırlarındaki dosya başvuruları doğru görünümü açar; ayrıntıları açmak okuma konumunu korur; Plan vurgusu opaktır.",
     ],
   },
-
   {
     "version": "0.14.9",
     "date": "2026-09-17",
@@ -326,8 +405,6 @@ export const trEntries: ChangelogEntry[] = [
       "Araç satırlarındaki dosya başvuruları doğru görünümü açar; ayrıntıları açmak okuma konumunu korur; Plan vurgusu opaktır.",
     ],
   },
-
-
   {
     "version": "0.14.8",
     "date": "2026-09-14",

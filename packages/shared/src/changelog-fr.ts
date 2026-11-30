@@ -2,6 +2,34 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const frEntries: ChangelogEntry[] = [
   {
+    version: "0.27.5",
+    date: "2026-11-30",
+    highlights: [
+      "Modifier un message plus ancien dans une session longue ne fige plus l'application : la transcription n'est plus analysée ligne par ligne ni réécrite en entier, et les décalages abandonnés ne forcent plus une relecture complète de la session.",
+    ],
+  },
+  {
+    version: "0.27.4",
+    date: "2026-11-25",
+    highlights: [
+      "Les images intégrées partent avec le type MIME que portent réellement leurs octets : une image dont l'extension ne correspond pas à l'encodage n'est plus refusée par le fournisseur ni lue dans le mauvais format.",
+    ],
+  },
+  {
+    version: "0.27.3",
+    date: "2026-11-25",
+    highlights: [
+      "Les images collées sont stockées sous leur véritable encodage au lieu d'être étiquetées PNG, et s'ouvrent donc toujours dans leur propre format.",
+    ],
+  },
+  {
+    version: "0.27.2",
+    date: "2026-11-23",
+    highlights: [
+      "Quand une demande est refusée parce que la limite de concurrence est atteinte, le message nomme désormais les délégations encore en cours au lieu de vous laisser les chercher.",
+    ],
+  },
+  {
     version: "0.27.1",
     highlights: [
       "Redimensionner le panneau de travail avec le navigateur ouvert est de nouveau fluide : le séparateur se saisit sur toute sa largeur et la page web suit immédiatement le bord du panneau au lieu de traîner avec une bande vide.",
@@ -16,6 +44,66 @@ export const frEntries: ChangelogEntry[] = [
       "Le rapport d'achèvement d'un sous-agent passe devant les messages en file au lieu d'attendre derrière eux.",
       "La concurrence des workers de collaboration de session est configurable : par défaut quatre par session parente et seize par plugin.",
       "La documentation supprime le miroir chinois dupliqué et conserve la structure ADR et spec.",
+    ],
+  },
+  {
+    version: "0.26.6",
+    date: "2026-11-19",
+    highlights: [
+      "La liste de Todo terminée est vidée au début du tour suivant, pour qu'une liste achevée ne reste plus à côté du nouveau travail.",
+    ],
+  },
+  {
+    version: "0.26.5",
+    date: "2026-11-19",
+    highlights: [
+      "La barre latérale affiche cinq sessions par projet au lieu d'une.",
+    ],
+  },
+  {
+    version: "0.26.4",
+    date: "2026-11-18",
+    highlights: [
+      "Chaque option d'une question doit énoncer sa conséquence, et une question dont les options n'en portent aucune est refusée.",
+      "Si aucun des deux choix ne convient, la question revient à l'agent au lieu d'être tranchée.",
+      "La décision de la question passe par le chemin d'entrée de l'hôte, afin qu'une question en attente reprenne le tour qui l'a posée.",
+    ],
+  },
+  {
+    version: "0.26.3",
+    date: "2026-11-18",
+    highlights: [
+      "Lisez la conséquence de chaque option juste à côté avant de décider, et le refus indique qui décide.",
+      "Une option de question peut porter une conséquence, et son refus a une issue définie.",
+    ],
+  },
+  {
+    version: "0.26.2",
+    date: "2026-11-17",
+    highlights: [
+      "Recherchez le travail passé entre les sessions avec SessionSearch.",
+      "Les résultats d'outils de plugins et MCP trop volumineux sont déversés dans un espace temporaire, et les anciens résultats trop gros sont élagués avant un résumé, afin qu'une grosse sortie d'outil ne prenne pas la place de la conversation.",
+      "Les automatisations planifiées lancées depuis un sous-agent délégué sont refusées.",
+      "Un rappel apparaît quand le même outil se répète, avant qu'une boucle ne consomme un autre tour.",
+      "Le vocabulaire d'orchestration figure dans la description de Task, afin que la délégation se décrive avec les mêmes termes que ceux des outils.",
+    ],
+  },
+  {
+    version: "0.26.1",
+    date: "2026-11-17",
+    highlights: [
+      "Une signature de raisonnement refusée est réparée sur place, et les blocs de raisonnement suivants sont écartés après un refus, afin qu'un tour touché par une erreur de signature continue au lieu d'échouer.",
+    ],
+  },
+  {
+    version: "0.24.0",
+    date: "2026-11-13",
+    highlights: [
+      "La session reste utilisable quand une relecture enregistrée de la recherche hébergée est malformée : cette relecture est écartée au lieu de faire échouer tous les tours suivants.",
+      "Quand une invite est refusée avant le streaming, une ligne d'erreur durable de l'assistant apparaît avec son motif d'échec sûr, au lieu de laisser l'invite sans résultat.",
+      "Une fenêtre de contexte épinglée revient au catalogue en un clic, afin qu'une mauvaise épingle ne désactive plus silencieusement la compaction du contexte.",
+      "Une image reste hors de la requête au modèle quand ses octets ne sont pas un PNG, JPEG, GIF ou WebP lisible, au lieu de rejouer une requête que le fournisseur refuse.",
+      "Installez ou mettez à niveau une version publiée avec une seule commande vérifiée, signée par l'identité propre à ce fork.",
     ],
   },
   {
@@ -194,7 +282,6 @@ export const frEntries: ChangelogEntry[] = [
       "Les dépendances de production utilisent désormais les versions corrigées de brace-expansion et js-yaml.",
     ],
   },
-
   {
     "version": "0.16.0",
     "date": "2026-10-02",
@@ -227,7 +314,6 @@ export const frEntries: ChangelogEntry[] = [
       "Le rechargement du renderer conserve les cartes d’approbation et de question en attente d’une conversation.",
     ],
   },
-
   {
     "version": "0.15.10",
     "date": "2026-09-28",
@@ -235,7 +321,6 @@ export const frEntries: ChangelogEntry[] = [
       "Les plugins de la marketplace s’affichent désormais dans un ordre aléatoire plutôt que par ordre alphabétique.",
     ],
   },
-
   {
     "version": "0.15.9",
     "date": "2026-09-27",
@@ -243,7 +328,6 @@ export const frEntries: ChangelogEntry[] = [
       "Supprime les anciens fichiers d'aide au premier démarrage des paquets macOS DMG et ZIP.",
     ],
   },
-
   {
     "version": "0.15.6",
     "date": "2026-09-23",
@@ -252,7 +336,6 @@ export const frEntries: ChangelogEntry[] = [
       "Prend en charge GPT-6 Astra, Sol et Luna dans les catalogues de modèles OpenAI et ChatGPT/Codex.",
     ],
   },
-
   {
     "version": "0.15.5",
     "date": "2026-09-23",
@@ -260,7 +343,6 @@ export const frEntries: ChangelogEntry[] = [
       "Prend en charge GPT-6 Astra, Sol et Luna dans les catalogues de modèles OpenAI et ChatGPT/Codex.",
     ],
   },
-
   {
     "version": "0.15.2",
     "date": "2026-09-21",
@@ -274,7 +356,6 @@ export const frEntries: ChangelogEntry[] = [
       "Ajoute un interrupteur optionnel dans Réglages pour réessayer les erreurs réseau et temporaires jusqu’à réussite.",
     ],
   },
-
   {
     "version": "0.15.1",
     "date": "2026-09-19",
@@ -292,7 +373,6 @@ export const frEntries: ChangelogEntry[] = [
       "Une file d'envoi bloquée se rétablit, et les origines de steering falsifiées sont ignorées.",
     ],
   },
-
   {
     "version": "0.15.0",
     "date": "2026-09-17",
@@ -309,7 +389,6 @@ export const frEntries: ChangelogEntry[] = [
       "Les références de fichiers des lignes d'outils ouvrent la vue ; déplier conserve la lecture ; le survol Plan est une plaque opaque.",
     ],
   },
-
   {
     "version": "0.14.9",
     "date": "2026-09-17",
@@ -326,8 +405,6 @@ export const frEntries: ChangelogEntry[] = [
       "Les références de fichiers des lignes d'outils ouvrent la vue ; déplier conserve la lecture ; le survol Plan est une plaque opaque.",
     ],
   },
-
-
   {
     "version": "0.14.8",
     "date": "2026-09-14",

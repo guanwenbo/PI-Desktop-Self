@@ -2,6 +2,34 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const deEntries: ChangelogEntry[] = [
   {
+    version: "0.27.5",
+    date: "2026-11-30",
+    highlights: [
+      "Das Ändern einer älteren Nachricht in einer langen Sitzung blockiert die App nicht mehr: Das Transkript wird nicht mehr Zeile für Zeile geparst und als Ganzes neu geschrieben, und die verworfenen Offsets lösen beim nächsten Lesen keinen vollständigen Neuscan mehr aus.",
+    ],
+  },
+  {
+    version: "0.27.4",
+    date: "2026-11-25",
+    highlights: [
+      "Inline-Bilder werden mit dem Medientyp gesendet, den ihre Bytes tatsächlich tragen; eine Datei, deren Endung nicht zur Kodierung passt, wird vom Anbieter nicht mehr abgelehnt oder im falschen Format gelesen.",
+    ],
+  },
+  {
+    version: "0.27.3",
+    date: "2026-11-25",
+    highlights: [
+      "Eingefügte Bilder werden unter ihrer echten Kodierung gespeichert statt pauschal als PNG ausgegeben, sodass sie beim erneuten Öffnen ihr Format behalten.",
+    ],
+  },
+  {
+    version: "0.27.2",
+    date: "2026-11-23",
+    highlights: [
+      "Wird eine Anfrage wegen des Parallelitätslimits abgelehnt, nennt die Meldung jetzt die noch laufenden Delegationen, statt dich danach suchen zu lassen.",
+    ],
+  },
+  {
     version: "0.27.1",
     highlights: [
       "Das Arbeitsbereich-Panel lässt sich bei geöffnetem Browser wieder flüssig skalieren: Der Trenner ist auf seiner ganzen Breite greifbar, und die Webseite folgt dem Panelrand sofort, statt mit einem leeren Streifen hinterherzuhinken.",
@@ -16,6 +44,66 @@ export const deEntries: ChangelogEntry[] = [
       "Der Abschlussbericht eines Sub-Agenten springt vor normale wartende Nachrichten, statt hinter ihnen zu warten.",
       "Die Worker-Parallelität der Sitzungszusammenarbeit ist konfigurierbar und beträgt standardmäßig vier pro Elternsitzung und sechzehn pro Plugin.",
       "Die Dokumentation verliert das doppelte chinesische Spiegelbild und behält das ADR- und Spez-Gerüst.",
+    ],
+  },
+  {
+    version: "0.26.6",
+    date: "2026-11-19",
+    highlights: [
+      "Eine erledigte Todo-Checkliste wird zu Beginn der nächsten Runde geleert, damit eine abgeschlossene Liste nicht neben neuer Arbeit stehen bleibt.",
+    ],
+  },
+  {
+    version: "0.26.5",
+    date: "2026-11-19",
+    highlights: [
+      "In der Seitenleiste erscheinen fünf Sitzungen pro Projekt statt nur einer.",
+    ],
+  },
+  {
+    version: "0.26.4",
+    date: "2026-11-18",
+    highlights: [
+      "Jede Option einer Frage muss ihre Konsequenz nennen; eine Frage, deren Optionen keine Konsequenz tragen, wird abgelehnt.",
+      "Passt keine der Möglichkeiten, geht die Frage an den Agenten zurück, statt beantwortet zu werden.",
+      "Die Entscheidung zur Frage läuft über den Eingabepfad des Hosts, sodass eine wartende Frage die Runde fortsetzt, die sie gestellt hat.",
+    ],
+  },
+  {
+    version: "0.26.3",
+    date: "2026-11-18",
+    highlights: [
+      "Jede Option zeigt ihre Konsequenz direkt daneben, bevor entschieden wird, und beim Ablehnen ist sichtbar, wer entscheidet.",
+      "Eine Option einer Frage kann eine Konsequenz tragen, und das Ablehnen erhält eine feste Zuordnung.",
+    ],
+  },
+  {
+    version: "0.26.2",
+    date: "2026-11-17",
+    highlights: [
+      "Frühere Arbeiten mit SessionSearch sitzungsübergreifend durchsuchen.",
+      "Übergroße Ergebnisse von Plugin- und MCP-Tools werden in den Scratch-Bereich ausgelagert, und übergroße ältere Ergebnisse werden vor einer Zusammenfassung gekürzt, damit eine große Tool-Ausgabe die Unterhaltung nicht verdrängt.",
+      "Geplante Automatisierungen, die ein delegierter Subagent startet, werden abgelehnt.",
+      "Bei wiederholtem Einsatz desselben Tools erscheint ein Hinweis, bevor eine Schleife eine weitere Runde verbraucht.",
+      "Die Begriffe der Orchestrierung stehen in der Task-Beschreibung, sodass Delegation mit denselben Begriffen beschrieben wird, die die Tools verwenden.",
+    ],
+  },
+  {
+    version: "0.26.1",
+    date: "2026-11-17",
+    highlights: [
+      "Eine abgelehnte Denk-Signatur wird an Ort und Stelle repariert, und nach einer Ablehnung werden weitere Denkblöcke verworfen, sodass eine Runde mit Signaturfehler weiterläuft, statt zu scheitern.",
+    ],
+  },
+  {
+    version: "0.24.0",
+    date: "2026-11-13",
+    highlights: [
+      "Eine Sitzung bleibt nutzbar, wenn eine gespeicherte Wiedergabe der Hosted Search fehlerhaft ist: Die Wiedergabe wird verworfen, statt jede spätere Runde scheitern zu lassen.",
+      "Wird ein Prompt vor dem Streaming abgelehnt, erscheint eine dauerhafte Fehlerzeile des Assistenten mit dem sicheren Fehlergrund, statt den Prompt ohne Ergebnis zu lassen.",
+      "Ein angeheftetes Kontextfenster kehrt mit einem Klick in den Katalog zurück, sodass eine falsche Anheftung die Kontextkompaktierung nicht mehr stillschweigend abschaltet.",
+      "Ein Bild bleibt aus der Modellanfrage heraus, wenn seine Bytes kein lesbares PNG, JPEG, GIF oder WebP sind, statt eine Anfrage zu wiederholen, die der Anbieter ablehnt.",
+      "Ein veröffentlichter Build lässt sich mit einem einzigen verifizierten Befehl installieren oder aktualisieren, signiert mit der eigenen Identität dieses Forks.",
     ],
   },
   {
@@ -194,7 +282,6 @@ export const deEntries: ChangelogEntry[] = [
       "Produktionsabhängigkeiten lösen jetzt gepatchte Versionen von brace-expansion und js-yaml auf.",
     ],
   },
-
   {
     "version": "0.16.0",
     "date": "2026-10-02",
@@ -227,7 +314,6 @@ export const deEntries: ChangelogEntry[] = [
       "Beim Neuladen des Renderers bleiben die ausstehenden Genehmigungs- und Fragekarten eines Verlaufs erhalten.",
     ],
   },
-
   {
     "version": "0.15.10",
     "date": "2026-09-28",
@@ -235,7 +321,6 @@ export const deEntries: ChangelogEntry[] = [
       "Marketplace-Plugins werden jetzt in zufälliger statt alphabetischer Reihenfolge angezeigt.",
     ],
   },
-
   {
     "version": "0.15.9",
     "date": "2026-09-27",
@@ -243,7 +328,6 @@ export const deEntries: ChangelogEntry[] = [
       "Entfernt veraltete Hilfsdateien für den ersten Start aus macOS-DMG- und ZIP-Paketen.",
     ],
   },
-
   {
     "version": "0.15.6",
     "date": "2026-09-23",
@@ -252,7 +336,6 @@ export const deEntries: ChangelogEntry[] = [
       "Unterstützung für GPT-6 Astra, Sol und Luna in den OpenAI- und ChatGPT/Codex-Modellkatalogen.",
     ],
   },
-
   {
     "version": "0.15.5",
     "date": "2026-09-23",
@@ -260,7 +343,6 @@ export const deEntries: ChangelogEntry[] = [
       "Unterstützung für GPT-6 Astra, Sol und Luna in den OpenAI- und ChatGPT/Codex-Modellkatalogen.",
     ],
   },
-
   {
     "version": "0.15.2",
     "date": "2026-09-21",
@@ -274,7 +356,6 @@ export const deEntries: ChangelogEntry[] = [
       "Optionale Einstellung, Netzwerk- und vorübergehende Anbieterfehler bis zum Erfolg zu wiederholen.",
     ],
   },
-
   {
     "version": "0.15.1",
     "date": "2026-09-19",
@@ -292,7 +373,6 @@ export const deEntries: ChangelogEntry[] = [
       "Eine blockierte Sendewarteschlange wird wiederhergestellt, gefälschte Steering-Origins werden ignoriert.",
     ],
   },
-
   {
     "version": "0.15.0",
     "date": "2026-09-17",
@@ -309,7 +389,6 @@ export const deEntries: ChangelogEntry[] = [
       "Dateiverweise in Tool-Zeilen öffnen die passende Ansicht; das Aufklappen hält die Leseposition; Plan-Freigabe-Hover ist undurchsichtig.",
     ],
   },
-
   {
     "version": "0.14.9",
     "date": "2026-09-17",
@@ -326,8 +405,6 @@ export const deEntries: ChangelogEntry[] = [
       "Dateiverweise in Tool-Zeilen öffnen die passende Ansicht; das Aufklappen hält die Leseposition; Plan-Freigabe-Hover ist undurchsichtig.",
     ],
   },
-
-
   {
     "version": "0.14.8",
     "date": "2026-09-14",

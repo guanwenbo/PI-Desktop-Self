@@ -2,6 +2,34 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const zhTWEntries: ChangelogEntry[] = [
   {
+    version: "0.27.5",
+    date: "2026-11-30",
+    highlights: [
+      "長會話裡更新一則較早的訊息不再讓介面卡住：不再逐行解析並整份檔案重寫，也不再丟掉讀取偏移讓下一次讀取重掃整個會話。",
+    ],
+  },
+  {
+    version: "0.27.4",
+    date: "2026-11-25",
+    highlights: [
+      "內嵌圖片依位元組實際類型送出：副檔名與實際編碼不一致的圖片不再被供應商拒絕或依錯誤格式解析。",
+    ],
+  },
+  {
+    version: "0.27.3",
+    date: "2026-11-25",
+    highlights: [
+      "貼上的圖片依真實編碼存放，不再一律標成 PNG，重新開啟時仍依原格式顯示。",
+    ],
+  },
+  {
+    version: "0.27.2",
+    date: "2026-11-23",
+    highlights: [
+      "並發數達到上限被拒絕時，提示會點名正在執行的委派，不必自己到會話裡翻找。",
+    ],
+  },
+  {
     version: "0.27.1",
     highlights: [
       "使用內建瀏覽器時拖曳工作面板恢復順暢：分隔條整條都能按住，網頁會立即跟隨面板邊緣，不再延遲並露出空白。",
@@ -16,6 +44,66 @@ export const zhTWEntries: ChangelogEntry[] = [
       "子代理的完成報告會優先投遞，不再排在一般訊息後面等待。",
       "工作階段協作的工作者並行上限改為可設定，預設每個父工作階段 4、每個外掛 16。",
       "文件精簡：移除重複的中文鏡像，保留 ADR 與規格骨架。",
+    ],
+  },
+  {
+    version: "0.26.6",
+    date: "2026-11-19",
+    highlights: [
+      "下一輪開始時清空已完成的 Todo 清單，做完的列表不再繼續停在新工作旁邊。",
+    ],
+  },
+  {
+    version: "0.26.5",
+    date: "2026-11-19",
+    highlights: [
+      "側邊欄每個專案顯示 5 個工作階段，不再只顯示 1 個。",
+    ],
+  },
+  {
+    version: "0.26.4",
+    date: "2026-11-18",
+    highlights: [
+      "要求每個提問選項都寫明後果，選項沒寫後果的問題直接拒絕。",
+      "兩個選項都不合適時，可以把問題交還給 Agent 自己決定。",
+      "提問的決定會沿宿主輸入通路送回，被掛起的問題能繼續它發起時的那一輪。",
+    ],
+  },
+  {
+    version: "0.26.3",
+    date: "2026-11-18",
+    highlights: [
+      "決定前就能在選項旁看到各自後果，拒絕時還能指定由誰來決定。",
+      "提問的選項可以攜帶後果，拒絕這個動作也有了明確歸屬。",
+    ],
+  },
+  {
+    version: "0.26.2",
+    date: "2026-11-17",
+    highlights: [
+      "用 SessionSearch 跨工作階段檢索過去的工作。",
+      "超大的外掛與 MCP 工具結果改寫到暫存目錄，並在總結前裁剪過大的舊結果，避免一次大輸出擠掉整段對話。",
+      "拒絕由受委派子 Agent 發起的排程任務。",
+      "同一工具反覆呼叫時會收到提醒，避免空轉再耗掉一輪。",
+      "Task 描述裡統一編排術語，委派所用的措辭與工具保持一致。",
+    ],
+  },
+  {
+    version: "0.26.1",
+    date: "2026-11-17",
+    highlights: [
+      "就地修復被拒絕的思考簽章，並在簽章被拒後丟棄後續思考區塊，遇到簽章錯誤的一輪可以繼續而不是失敗。",
+    ],
+  },
+  {
+    version: "0.24.0",
+    date: "2026-11-13",
+    highlights: [
+      "存檔的聯網搜尋回放損壞時，丟棄該回放而不是讓之後每一輪都失敗，工作階段可以繼續使用。",
+      "提問在串流開始前被拒絕時，補上一條持久的助理錯誤列和安全失敗原因，不再讓提問懸空沒有結果。",
+      "一鍵把被固定的上下文視窗恢復為跟隨目錄，錯誤的固定值不再悄悄關掉上下文壓縮。",
+      "位元組不是可讀的 PNG、JPEG、GIF 或 WebP 時，該圖片不進入模型請求，不再反覆提交會被服務端拒絕的請求。",
+      "用一條帶校驗的指令安裝或升級已發布版本，由本 fork 自己的簽章身分簽發。",
     ],
   },
   {
@@ -226,7 +314,6 @@ export const zhTWEntries: ChangelogEntry[] = [
       "重新載入渲染器後會保留工作階段中待處理的核准與提問卡片。",
     ],
   },
-
   {
     version: "0.15.10",
     date: "2026-09-28",
@@ -234,7 +321,6 @@ export const zhTWEntries: ChangelogEntry[] = [
       "外掛市集改為隨機順序顯示，不再按名稱排序。",
     ],
   },
-
   {
     version: "0.15.9",
     date: "2026-09-27",
@@ -242,7 +328,6 @@ export const zhTWEntries: ChangelogEntry[] = [
       "Remove obsolete first-launch helper files from macOS DMG and ZIP packages.",
     ],
   },
-
   {
     version: "0.15.6",
     date: "2026-09-23",
@@ -251,7 +336,6 @@ export const zhTWEntries: ChangelogEntry[] = [
       "支援 OpenAI 與 ChatGPT/Codex 模型目錄中的 GPT-6 Astra、Sol 與 Luna。",
     ],
   },
-
   {
     version: "0.15.5",
     date: "2026-09-23",
@@ -259,7 +343,6 @@ export const zhTWEntries: ChangelogEntry[] = [
       "支援 OpenAI 與 ChatGPT/Codex 模型目錄中的 GPT-6 Astra、Sol 與 Luna。",
     ],
   },
-
   {
     version: "0.15.2",
     date: "2026-09-21",
@@ -273,7 +356,6 @@ export const zhTWEntries: ChangelogEntry[] = [
       "設定裡新增可選的無盡重試：網路或暫時性服務故障會持續重試到成功。",
     ],
   },
-
   {
     version: "0.15.1",
     date: "2026-09-19",
@@ -291,7 +373,6 @@ export const zhTWEntries: ChangelogEntry[] = [
       "卡住的傳送佇列可自動恢復，並忽略偽造來源的轉向訊息。",
     ],
   },
-
   {
     version: "0.15.0",
     date: "2026-09-17",
@@ -308,7 +389,6 @@ export const zhTWEntries: ChangelogEntry[] = [
       "工具列中的檔案引用會開啟對應檢視，展開詳情時保持閱讀位置；Plan 審批懸停使用不透明底板。",
     ],
   },
-
   {
     version: "0.14.9",
     date: "2026-09-17",
@@ -325,8 +405,6 @@ export const zhTWEntries: ChangelogEntry[] = [
       "工具列中的檔案引用會開啟對應檢視，展開詳情時保持閱讀位置；Plan 審批懸停使用不透明底板。",
     ],
   },
-
-
   {
     version: "0.14.8",
     date: "2026-09-14",
