@@ -1,0 +1,16 @@
+.github/workflows/release-windows.yml
+  h_b98c004121ae66 1-149
+docs/release-self-signed-macos.md
+  h_b98c004121ae66 119-142
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "ee6833bf2b3a07b778e17a7a6060c95b41c650ba",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
