@@ -2,6 +2,34 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const enEntries: ChangelogEntry[] = [
   {
+    version: "0.27.5",
+    date: "2026-11-30",
+    highlights: [
+      "Updating an earlier message in a long session no longer freezes the app: the transcript is no longer parsed line by line or rewritten as a whole, and the offsets it used to drop no longer send the next read through the entire session.",
+    ],
+  },
+  {
+    version: "0.27.4",
+    date: "2026-11-25",
+    highlights: [
+      "Inline images go out with the media type their bytes actually carry, so an image whose extension disagrees with its encoding is no longer rejected by the provider or parsed as the wrong format.",
+    ],
+  },
+  {
+    version: "0.27.3",
+    date: "2026-11-25",
+    highlights: [
+      "Pasted images are stored under their real encoding instead of being relabelled as PNG, so they still open in their own format.",
+    ],
+  },
+  {
+    version: "0.27.2",
+    date: "2026-11-23",
+    highlights: [
+      "When a request is refused because the concurrency limit is reached, the message now names the delegations that are still running instead of leaving you to hunt for them.",
+    ],
+  },
+  {
     version: "0.27.1",
     highlights: [
       "Resizing the work panel while the Browser is open is smooth again: the divider can be grabbed along its full width, and the web page follows the panel edge immediately instead of lagging behind with an empty strip.",
@@ -16,6 +44,66 @@ export const enEntries: ChangelogEntry[] = [
       "A sub-agent's completion report moves ahead of ordinary queued messages instead of waiting behind them.",
       "Session-collaboration worker concurrency is configurable, defaulting to four per parent session and sixteen per plugin.",
       "Documentation drops the duplicated Chinese mirror and keeps the ADR and spec skeleton.",
+    ],
+  },
+  {
+    version: "0.26.6",
+    date: "2026-11-19",
+    highlights: [
+      "Clear a finished todo checklist when the next turn begins, so a completed list stops sitting beside new work.",
+    ],
+  },
+  {
+    version: "0.26.5",
+    date: "2026-11-19",
+    highlights: [
+      "Show five sessions per project in the sidebar instead of one.",
+    ],
+  },
+  {
+    version: "0.26.4",
+    date: "2026-11-18",
+    highlights: [
+      "Require every ask option to state its consequence, and refuse a question whose options carry none.",
+      "Hand a question back to the agent instead of answering it when neither choice fits.",
+      "Carry the ask decision through the host input path, so a parked question resumes the turn that asked it.",
+    ],
+  },
+  {
+    version: "0.26.3",
+    date: "2026-11-18",
+    highlights: [
+      "Read each option's consequence beside it before deciding, and say who decides when you decline.",
+      "Let an ask choice carry a consequence and give its decline a disposition.",
+    ],
+  },
+  {
+    version: "0.26.2",
+    date: "2026-11-17",
+    highlights: [
+      "Search past work across sessions with SessionSearch.",
+      "Spill oversized plugin and MCP tool results to scratch and prune oversized older results before a summary, so a large tool output cannot crowd out the conversation.",
+      "Refuse scheduled automations started from a delegated subagent.",
+      "Get an advisory reminder when the same tool repeats, before a loop spends another turn.",
+      "Name the orchestration vocabulary in the Task description, so delegation is described in the same terms the tools use.",
+    ],
+  },
+  {
+    version: "0.26.1",
+    date: "2026-11-17",
+    highlights: [
+      "Repair a rejected thinking signature in place, and drop further thinking blocks after a rejection, so a turn that hits a signature error continues instead of failing.",
+    ],
+  },
+  {
+    version: "0.24.0",
+    date: "2026-11-13",
+    highlights: [
+      "Keep a session usable when a stored hosted-search replay is malformed: drop that replay instead of failing every later turn.",
+      "Show a durable assistant error row when a prompt is rejected before streaming, with its safe failure reason, instead of leaving the prompt with no outcome.",
+      "Return a pinned context window to the catalog in one click, so a wrong pin no longer disables context compaction silently.",
+      "Keep an image out of the model request when its bytes are not a readable PNG, JPEG, GIF, or WebP, instead of replaying a request the provider rejects.",
+      "Install or upgrade a released build with one verified command, signed by this fork's own identity.",
     ],
   },
   {
@@ -226,7 +314,6 @@ export const enEntries: ChangelogEntry[] = [
       "Reloading the renderer keeps a session's pending approval and question cards.",
     ],
   },
-
   {
     version: "0.15.10",
     date: "2026-09-28",
@@ -234,7 +321,6 @@ export const enEntries: ChangelogEntry[] = [
       "Marketplace plugins now appear in a randomized order instead of alphabetically.",
     ],
   },
-
   {
     version: "0.15.9",
     date: "2026-09-27",
@@ -242,7 +328,6 @@ export const enEntries: ChangelogEntry[] = [
       "Remove obsolete first-launch helper files from macOS DMG and ZIP packages.",
     ],
   },
-
   {
     version: "0.15.6",
     date: "2026-09-23",
@@ -251,7 +336,6 @@ export const enEntries: ChangelogEntry[] = [
       "Support GPT-6 Astra, Sol, and Luna across the OpenAI and ChatGPT/Codex model catalogs.",
     ],
   },
-
   {
     version: "0.15.5",
     date: "2026-09-23",
@@ -259,7 +343,6 @@ export const enEntries: ChangelogEntry[] = [
       "Support GPT-6 Astra, Sol, and Luna across the OpenAI and ChatGPT/Codex model catalogs.",
     ],
   },
-
   {
     version: "0.15.2",
     date: "2026-09-21",
@@ -273,7 +356,6 @@ export const enEntries: ChangelogEntry[] = [
       "Add an opt-in Settings switch to keep retrying network and transient provider failures until they succeed.",
     ],
   },
-
   {
     version: "0.15.1",
     date: "2026-09-19",
@@ -291,7 +373,6 @@ export const enEntries: ChangelogEntry[] = [
       "Recover a stuck send queue, and ignore forged steering origin.",
     ],
   },
-
   {
     version: "0.15.0",
     date: "2026-09-17",
@@ -308,7 +389,6 @@ export const enEntries: ChangelogEntry[] = [
       "Open file references from tool rows, keep the reading position when expanding details, and paint Plan approval hover as an opaque plate.",
     ],
   },
-
   {
     version: "0.14.9",
     date: "2026-09-17",
@@ -325,7 +405,6 @@ export const enEntries: ChangelogEntry[] = [
       "Open file references from tool rows, keep the reading position when expanding details, and paint Plan approval hover as an opaque plate.",
     ],
   },
-
   {
     version: "0.14.8",
     date: "2026-09-14",

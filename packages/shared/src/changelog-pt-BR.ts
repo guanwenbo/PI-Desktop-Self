@@ -2,6 +2,34 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const ptBREntries: ChangelogEntry[] = [
   {
+    version: "0.27.5",
+    date: "2026-11-30",
+    highlights: [
+      "Editar uma mensagem anterior em uma sessão longa não trava mais o aplicativo: a transcrição não é mais analisada linha a linha nem reescrita inteira, e os deslocamentos descartados não obrigam a próxima leitura a varrer a sessão toda.",
+    ],
+  },
+  {
+    version: "0.27.4",
+    date: "2026-11-25",
+    highlights: [
+      "Imagens em linha são enviadas com o tipo de mídia que seus bytes realmente carregam, então uma imagem cuja extensão não corresponde à codificação não é mais recusada pelo provedor nem lida no formato errado.",
+    ],
+  },
+  {
+    version: "0.27.3",
+    date: "2026-11-25",
+    highlights: [
+      "Imagens coladas são gravadas com a codificação real em vez de serem rotuladas sempre como PNG, então continuam abrindo no próprio formato.",
+    ],
+  },
+  {
+    version: "0.27.2",
+    date: "2026-11-23",
+    highlights: [
+      "Quando uma solicitação é recusada por atingir o limite de concorrência, a mensagem agora informa quais delegações continuam em execução em vez de deixar você procurá-las.",
+    ],
+  },
+  {
     version: "0.27.1",
     highlights: [
       "Redimensionar o painel de trabalho com o navegador aberto voltou a ser fluido: o divisor pode ser agarrado em toda a sua largura e a página web acompanha a borda do painel na hora, sem ficar para trás com uma faixa vazia.",
@@ -16,6 +44,66 @@ export const ptBREntries: ChangelogEntry[] = [
       "O relatório de conclusão de um subagente passa à frente das mensagens enfileiradas em vez de esperar atrás delas.",
       "A concorrência de workers da colaboração de sessões é configurável, com padrão de quatro por sessão pai e dezesseis por plugin.",
       "A documentação remove o espelho chinês duplicado e mantém o esqueleto de ADR e spec.",
+    ],
+  },
+  {
+    version: "0.26.6",
+    date: "2026-11-19",
+    highlights: [
+      "Limpe uma lista de Todo concluída quando o próximo turno começar, para que uma lista finalizada deixe de ficar ao lado do trabalho novo.",
+    ],
+  },
+  {
+    version: "0.26.5",
+    date: "2026-11-19",
+    highlights: [
+      "Mostre cinco sessões por projeto na barra lateral em vez de uma.",
+    ],
+  },
+  {
+    version: "0.26.4",
+    date: "2026-11-18",
+    highlights: [
+      "Exija que toda opção de pergunta declare sua consequência e recuse uma pergunta cujas opções não tragam nenhuma.",
+      "Devolva a pergunta ao agente em vez de respondê-la quando nenhuma das escolhas servir.",
+      "Leve a decisão da pergunta pelo caminho de entrada do host, para que uma pergunta em espera retome o turno que a fez.",
+    ],
+  },
+  {
+    version: "0.26.3",
+    date: "2026-11-18",
+    highlights: [
+      "Leia a consequência de cada opção ao lado dela antes de decidir e diga quem decide quando você recusar.",
+      "Permita que uma escolha de pergunta carregue uma consequência e dê à sua recusa um destino.",
+    ],
+  },
+  {
+    version: "0.26.2",
+    date: "2026-11-17",
+    highlights: [
+      "Pesquise trabalhos anteriores entre sessões com o SessionSearch.",
+      "Despeje resultados grandes de ferramentas de plugin e MCP no scratch e pode resultados antigos grandes antes de um resumo, para que uma saída grande de ferramenta não expulse a conversa.",
+      "Recuse automações agendadas iniciadas a partir de um subagente delegado.",
+      "Receba um lembrete consultivo quando a mesma ferramenta se repetir, antes que um loop gaste mais um turno.",
+      "Nomeie o vocabulário de orquestração na descrição da Task, para que a delegação seja descrita nos mesmos termos que as ferramentas usam.",
+    ],
+  },
+  {
+    version: "0.26.1",
+    date: "2026-11-17",
+    highlights: [
+      "Repare uma assinatura de thinking rejeitada no próprio local e descarte novos blocos de thinking após uma rejeição, para que um turno que encontre um erro de assinatura continue em vez de falhar.",
+    ],
+  },
+  {
+    version: "0.24.0",
+    date: "2026-11-13",
+    highlights: [
+      "Mantenha a sessão utilizável quando uma reprodução armazenada de pesquisa hospedada estiver malformada: descarte essa reprodução em vez de falhar em todos os turnos seguintes.",
+      "Mostre uma linha de erro durável do assistente quando um prompt for rejeitado antes do streaming, com o motivo seguro da falha, em vez de deixar o prompt sem resultado.",
+      "Devolva uma janela de contexto fixada ao catálogo com um clique, para que uma fixação errada não desative mais a compactação de contexto em silêncio.",
+      "Mantenha uma imagem fora da requisição ao modelo quando seus bytes não forem um PNG, JPEG, GIF ou WebP legível, em vez de repetir uma requisição que o provedor rejeita.",
+      "Instale ou atualize uma build lançada com um único comando verificado, assinado pela identidade própria deste fork.",
     ],
   },
   {
@@ -194,7 +282,6 @@ export const ptBREntries: ChangelogEntry[] = [
       "As dependências de produção agora resolvem releases corrigidas de brace-expansion e js-yaml.",
     ],
   },
-
   {
     "version": "0.16.0",
     "date": "2026-10-02",
@@ -227,7 +314,6 @@ export const ptBREntries: ChangelogEntry[] = [
       "Recarregar o renderer mantém os cartões de aprovação e de pergunta pendentes de uma sessão.",
     ],
   },
-
   {
     "version": "0.15.10",
     "date": "2026-09-28",
@@ -235,7 +321,6 @@ export const ptBREntries: ChangelogEntry[] = [
       "Os plugins do marketplace agora aparecem em ordem aleatória, em vez de alfabética.",
     ],
   },
-
   {
     "version": "0.15.9",
     "date": "2026-09-27",
@@ -243,7 +328,6 @@ export const ptBREntries: ChangelogEntry[] = [
       "Remove os arquivos obsoletos de ajuda da primeira execução dos pacotes DMG e ZIP do macOS.",
     ],
   },
-
   {
     "version": "0.15.6",
     "date": "2026-09-23",
@@ -252,7 +336,6 @@ export const ptBREntries: ChangelogEntry[] = [
       "Adiciona suporte a GPT-6 Astra, Sol e Luna aos catálogos de modelos da OpenAI e do ChatGPT/Codex.",
     ],
   },
-
   {
     "version": "0.15.5",
     "date": "2026-09-23",
@@ -260,7 +343,6 @@ export const ptBREntries: ChangelogEntry[] = [
       "Adiciona suporte a GPT-6 Astra, Sol e Luna aos catálogos de modelos da OpenAI e do ChatGPT/Codex.",
     ],
   },
-
   {
     "version": "0.15.2",
     "date": "2026-09-21",
@@ -274,7 +356,6 @@ export const ptBREntries: ChangelogEntry[] = [
       "Adiciona em Settings uma opção para repetir tentativas diante de falhas de rede e erros temporários do provedor até obter sucesso.",
     ],
   },
-
   {
     "version": "0.15.1",
     "date": "2026-09-19",
@@ -292,7 +373,6 @@ export const ptBREntries: ChangelogEntry[] = [
       "Recupera filas de envio travadas e ignora origens de direcionamento falsificadas.",
     ],
   },
-
   {
     "version": "0.15.0",
     "date": "2026-09-17",
@@ -309,7 +389,6 @@ export const ptBREntries: ChangelogEntry[] = [
       "Abre referências de arquivos nas linhas das ferramentas, mantém a posição de leitura ao expandir detalhes e exibe o realce de aprovação de Plan em uma placa opaca.",
     ],
   },
-
   {
     "version": "0.14.9",
     "date": "2026-09-17",
@@ -326,8 +405,6 @@ export const ptBREntries: ChangelogEntry[] = [
       "Abre referências de arquivos nas linhas das ferramentas, mantém a posição de leitura ao expandir detalhes e exibe o realce de aprovação de Plan em uma placa opaca.",
     ],
   },
-
-
   {
     "version": "0.14.8",
     "date": "2026-09-14",

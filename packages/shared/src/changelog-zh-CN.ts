@@ -2,6 +2,34 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const zhCNEntries: ChangelogEntry[] = [
   {
+    version: "0.27.5",
+    date: "2026-11-30",
+    highlights: [
+      "长会话里更新一条较早的消息不再让界面卡住：不再逐行解析并整文件重写，也不再丢掉读取偏移让下一次读取重扫整个会话。",
+    ],
+  },
+  {
+    version: "0.27.4",
+    date: "2026-11-25",
+    highlights: [
+      "内联图片按字节实际类型发送：扩展名与实际编码不一致的图片不再被供应商拒绝或按错误格式解析。",
+    ],
+  },
+  {
+    version: "0.27.3",
+    date: "2026-11-25",
+    highlights: [
+      "粘贴的图片按真实编码存放，不再一律标成 PNG，重新打开时仍按原格式显示。",
+    ],
+  },
+  {
+    version: "0.27.2",
+    date: "2026-11-23",
+    highlights: [
+      "并发数达到上限被拒绝时，提示会点名正在运行的委派，不必自己到会话里翻找。",
+    ],
+  },
+  {
     version: "0.27.1",
     highlights: [
       "使用内置浏览器时拖动工作面板恢复顺滑：分隔条整条都能按住，网页会立即跟随面板边缘，不再延迟并露出空白。",
@@ -16,6 +44,66 @@ export const zhCNEntries: ChangelogEntry[] = [
       "子 Agent 的完成报告会优先投递，不再排在普通消息后面等待。",
       "会话协作的 worker 并发上限改为可配置，默认每个父会话 4、每个插件 16。",
       "文档精简：移除重复的中文镜像，保留 ADR 与规格骨架。",
+    ],
+  },
+  {
+    version: "0.26.6",
+    date: "2026-11-19",
+    highlights: [
+      "下一轮开始时清空已完成的 Todo 清单，做完的列表不再继续停在新工作旁边。",
+    ],
+  },
+  {
+    version: "0.26.5",
+    date: "2026-11-19",
+    highlights: [
+      "侧边栏每个项目显示 5 个会话，不再只显示 1 个。",
+    ],
+  },
+  {
+    version: "0.26.4",
+    date: "2026-11-18",
+    highlights: [
+      "要求每个提问选项都写明后果，选项没写后果的问题直接拒绝。",
+      "两个选项都不合适时，可以把问题交还给 Agent 自己决定。",
+      "提问的决定会沿宿主输入通路送回，被挂起的问题能继续它发起时的那一轮。",
+    ],
+  },
+  {
+    version: "0.26.3",
+    date: "2026-11-18",
+    highlights: [
+      "决定前就能在选项旁看到各自后果，拒绝时还能指定由谁来决定。",
+      "提问的选项可以携带后果，拒绝这个动作也有了明确归属。",
+    ],
+  },
+  {
+    version: "0.26.2",
+    date: "2026-11-17",
+    highlights: [
+      "用 SessionSearch 跨会话检索过去的工作。",
+      "超大的插件与 MCP 工具结果改写到临时目录，并在总结前裁剪过大的旧结果，避免一次大输出挤掉整段对话。",
+      "拒绝由受委派子 Agent 发起的定时任务。",
+      "同一工具反复调用时会收到提醒，避免空转再耗掉一轮。",
+      "Task 描述里统一编排术语，委派所用的措辞与工具保持一致。",
+    ],
+  },
+  {
+    version: "0.26.1",
+    date: "2026-11-17",
+    highlights: [
+      "就地修复被拒绝的思考签名，并在签名被拒后丢弃后续思考块，遇到签名错误的一轮可以继续而不是失败。",
+    ],
+  },
+  {
+    version: "0.24.0",
+    date: "2026-11-13",
+    highlights: [
+      "存档的联网搜索回放损坏时，丢弃该回放而不是让之后每一轮都失败，会话可以继续使用。",
+      "提问在流式开始前被拒绝时，补上一条持久的助手错误行和安全失败原因，不再让提问悬空没有结果。",
+      "一键把被固定的上下文窗口恢复为跟随目录，错误的固定值不再悄悄关掉上下文压缩。",
+      "字节不是可读的 PNG、JPEG、GIF 或 WebP 时，该图片不进入模型请求，不再反复提交会被服务端拒绝的请求。",
+      "用一条带校验的命令安装或升级已发布版本，由本 fork 自己的签名身份签发。",
     ],
   },
   {
@@ -226,7 +314,6 @@ export const zhCNEntries: ChangelogEntry[] = [
       "重新加载渲染进程后会保留会话中待处理的审批与提问卡片。",
     ],
   },
-
   {
     version: "0.15.10",
     date: "2026-09-28",
@@ -234,7 +321,6 @@ export const zhCNEntries: ChangelogEntry[] = [
       "插件市场列表改为随机顺序展示，不再按名称排序。",
     ],
   },
-
   {
     version: "0.15.9",
     date: "2026-09-27",
@@ -242,7 +328,6 @@ export const zhCNEntries: ChangelogEntry[] = [
       "移除 macOS DMG 和 ZIP 包中已过时的首次启动助手与说明文件。",
     ],
   },
-
   {
     version: "0.15.6",
     date: "2026-09-23",
@@ -251,7 +336,6 @@ export const zhCNEntries: ChangelogEntry[] = [
       "支持 OpenAI 与 ChatGPT/Codex 模型目录中的 GPT-6 Astra、Sol 和 Luna。",
     ],
   },
-
   {
     version: "0.15.5",
     date: "2026-09-23",
@@ -259,7 +343,6 @@ export const zhCNEntries: ChangelogEntry[] = [
       "支持 OpenAI 与 ChatGPT/Codex 模型目录中的 GPT-6 Astra、Sol 和 Luna。",
     ],
   },
-
   {
     version: "0.15.2",
     date: "2026-09-21",
@@ -273,7 +356,6 @@ export const zhCNEntries: ChangelogEntry[] = [
       "设置里新增可选的无尽重试：网络或临时服务故障会一直重试到成功。",
     ],
   },
-
   {
     version: "0.15.1",
     date: "2026-09-19",
@@ -291,7 +373,6 @@ export const zhCNEntries: ChangelogEntry[] = [
       "卡住的发送队列可自动恢复，并忽略伪造来源的转向消息。",
     ],
   },
-
   {
     version: "0.15.0",
     date: "2026-09-17",
@@ -308,7 +389,6 @@ export const zhCNEntries: ChangelogEntry[] = [
       "工具行中的文件引用会打开对应视图，展开详情时保持阅读位置；Plan 审批悬停使用不透明底板。",
     ],
   },
-
   {
     version: "0.14.9",
     date: "2026-09-17",
@@ -325,8 +405,6 @@ export const zhCNEntries: ChangelogEntry[] = [
       "工具行中的文件引用会打开对应视图，展开详情时保持阅读位置；Plan 审批悬停使用不透明底板。",
     ],
   },
-
-
   {
     version: "0.14.8",
     date: "2026-09-14",
