@@ -111,6 +111,17 @@ jobs:
         # builder-published release would not match the macOS lane's tag.
         run: pnpm --filter @pi-desktop/desktop run dist:win -- --x64
 
+      - name: Re-emit the NSIS update feed
+        # dist:win builds nsis, then zip, then portable, and electron-builder
+        # rewrites `latest.yml` on every run that supports updates. The zip run
+        # therefore leaves the feed pointing at `PI-Desktop-Portable-*.zip`,
+        # which the NSIS updater cannot install, and the portable run leaves it
+        # where the zip run put it. Rebuilding just the NSIS target is the
+        # smallest way to hand electron-updater the installer it expects.
+        run: >-
+          pnpm --filter @pi-desktop/desktop exec electron-builder
+          --win nsis --x64 --publish never
+
       - name: Verify the Windows update feed
         # electron-updater on Windows reads `latest.yml`. A release without it
         # installs once and then never updates, which is the state this
