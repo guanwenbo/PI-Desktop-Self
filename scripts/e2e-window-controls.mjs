@@ -340,26 +340,22 @@ try {
     await waitFor(() => evaluate(`window.piDesktop.invoke('pi-desktop/window/control', {action:'getState'}).then(s => s.ok && !s.data.maximized)`), "native window restored");
   } else {
     await evaluate(`window.piDesktop.invoke('pi-desktop/window/control', {action:'toggleMaximize'})`);
-    await waitFor(() => evaluate(`document.documentElement.dataset.windowMaximized === 'true'`), "macOS maximized caption lock");
+    await waitFor(() => evaluate(`window.piDesktop.invoke('pi-desktop/window/control', {action:'getState'}).then(s => s.ok && s.data.maximized)`), "macOS window zoomed");
     await settle();
-    const point = await evaluate(`(() => {
-      for (let y = 8; y < 46; y += 8) for (let x = 180; x < innerWidth - 40; x += 32) {
-        const el = document.elementFromPoint(x, y);
-        if (!el) continue;
-        const style = getComputedStyle(el);
-        if (style.getPropertyValue('--window-drag-region').trim() !== 'drag') continue;
-        if (style.getPropertyValue('-webkit-app-region').trim() !== 'no-drag') throw new Error('Maximized caption is still natively draggable');
-        return { x, y };
-      }
-      throw new Error('No visible caption region');
+    // A zoomed window keeps its native drag regions: the work-panel header
+    // (unused tab-strip space) and the conversation top bar stay draggable.
+    const regions = await evaluate(`(() => {
+      const region = (selector) => {
+        const el = document.querySelector(selector);
+        return el ? getComputedStyle(el).getPropertyValue('-webkit-app-region').trim() : null;
+      };
+      return { header: region('.work-panel-header'), topbar: region('.conversation-topbar') };
     })()`);
-    await send("Input.dispatchMouseEvent", { type: "mouseMoved", ...point });
-    for (const clickCount of [1, 2]) for (const type of ["mousePressed", "mouseReleased"]) {
-      await send("Input.dispatchMouseEvent", { type, ...point, button: "left", clickCount });
-    }
-    await waitFor(() => evaluate(`window.piDesktop.invoke('pi-desktop/window/control', {action:'getState'}).then(s => s.ok && !s.data.maximized)`), "macOS caption double-click restore");
-    await waitFor(() => evaluate(`document.documentElement.dataset.windowMaximized === 'false'`), "macOS normal caption unlock");
-    console.log("PASS macOS maximized caption cannot drag and double-click restores through real IPC");
+    assert.equal(regions.header, "drag", `zoomed work-panel header stays draggable: ${JSON.stringify(regions)}`);
+    if (regions.topbar !== null) assert.equal(regions.topbar, "drag", `zoomed top bar stays draggable: ${JSON.stringify(regions)}`);
+    await evaluate(`window.piDesktop.invoke('pi-desktop/window/control', {action:'toggleMaximize'})`);
+    await waitFor(() => evaluate(`window.piDesktop.invoke('pi-desktop/window/control', {action:'getState'}).then(s => s.ok && !s.data.maximized)`), "macOS window restored");
+    console.log("PASS macOS zoomed window keeps native caption drag regions");
   }
   await click(".app-work-panel-toggle");
   await waitFor(() => evaluate(`!document.querySelector('.work-panel')`), "panel closed again");

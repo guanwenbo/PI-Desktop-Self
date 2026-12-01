@@ -2659,15 +2659,15 @@ Native gesture regression: run `node scripts/e2e-window-native-behavior.mjs`
 with the pinned Electron in an interactive desktop. The isolated fixture uses
 production minimum-size and maximize-guard logic. On macOS test both opaque
 and translucent windows: a 1440 DIP display's half-width minimum must allow a
-window below 800 DIP, maximize must preserve native zoom/green controls,
-and restore must re-enable edge resizing. `node scripts/e2e-window-controls.mjs`
-then covers the built shell: maximized caption regions must compute to no-drag,
-and a double-click must restore through the real preload/IPC and unlock the
-normal caption. `maximized-window-chrome.test.mjs` covers late-query/event races,
-repeated clicks, no-drag controls and unmount cleanup.
-Windows covers maximize/restore with the same production guard; Linux keeps
-its compositor-owned geometry. Unit tests cover cancellable edge events and
-listener cleanup (`window-native-behavior.test.mjs`).
+window below 800 DIP, maximize must preserve native zoom/green controls and
+keep the window movable, and restore must allow resizing again.
+`node scripts/e2e-window-controls.mjs` then covers the built shell: on macOS a
+zoomed window's work-panel header and conversation top bar must still compute
+to a native `drag` region, so the tab strip's unused space keeps dragging the
+window. Windows covers maximize/restore with the production edge guard; macOS
+installs no guard and Linux keeps its compositor-owned geometry. Unit tests
+cover cancellable edge events, the macOS no-guard regression and listener
+cleanup (`window-native-behavior.test.mjs`).
 
 For transparent Windows 10 windows, send native caption double-click and
 Win+Up/top-edge maximize; `SC_MAXIMIZE` must reach the public maximize path

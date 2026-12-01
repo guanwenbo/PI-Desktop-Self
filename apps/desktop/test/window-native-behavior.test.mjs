@@ -31,29 +31,34 @@ function fixture(platform, initiallyMaximized = false) {
   return { window, transition, drag, dispose, setNativeMaximized: (value) => { maximized = value; } };
 }
 
-for (const platform of ["darwin", "win32"]) {
-  test(`${platform}: maximize protects edges; restore re-enables native gestures`, () => {
-    const f = fixture(platform);
-    assert.equal(f.drag("will-resize"), false);
-    f.transition(true);
-    assert.equal(f.drag("will-resize"), true);
-    assert.equal(f.drag("will-move"), false, "native drag-to-restore remains OS-owned");
-    f.transition(false);
-    assert.equal(f.drag("will-resize"), false);
-    assert.equal(f.drag("will-move"), false);
-    assert.equal(f.window.isMovable(), true);
-    f.window.emit("closed");
-    for (const event of ["will-resize", "will-move", "maximize", "unmaximize"]) assert.equal(f.window.listenerCount(event), 0);
-  });
-}
-
-test("macOS: an already maximized window protects edges without disabling native zoom", () => {
-  const f = fixture("darwin", true);
-  assert.equal(f.window.isMovable(), true);
-  assert.equal(f.drag("will-resize"), true);
-  f.dispose();
-  assert.equal(f.window.isMovable(), true);
+test("win32: maximize protects edges; restore re-enables native gestures", () => {
+  const f = fixture("win32");
   assert.equal(f.drag("will-resize"), false);
+  f.transition(true);
+  assert.equal(f.drag("will-resize"), true);
+  assert.equal(f.drag("will-move"), false, "native drag-to-restore remains OS-owned");
+  f.transition(false);
+  assert.equal(f.drag("will-resize"), false);
+  assert.equal(f.drag("will-move"), false);
+  assert.equal(f.window.isMovable(), true);
+  f.window.emit("closed");
+  for (const event of ["will-resize", "will-move", "maximize", "unmaximize"]) assert.equal(f.window.listenerCount(event), 0);
+});
+
+// A zoomed macOS window stays movable and resizable like any native app;
+// locking it left the titlebar and tab strip undraggable once the window
+// filled the screen.
+test("macOS: a zoomed window keeps native movement and edge resizing", () => {
+  const f = fixture("darwin", true);
+  assert.equal(f.drag("will-resize"), false);
+  assert.equal(f.drag("will-move"), false);
+  f.transition(false);
+  f.transition(true);
+  assert.equal(f.drag("will-resize"), false);
+  assert.equal(f.drag("will-move"), false);
+  assert.equal(f.window.isMovable(), true);
+  for (const event of ["will-resize", "will-move", "maximize", "unmaximize", "resize"]) assert.equal(f.window.listenerCount(event), 0);
+  f.dispose();
 });
 
 test("Linux retains compositor-owned maximize and movement", () => {
@@ -118,8 +123,8 @@ test("transparent Windows leaves unrelated commands/fullscreen alone and cancels
 });
 
 
-test("macOS zoom animation is not blocked by an early native maximize flag", () => {
-  const f = fixture("darwin");
+test("win32: an early native maximize flag waits for the settled maximize event", () => {
+  const f = fixture("win32");
   f.setNativeMaximized(true); // native flag precedes the end-of-zoom event.
   assert.equal(f.drag("will-resize"), false);
   f.window.emit("maximize");

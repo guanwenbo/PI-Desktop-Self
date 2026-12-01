@@ -2010,15 +2010,15 @@ This does not prevent state changes — it makes them instant.
   chat-width contract is unchanged; this exception only relaxes the native
   window constraint so small/scaled displays can accept side-by-side tiles.
   The minimum height remains 560 DIP, capped to the work-area height.
-- On macOS and Windows a maximized main window rejects manual edge resizing.
-  Windows retains native drag-to-restore. On macOS the shell temporarily disables
-  CSS caption dragging and handles caption double-click as Restore; normal
-  windows retain native double-click behavior. The inherited `--window-drag-region`
-  marker distinguishes caption text from explicit no-drag controls. Do not use
-  `setMovable(false)`: it prevents native double-click restore in parts of the
-  inset titlebar. Native zoom/green controls, fullscreen, and programmatic bounds
-  remain enabled. Linux retains compositor-owned maximized geometry and
-  drag-to-restore.
+- On Windows a maximized main window rejects manual edge resizing and retains
+  native drag-to-restore. On macOS a zoomed window stays natively movable and
+  resizable like any other app: the titlebar, conversation top bar and unused
+  work-panel tab-strip space keep their drag regions, and caption double-click
+  stays OS-owned. `isMaximized()` there reports `isZoomed()`, which is also true
+  for a window that merely fills the work area, so it must not gate dragging.
+  Do not use `setMovable(false)` or blanket `no-drag` overrides. Native
+  zoom/green controls, fullscreen, and programmatic bounds remain enabled.
+  Linux retains compositor-owned maximized geometry and drag-to-restore.
 - A settled cross-display move refreshes the native minimum without enlarging a
   window already placed in a narrower tile. Normal bounds persistence and the
   internal work-panel/chat-width IPC contracts are unchanged.

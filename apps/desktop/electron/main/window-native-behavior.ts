@@ -15,17 +15,19 @@ export function nativeWindowMinimumSize(
   };
 }
 
-/** Protect a maximized window without disabling native zoom/fullscreen controls. */
+/** Reject manual edge resizing of a maximized Windows window. */
 export function installMaximizedWindowGuard(
   window: BrowserWindow,
   platform: NodeJS.Platform,
 ): () => void {
-  // Linux does not expose cancellable will-move/will-resize events. Its window
+  // macOS keeps a zoomed window movable and resizable, like any native app, so
+  // the titlebar and tab strip stay draggable. isMaximized() there is
+  // isZoomed(), which is also true for a window that merely fills the work
+  // area. Linux does not expose cancellable will-resize events; its window
   // manager owns the maximized hit regions and drag-to-restore behavior.
-  if (platform !== "darwin" && platform !== "win32") return () => {};
-  // macOS reports isMaximized() during the zoom animation, before its saved
-  // normal frame is stable. Only protect the settled maximize event, or the
-  // animation itself can be cancelled and the normal frame corrupted.
+  if (platform !== "win32") return () => {};
+  // Only protect the settled maximize event; a native maximized flag can
+  // precede it while the transition is still running.
   let settledMaximized = window.isMaximized();
   const maximize = () => { settledMaximized = true; };
   const unmaximize = () => { settledMaximized = false; };
