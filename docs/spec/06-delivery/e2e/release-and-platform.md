@@ -1087,20 +1087,37 @@
   does not download. Then surface a newer version and verify automatic
   downloading resumes. 6) Launch the portable ZIP profile and confirm Manual
   is the default; inspect the warning before explicitly selecting Automatic.
+  7) On the installed package, switch from Automatic to Manual during an
+  active download. Verify the transfer stops, progress clears, and quitting
+  cannot install it. Repeat with a delayed check result that exposes its
+  cancellation token only after Manual is selected. Switch back to Automatic
+  before cancellation finishes and verify the same version downloads again
+  after cleanup; late progress/completion from the cancelled transfer must
+  not enable installation.
 - **Expected**: The preference persists per installation. Manual performs
   discovery only and stores the last reminded version so repeated checks and
   app restarts do not repeat the notice; the Info row remains actionable. A
-  dismissed version stays ignored across restarts in either mode. In-app
-  dismissal cancels an active transfer and prevents install-on-quit for that
-  version; a newer release clears the dismissal and resumes automatic delivery.
-  ZIP and legacy portable builds default to Manual, and Automatic is an
-  explicit, warned opt-in that can replace the extracted copy with NSIS.
+  version dismissed through the legacy persisted opt-out stays ignored across
+  restarts in either mode. In Automatic mode the two dismissal layers are
+  distinct: closing the session banner hides the notice for this session only —
+  the transfer continues, install-on-quit stays enabled, and the dismissal
+  does not survive a restart; restoring the legacy persisted opt-out for a
+  version still cancels an active transfer for it, blocks install-on-quit, and
+  survives restarts; a newer release clears the legacy dismissal and resumes
+  automatic delivery. Selecting Manual cancels active automatic downloads,
+  including late check results, without recording a dismissal or preventing a
+  later Automatic retry. ZIP and legacy portable builds default to Manual, and
+  Automatic is an explicit, warned opt-in that can replace the extracted copy
+  with NSIS.
 - **Specs linked**: `03-runtime/07-process-model.md`,
   `04-ux/09-interaction-patterns.md`, ADR 0022 / D628
 - **Acceptance**: Quality (settings interaction and release safety)
 - **Milestone**: M6+
 - **Status**: Setting selection/persistence covered by
-  `pnpm test:e2e:settings-scroll`; dismissal and download cancellation covered
+  `pnpm test:e2e:settings-scroll`; session dismissal (banner-only, transfer
+  continues, install-on-quit intact) and legacy persisted opt-out (transfer
+  cancelled), preference changes during download, delayed check results, and
+  returning to automatic delivery are covered
   by `updater-controller.test.mjs`. Packaged Windows installer journey remains
   runner validation.
 
