@@ -839,3 +839,113 @@ test("prepareReturnToLatestTranscript is a no-op when no historical view exists"
     ["tail"],
   );
 });
+
+test("paging older history keeps the page that was asked for", async () => {
+  const { extendTranscriptView, TRANSCRIPT_MAX_LOADED } = await import(
+    "../src/lib/transcript-reading.ts"
+  );
+  const held = Array.from({ length: TRANSCRIPT_MAX_LOADED }, (_, index) =>
+    message(`held-${index}`),
+  );
+  const older = Array.from({ length: 100 }, (_, index) => message(`older-${index}`));
+  const view = {
+    messages: held,
+    messageStart: 5000,
+    messageEnd: 7000,
+    hasMoreBefore: true,
+    hasMoreAfter: false,
+    focus: null,
+    loading: null,
+  };
+  const next = extendTranscriptView(
+    view,
+    page(older, { messageStart: 4900 }).session,
+    "before",
+  );
+
+  // The page just loaded survives; the newest rows are the ones that go, or the
+  // reader could never scroll past the cap.
+  assert.equal(next.messages.length, TRANSCRIPT_MAX_LOADED);
+  assert.equal(next.messages[0].id, "older-0");
+  assert.equal(next.messages.at(-1).id, "held-1899");
+  assert.equal(next.messageStart, 4900);
+  assert.equal(next.messageEnd, 6900);
+  assert.equal(next.hasMoreAfter, true);
+});
+
+test("paging newer rows drops the oldest loaded ones", async () => {
+  const { extendTranscriptView, TRANSCRIPT_MAX_LOADED } = await import(
+    "../src/lib/transcript-reading.ts"
+  );
+  const held = Array.from({ length: TRANSCRIPT_MAX_LOADED }, (_, index) =>
+    message(`held-${index}`),
+  );
+  const newer = Array.from({ length: 100 }, (_, index) => message(`newer-${index}`));
+  const view = {
+    messages: held,
+    messageStart: 10,
+    messageEnd: 2010,
+    hasMoreBefore: false,
+    hasMoreAfter: true,
+    focus: null,
+    loading: null,
+  };
+  const next = extendTranscriptView(
+    view,
+    page(newer, { messageStart: 2010, messageEnd: 2110 }).session,
+    "after",
+  );
+
+  assert.equal(next.messages.length, TRANSCRIPT_MAX_LOADED);
+  assert.equal(next.messages[0].id, "held-100");
+  assert.equal(next.messages.at(-1).id, "newer-99");
+  assert.equal(next.messageStart, 110);
+  assert.equal(next.hasMoreBefore, true);
+});
+
+test("extendTranscriptView leaves a search view untouched", async () => {
+  const { extendTranscriptView, TRANSCRIPT_MAX_LOADED } = await import(
+    "../src/lib/transcript-reading.ts"
+  );
+  const held = Array.from({ length: TRANSCRIPT_MAX_LOADED }, (_, index) =>
+    message(`held-${index}`),
+  );
+  const view = {
+    messages: held,
+    messageStart: 10,
+    messageEnd: 20,
+    hasMoreBefore: false,
+    hasMoreAfter: false,
+    focus: target("held-1"),
+    loading: null,
+  };
+  const next = extendTranscriptView(
+    view,
+    page([message("older")], { messageStart: 9 }).session,
+    "before",
+  );
+  assert.equal(next.messages.length, TRANSCRIPT_MAX_LOADED + 1);
+  assert.equal(next.messages[0].id, "older");
+  assert.equal(next.messageStart, 9);
+});
+
+test("extendTranscriptView does not trim below the cap", async () => {
+  const { extendTranscriptView } = await import("../src/lib/transcript-reading.ts");
+  const held = Array.from({ length: 50 }, (_, index) => message(`held-${index}`));
+  const view = {
+    messages: held,
+    messageStart: 100,
+    messageEnd: 150,
+    hasMoreBefore: true,
+    hasMoreAfter: false,
+    focus: null,
+    loading: null,
+  };
+  const next = extendTranscriptView(
+    view,
+    page([message("older")], { messageStart: 50 }).session,
+    "before",
+  );
+  assert.equal(next.messages.length, 51);
+  assert.equal(next.messageStart, 50);
+});
