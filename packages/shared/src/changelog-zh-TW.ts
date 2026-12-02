@@ -2,6 +2,13 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const zhTWEntries: ChangelogEntry[] = [
   {
+    version: "0.27.8",
+    date: "2026-12-02",
+    highlights: [
+      "會話跑任務時切走再切回，不再把整段歷史一次鋪開：只顯示最近一頁，切換前後的疏密一致，也不再越切越卡。",
+    ],
+  },
+  {
     version: "0.27.7",
     date: "2026-12-02",
     highlights: [

@@ -2,6 +2,13 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const koEntries: ChangelogEntry[] = [
   {
+    version: "0.27.8",
+    date: "2026-12-02",
+    highlights: [
+      "작업이 실행 중인 세션에서 나갔다가 돌아와도 전체 기록이 한꺼번에 펼쳐지지 않습니다. 최근 한 페이지만 보여 주며, 전환 전과 같은 밀도를 유지하고 다시 돌아올 때마다 느려지지도 않습니다.",
+    ],
+  },
+  {
     version: "0.27.7",
     date: "2026-12-02",
     highlights: [
