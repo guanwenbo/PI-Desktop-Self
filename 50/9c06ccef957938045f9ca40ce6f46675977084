@@ -1,0 +1,18 @@
+crates/host-core/src/transcripts.rs
+  h_b98c004121ae66 1427-1438
+crates/host-core/src/transcripts/binary_integrity_tests.rs
+  h_b98c004121ae66 240-244
+crates/host-core/src/transcripts_layout_tests.rs
+  h_b98c004121ae66 3,604-658
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "509c06ccef957938045f9ca40ce6f46675977084",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
