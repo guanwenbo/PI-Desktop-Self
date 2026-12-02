@@ -54,7 +54,17 @@ test("the host owns the branch root search and the pager stamp", () => {
     transcripts.indexOf("pub fn append_revision("),
   );
   assert.ok(updateMessage.length > 0, "update_message body is bounded");
-  assert.match(updateMessage, /fs::read\(&path\)/);
+  // It streams that file through one tolerant reader instead of a single
+  // `fs::read` into a String, which is what keeps a 329 MB session from being
+  // parsed twice; the lossy decode lives in the reader itself.
+  assert.match(updateMessage, /splice_message_lines\(&path,/);
+  const splice = transcripts.slice(
+    transcripts.indexOf("fn splice_message_lines("),
+    transcripts.indexOf("fn read_last_line("),
+  );
+  assert.ok(splice.length > 0, "splice body is bounded");
+  assert.match(splice, /File::open\(path\)/);
+  assert.match(splice, /read_line_tolerant/);
 });
 
 test("a transcript rewrite keeps each message's owning turn", () => {
