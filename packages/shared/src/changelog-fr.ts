@@ -2,6 +2,23 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const frEntries: ChangelogEntry[] = [
   {
+    version: "0.27.7",
+    date: "2026-12-02",
+    highlights: [
+      "Modifier un message plus ancien dans une session longue va deux fois plus vite : une écriture passe d'environ une seconde à une demi-seconde, la transcription n'étant plus revalidée en entier à chaque fois.",
+      "Lire une longue session ne fait plus gonfler la mémoire : la vue de conversation conserve les 2000 derniers messages chargés et redemande au service local lorsque vous remontez plus loin, au lieu de garder tout l'historique en mémoire.",
+      "La lecture reste rapide : une page d'une session de 300 Mo arrive toujours en bien moins d'un dixième de seconde.",
+    ],
+  },
+  {
+    version: "0.27.6",
+    date: "2026-12-01",
+    highlights: [
+      "Les utilisateurs de Windows obtiennent enfin des installateurs pour cette variante : installateur, exécutable portable, ZIP et le flux de mise à jour attendu par la mise à jour intégrée. Toutes les versions précédentes étaient réservées à macOS.",
+      "Une fenêtre macOS reste déplaçable après un zoom de la page.",
+    ],
+  },
+  {
     version: "0.27.5",
     date: "2026-11-30",
     highlights: [

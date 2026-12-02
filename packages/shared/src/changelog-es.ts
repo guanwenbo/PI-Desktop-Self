@@ -2,6 +2,23 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const esEntries: ChangelogEntry[] = [
   {
+    version: "0.27.7",
+    date: "2026-12-02",
+    highlights: [
+      "Editar un mensaje anterior en una sesión larga es el doble de rápido: cada escritura baja de cerca de un segundo a medio segundo, porque la transcripción ya no se vuelve a validar entera cada vez.",
+      "Leer una sesión larga ya no hace crecer la memoria sin límite: la vista de chat conserva los últimos 2000 mensajes cargados y vuelve a pedirlos al servicio local al desplazarte más atrás, en lugar de mantener todo el historial en memoria.",
+      "La lectura sigue siendo rápida: una página de una sesión de 300 MB llega en mucho menos de una décima de segundo.",
+    ],
+  },
+  {
+    version: "0.27.6",
+    date: "2026-12-01",
+    highlights: [
+      "Los usuarios de Windows reciben por primera vez instaladores de esta bifurcación: instalador, ejecutable portátil, ZIP y el canal de actualización que necesita el actualizador integrado. Todas las versiones anteriores eran solo para macOS.",
+      "Una ventana de macOS se sigue pudiendo arrastrar después de ampliar la página.",
+    ],
+  },
+  {
     version: "0.27.5",
     date: "2026-11-30",
     highlights: [

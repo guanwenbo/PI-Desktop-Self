@@ -2,6 +2,23 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const ptBREntries: ChangelogEntry[] = [
   {
+    version: "0.27.7",
+    date: "2026-12-02",
+    highlights: [
+      "Editar uma mensagem anterior em uma sessão longa ficou duas vezes mais rápido: uma gravação cai de cerca de um segundo para meio segundo, porque a transcrição não é mais revalidada por inteiro a cada vez.",
+      "Ler uma sessão longa não faz mais a memória crescer sem limite: a visualização do chat mantém as últimas 2000 mensagens carregadas e pede novamente ao serviço local ao rolar mais para trás, em vez de manter todo o histórico na memória.",
+      "A leitura continua rápida: uma página de uma sessão de 300 MB chega em bem menos de um décimo de segundo.",
+    ],
+  },
+  {
+    version: "0.27.6",
+    date: "2026-12-01",
+    highlights: [
+      "Usuários do Windows recebem pela primeira vez instaladores deste fork: instalador, executável portátil, ZIP e o canal de atualização que o atualizador integrado precisa. Todas as versões anteriores eram apenas para macOS.",
+      "Uma janela do macOS continua arrastável depois de ampliar a página.",
+    ],
+  },
+  {
     version: "0.27.5",
     date: "2026-11-30",
     highlights: [

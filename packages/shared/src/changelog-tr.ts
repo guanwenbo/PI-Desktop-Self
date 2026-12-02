@@ -2,6 +2,23 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const trEntries: ChangelogEntry[] = [
   {
+    version: "0.27.7",
+    date: "2026-12-02",
+    highlights: [
+      "Uzun bir oturumda daha eski bir iletiyi düzenlemek iki kat hızlandı: transkript her seferinde baştan doğrulanmadığı için tek yazma yaklaşık 1 saniyeden yarım saniyeye indi.",
+      "Uzun bir oturumu okumak artık belleği sürekli büyütmüyor: sohbet görünümü son 2000 yüklenmiş iletiyi tutuyor ve daha geriye kaydırdığınızda yerel servisten yeniden istiyor.",
+      "Okuma hızı aynı: 300 MB'lık bir oturumda bir sayfa yine saniyenin onda birinden kısa sürede geliyor.",
+    ],
+  },
+  {
+    version: "0.27.6",
+    date: "2026-12-01",
+    highlights: [
+      "Windows kullanıcıları bu çatalın kurulum dosyalarını ilk kez alıyor: kurulum, taşınabilir çalıştırılabilir dosya, ZIP ve uygulama içi güncelleyicinin ihtiyaç duyduğu güncelleme akışı. Önceki sürümlerin tümü yalnızca macOS içindi.",
+      "Sayfa yakınlaştırıldıktan sonra da macOS penceresi sürüklenebiliyor.",
+    ],
+  },
+  {
     version: "0.27.5",
     date: "2026-11-30",
     highlights: [
