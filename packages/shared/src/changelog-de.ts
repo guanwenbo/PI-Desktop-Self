@@ -2,6 +2,23 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const deEntries: ChangelogEntry[] = [
   {
+    version: "0.27.7",
+    date: "2026-12-02",
+    highlights: [
+      "Das Ändern einer älteren Nachricht in einer langen Sitzung ist etwa doppelt so schnell: Ein Schreibvorgang sinkt von rund einer Sekunde auf etwa eine halbe, weil die Transkriptdatei nicht mehr bei jedem Mal vollständig neu geprüft wird.",
+      "Das Lesen einer langen Sitzung wächst nicht mehr unbegrenzt im Speicher: Die Chat-Ansicht behält die letzten 2000 geladenen Nachrichten und fragt den lokalen Dienst erneut, wenn du weiter zurückscrollst, statt den gesamten Verlauf im Speicher zu halten.",
+      "Das Lesen bleibt schnell: Eine Seite einer 300-MB-Sitzung kommt weiterhin in deutlich unter einer Zehntelsekunde.",
+    ],
+  },
+  {
+    version: "0.27.6",
+    date: "2026-12-01",
+    highlights: [
+      "Windows-Nutzer erhalten erstmals Installationspakete dieses Forks: Installer, portable Ausführung, ZIP und den Update-Feed für die In-App-Aktualisierung. Alle früheren Versionen waren nur für macOS.",
+      "Ein macOS-Fenster lässt sich auch nach dem Zoomen der Seite noch ziehen.",
+    ],
+  },
+  {
     version: "0.27.5",
     date: "2026-11-30",
     highlights: [

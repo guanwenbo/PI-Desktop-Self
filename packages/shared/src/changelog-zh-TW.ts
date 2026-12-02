@@ -2,6 +2,23 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const zhTWEntries: ChangelogEntry[] = [
   {
+    version: "0.27.7",
+    date: "2026-12-02",
+    highlights: [
+      "長會話裡更新一則較早的訊息快了一倍：一次寫入從約 1 秒降到約 0.5 秒，不再每次都從頭校驗整份記錄檔。",
+      "長時間閱讀長會話不再持續吃記憶體：聊天視圖只保留最近 2000 條已載入訊息，往更早處翻會重新向本機服務取，而不是把整段歷史一直留在記憶體裡。",
+      "讀取沒有變慢：300 MB 級的會話翻一頁仍在十幾毫秒內。",
+    ],
+  },
+  {
+    version: "0.27.6",
+    date: "2026-12-01",
+    highlights: [
+      "Windows 使用者第一次拿到這個分支的安裝包：安裝版、可攜版、ZIP，以及自動更新所需的更新來源；此前每個版本都只有 macOS 包。",
+      "頁面放大後的 macOS 視窗仍可拖動，不再卡在原位。",
+    ],
+  },
+  {
     version: "0.27.5",
     date: "2026-11-30",
     highlights: [

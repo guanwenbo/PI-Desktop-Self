@@ -2,6 +2,23 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const enEntries: ChangelogEntry[] = [
   {
+    version: "0.27.7",
+    date: "2026-12-02",
+    highlights: [
+      "Updating an earlier message in a long session is about twice as fast: one write drops from roughly a second to about half a second, because the transcript is no longer re-validated from scratch every time.",
+      "Reading a long session no longer keeps growing in memory: the chat view holds the most recent 2000 loaded messages and asks the local service again when you scroll further back, instead of keeping the whole history resident.",
+      "Reads stay fast: a page of a 300 MB session still arrives in well under a tenth of a second.",
+    ],
+  },
+  {
+    version: "0.27.6",
+    date: "2026-12-01",
+    highlights: [
+      "Windows users get installers for this fork for the first time: an installer, a portable executable, a ZIP, and the update feed the in-app updater needs. Every earlier release shipped macOS only.",
+      "A macOS window still drags after the page is zoomed.",
+    ],
+  },
+  {
     version: "0.27.5",
     date: "2026-11-30",
     highlights: [
