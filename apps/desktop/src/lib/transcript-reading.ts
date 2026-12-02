@@ -32,6 +32,18 @@ export const EMPTY_TRANSCRIPT: UiMessage[] = [];
 export const TRANSCRIPT_PAGE_SIZE = 100;
 export const TRANSCRIPT_SEARCH_PAGE_SIZE = 60;
 export const TRANSCRIPT_CONTENT_LIMIT = 64 * 1024;
+// Rows one reading view keeps loaded.
+//
+// Paging older history merged pages forever: a session with tens of thousands
+// of messages accumulated every page the reader had scrolled through, and each
+// row carries up to TRANSCRIPT_CONTENT_LIMIT of content. On a 329 MB session
+// that put ~2.5 GB of retained strings and objects inside one renderer.
+//
+// The mounted DOM was never the problem — TRANSCRIPT_WINDOW_MIN bounds that.
+// This bounds the data behind it. Scrollback beyond the cap is not lost: the
+// host still holds every message, and reaching the top asks it for the next
+// page again.
+export const TRANSCRIPT_MAX_LOADED = 2000;
 
 /** Reading ownership is independent of whether its range reaches live output. */
 export function isTranscriptAtLiveTail(
@@ -169,13 +181,41 @@ export function extendTranscriptView(
   );
   const focused = view.messages.find((message) => message.id === view.focus?.messageId);
   const messages = focused ? upsertLiveSessionMessage(merged, focused) : merged;
+  // Bounded loaded range. Which end gives way depends on what the reader asked
+  // for: paging older history must keep the page they just loaded, so the newest
+  // rows are the ones that go — otherwise the page arrives and is dropped in the
+  // same breath and the reader can never scroll past the cap. Paging newer than
+  // the tail is the mirror image. A search-navigation view is left alone: its
+  // window is one page around the hit, and trimming under a jump target would
+  // break the navigation it exists for.
+  const overflow =
+    view.focus || messages.length <= TRANSCRIPT_MAX_LOADED
+      ? 0
+      : messages.length - TRANSCRIPT_MAX_LOADED;
+  const keepingHistory = direction === "before";
+  const dropped = overflow > 0 ? overflow : 0;
   return {
     ...view,
-    messages,
-    messageStart: Math.min(view.messageStart, session.messageStart ?? 0),
-    messageEnd: Math.max(view.messageEnd ?? 0, session.messageEnd ?? 0),
-    hasMoreBefore: direction === "before" ? session.hasMoreBefore === true : view.hasMoreBefore,
-    hasMoreAfter: direction === "after" ? session.hasMoreAfter === true : view.hasMoreAfter,
+    messages:
+      dropped === 0
+        ? messages
+        : keepingHistory
+          ? messages.slice(0, TRANSCRIPT_MAX_LOADED)
+          : messages.slice(dropped),
+    // An overlap at either end is harmless (pages are deduplicated when merged),
+    // a gap would not be, so a boundary only moves as far as it must.
+    messageStart:
+      Math.min(view.messageStart, session.messageStart ?? 0) +
+      (keepingHistory ? 0 : dropped),
+    messageEnd:
+      Math.max(view.messageEnd ?? 0, session.messageEnd ?? 0) -
+      (keepingHistory ? dropped : 0),
+    hasMoreBefore:
+      (!keepingHistory && dropped > 0) ||
+      (direction === "before" ? session.hasMoreBefore === true : view.hasMoreBefore),
+    hasMoreAfter:
+      (keepingHistory && dropped > 0) ||
+      (direction === "after" ? session.hasMoreAfter === true : view.hasMoreAfter),
     loading: null,
   };
 }
