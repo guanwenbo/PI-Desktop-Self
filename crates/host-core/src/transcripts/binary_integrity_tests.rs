@@ -237,7 +237,11 @@ fn rewritten_transcripts_are_checked_before_the_next_append() {
     append_message(dir.path(), "s", "old", &next).unwrap();
     let mut first = image_record();
     first.meta = Some(json!({"settled":true}));
-    assert!(update_message(dir.path(), "s", &first).unwrap());
+    // A full rewrite cannot vouch for its own input, so the next append has to
+    // check every line. (`update_message` no longer lands here: its splice copies
+    // lines `prepare` already verified and writes one built by `tagged`, so it
+    // proves the new generation instead — covered by the splice proof test.)
+    write_transcript(dir.path(), "s", "old", std::slice::from_ref(&first)).unwrap();
     append_message(dir.path(), "s", "old", &next).unwrap();
     assert_eq!(binary_integrity::scan_count(&path), 2);
 }

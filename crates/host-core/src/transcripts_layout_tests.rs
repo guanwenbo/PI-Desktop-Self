@@ -1,6 +1,6 @@
 use super::*;
 use crate::transcripts::{
-    append_compaction, append_message, append_tool_review_state,
+    append_compaction, append_message, append_tool_review_state, binary_integrity,
     read_transcript_window_with_layout, remove_session_files, transcript_path, update_message,
     write_transcript, CompactionRecord, MessageRecord,
 };
@@ -599,5 +599,60 @@ fn a_splice_after_an_unnoticed_write_drops_the_offsets_instead_of_shifting_them(
     assert_eq!(
         read.messages[60].blocks[0]["text"].as_str(),
         messages[60].blocks[0]["text"].as_str()
+    );
+}
+
+#[test]
+fn a_splice_reproves_the_file_instead_of_forcing_a_rescan() {
+    let dir = tempdir().unwrap();
+    let mut messages = large_messages();
+    seed_cache(dir.path(), &messages);
+    let path = transcript_path(dir.path(), "layout-regression").unwrap();
+
+    messages[60] = message("m60", &format!("{}改", "中文🙂".repeat(800)));
+    assert!(update_message(dir.path(), "layout-regression", &messages[60]).unwrap());
+    let after_first = binary_integrity::scan_count(&path);
+
+    // The swap leaves a file whose every byte this writer accounted for, so the
+    // next update may reuse the generation proof. Re-validating the whole
+    // transcript here is what made one metadata stamp cost two full passes over
+    // a session holding hundreds of MB.
+    messages[70] = message("m70", &format!("{}改", "中文🙂".repeat(800)));
+    assert!(update_message(dir.path(), "layout-regression", &messages[70]).unwrap());
+    assert_eq!(
+        binary_integrity::scan_count(&path),
+        after_first,
+        "a second splice must reuse the generation proof, not re-validate the file"
+    );
+}
+
+#[test]
+fn a_splice_proof_does_not_survive_an_outside_write() {
+    use std::io::Write;
+
+    let dir = tempdir().unwrap();
+    let mut messages = large_messages();
+    seed_cache(dir.path(), &messages);
+    let path = transcript_path(dir.path(), "layout-regression").unwrap();
+
+    messages[60] = message("m60", &format!("{}改", "中文🙂".repeat(800)));
+    assert!(update_message(dir.path(), "layout-regression", &messages[60]).unwrap());
+    let after_splice = binary_integrity::scan_count(&path);
+
+    // The proof a splice installs is bound to the generation it wrote. A line
+    // this process did not write invalidates it, so the next mutation checks
+    // every line again rather than trusting offsets and content it never saw.
+    let mut file = fs::OpenOptions::new().append(true).open(&path).unwrap();
+    file.write_all(b"{\"type\":\"message\",\"id\":\"outside\",\"role\":\"user\",\"blocks\":[],\"createdAt\":\"2026-10-11T00:00:00.000Z\"}\n")
+        .unwrap();
+    file.sync_all().unwrap();
+    drop(file);
+
+    let mut next = message("m61", &format!("{}再改", "中文🙂".repeat(800)));
+    next.meta = Some(json!({ "probe": 2 }));
+    assert!(update_message(dir.path(), "layout-regression", &next).unwrap());
+    assert!(
+        binary_integrity::scan_count(&path) > after_splice,
+        "an outside write must force a fresh integrity scan"
     );
 }
