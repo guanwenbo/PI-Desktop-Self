@@ -1424,7 +1424,18 @@ pub fn update_message(data_dir: &Path, session_id: &str, record: &MessageRecord)
             count,
         } => (start, delta, count),
     };
-    binary_integrity::invalidate(&path);
+    // Every byte of the swap is accounted for: the untouched lines were copied
+    // from a generation `prepare` had already verified, and the replacement came
+    // from `tagged`. Re-prove the new generation instead of dropping the proof —
+    // dropping it made the next update re-validate the whole history, which on a
+    // session holding hundreds of MB costs about half a second per stamp.
+    if File::open(&path)
+        .map_err(anyhow::Error::from)
+        .and_then(|file| binary_integrity::appended(&path, file))
+        .is_err()
+    {
+        binary_integrity::invalidate(&path);
+    }
     // One line replaced by one line leaves the message count alone: every offset
     // behind the replacement moves by exactly the length difference. The swap
     // gave the file a new identity, so a layout that cannot be proven to describe
