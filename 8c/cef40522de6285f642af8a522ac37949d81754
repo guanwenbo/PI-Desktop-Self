@@ -1,0 +1,14 @@
+apps/desktop/test/regenerate-branch-archive.test.mjs
+  h_b98c004121ae66 57-67
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "8ccef40522de6285f642af8a522ac37949d81754",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
