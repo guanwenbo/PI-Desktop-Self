@@ -2,6 +2,13 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const trEntries: ChangelogEntry[] = [
   {
+    version: "0.27.8",
+    date: "2026-12-02",
+    highlights: [
+      "Çalışan bir oturumdan ayrılıp geri dönmek artık tüm geçmişi bir anda açmıyor: görünüm son sayfayı gösteriyor, geçiş öncesiyle aynı görünüyor ve her dönüşte yavaşlamıyor.",
+    ],
+  },
+  {
     version: "0.27.7",
     date: "2026-12-02",
     highlights: [

@@ -2,6 +2,13 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const frEntries: ChangelogEntry[] = [
   {
+    version: "0.27.8",
+    date: "2026-12-02",
+    highlights: [
+      "Quitter une session en cours d'exécution puis y revenir n'ouvre plus tout l'historique d'un coup : la vue affiche la dernière page, reste identique à avant le changement et cesse de ralentir à chaque retour.",
+    ],
+  },
+  {
     version: "0.27.7",
     date: "2026-12-02",
     highlights: [

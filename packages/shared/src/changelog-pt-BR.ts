@@ -2,6 +2,13 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const ptBREntries: ChangelogEntry[] = [
   {
+    version: "0.27.8",
+    date: "2026-12-02",
+    highlights: [
+      "Sair de uma sessão em execução e voltar não abre mais todo o histórico de uma vez: a vista mostra a última página, fica igual ao que era antes da troca e deixa de ficar mais lenta a cada retorno.",
+    ],
+  },
+  {
     version: "0.27.7",
     date: "2026-12-02",
     highlights: [

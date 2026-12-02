@@ -2,6 +2,13 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const deEntries: ChangelogEntry[] = [
   {
+    version: "0.27.8",
+    date: "2026-12-02",
+    highlights: [
+      "Eine laufende Sitzung zu verlassen und zurückzukehren öffnet nicht mehr den gesamten Verlauf auf einmal: Die Ansicht zeigt die neueste Seite, sieht aus wie vor dem Wechsel und wird nicht mehr mit jeder Rückkehr langsamer.",
+    ],
+  },
+  {
     version: "0.27.7",
     date: "2026-12-02",
     highlights: [

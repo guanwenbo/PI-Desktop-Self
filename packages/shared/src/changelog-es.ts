@@ -2,6 +2,13 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const esEntries: ChangelogEntry[] = [
   {
+    version: "0.27.8",
+    date: "2026-12-02",
+    highlights: [
+      "Salir de una sesión en ejecución y volver ya no abre todo el historial de golpe: la vista muestra la última página, se ve igual que antes del cambio y deja de ralentizarse con cada regreso.",
+    ],
+  },
+  {
     version: "0.27.7",
     date: "2026-12-02",
     highlights: [
