@@ -17,6 +17,10 @@ import { planWorkspaceRequiredResult } from "./plan-workspace-error.js";
 import { accountModelStream } from "./request-usage.js";
 import { modeToolDenial, retainModeToolDeclaration, withModeExecutionGuard } from "./mode-tool-access.js";
 import { restoreHostedSearchReplay } from "./hosted-search-replay.js";
+import {
+  appendDelegationStep, recentDelegationSteps,
+  type DelegationEvent, type DelegationStep,
+} from "./delegation-events.js";
 import { requestExtensionUi } from "./extensions/ui-request.js";
 import { readLocalRequestErrorDetails } from "./local-request-errors.js";
 import { isValidToolCall, recoverMalformedToolCalls } from "./tool-call-recovery.js";
@@ -605,6 +609,10 @@ export type DelegationRecord = {
   lastToolName?: string;
   lastPhase?: AgentActivityAgentPhase;
   lastActivityAt: number;
+  /** Bounded tool-step log behind `delegations.get`; process state only. */
+  steps?: DelegationStep[];
+  /** Start time per in-flight tool call, so `end` can report a duration. */
+  stepStarts?: Map<string, number>;
   /** `prompt()` / `executeApprovedPlan()` generation that started this run.
    * Resume-after-idle only waits for the current turn's delegates (D352). */
   startedEpoch: number;
@@ -1111,6 +1119,12 @@ export type AgentRuntimeOptions = {
   onEvent: (envelope: AgentEventEnvelope) => void;
   /** Bounded diagnostics routed to the Electron logger, never the transcript. */
   onDiagnostic?: (diagnostic: AgentRuntimeDiagnostic) => void;
+  /**
+   * Delegation lifecycle observations, forwarded to the host so a plugin with
+   * the delegations permission can follow a delegate without reading the
+   * transcript. Never persisted and never replayed.
+   */
+  onDelegationEvent?: (event: DelegationEvent) => void;
   /**
    * Subagent definitions this session may delegate to (ADR 0062), already
    * merged and capped by Electron main. Empty means no `Task` tool at all.
@@ -1917,6 +1931,7 @@ export class DesktopAgentRuntime {
   private host: RuntimeHost;
   private onEvent: (envelope: AgentEventEnvelope) => void;
   private onDiagnostic: (diagnostic: AgentRuntimeDiagnostic) => void;
+  private onDelegationEvent: (event: DelegationEvent) => void;
   private streamSink: StreamCoalescer;
   private baseSystemPrompt: string;
   private customSystemPrompt?: CustomSystemPrompt;
@@ -2177,6 +2192,7 @@ export class DesktopAgentRuntime {
     this.host = opts.host;
     this.batchPlanner = new BatchPlanner(this.host, this.sessionId);
     this.onDiagnostic = opts.onDiagnostic ?? (() => undefined);
+    this.onDelegationEvent = opts.onDelegationEvent ?? (() => undefined);
     this.hostCloseUnsubscribe = this.host.onClose?.(() => {
       this.cleanupActiveToolProgress();
     });
@@ -5477,6 +5493,13 @@ Do not invent objections or turn speculative risks into blockers. Stop when the 
           ...(modelChangedFrom ? { modelChangedFrom } : {}),
         };
         this.delegations.set(delegationId, record);
+        this.onDelegationEvent({
+          kind: "delegation:started",
+          sessionId: this.sessionId,
+          delegationId: record.delegationId,
+          agent: record.agentName,
+          at: record.startedAt,
+        });
         let subagentRun: SubagentRun;
         try {
           const delegatePrompt = (instructions: ProjectInstructions | undefined) => composeSubagentSystemPrompt({
@@ -5719,6 +5742,14 @@ Do not invent objections or turn speculative risks into blockers. Stop when the 
         : result.status;
     record.result = result;
     record.completedAt = Date.now();
+    this.onDelegationEvent({
+      kind: "delegation:settled",
+      sessionId: this.sessionId,
+      delegationId: record.delegationId,
+      agent: record.agentName,
+      at: record.completedAt,
+      status: record.status,
+    });
     // Resolve before event publication or bookkeeping: none of those side
     // effects may strand TaskWait or the parent's idle auto-resume.
     record.resolveCompletion();
@@ -5864,14 +5895,35 @@ Do not invent objections or turn speculative risks into blockers. Stop when the 
         args: (envelope.event as ToolStartEvent).args,
       });
       (record.pendingToolCallIds ??= new Set()).add(event.toolCallId);
+      const startedAt = Date.now();
+      (record.stepStarts ??= new Map()).set(event.toolCallId, startedAt);
+      this.recordDelegationStep(record, {
+        toolCallId: event.toolCallId,
+        toolName: event.toolName,
+        phase: "start",
+        at: startedAt,
+      });
       return;
     }
     if (event.type === "tool_end") {
       this.touchDelegationPhase(record, "waiting-model");
       this.appendDelegationRow(record, envelope, this.toolRowFromEnvelope(envelope));
-      // The call is finished; its arguments are no longer needed.
+      // The call is finished; its arguments are no longer needed, but its name
+      // is what the plugin-facing step reports (tool_end carries no name).
+      const finished = this.delegateToolCalls.get(event.toolCallId);
       this.delegateToolCalls.delete(event.toolCallId);
       record.pendingToolCallIds?.delete(event.toolCallId);
+      const endedAt = Date.now();
+      const startedAt = record.stepStarts?.get(event.toolCallId);
+      record.stepStarts?.delete(event.toolCallId);
+      this.recordDelegationStep(record, {
+        toolCallId: event.toolCallId,
+        toolName: finished?.name ?? "unknown",
+        phase: "end",
+        at: endedAt,
+        ...(startedAt !== undefined ? { durationMs: endedAt - startedAt } : {}),
+        status: event.isError ? "failed" : "completed",
+      });
       return;
     }
     if (event.type === "message_end" && event.message.role === "assistant") {
@@ -10087,6 +10139,44 @@ Do not invent objections or turn speculative risks into blockers. Stop when the 
     this.acceptingSteering = false;
     this.gracefulStopRequested = true;
     return { requested: true };
+  }
+
+  /**
+   * Delegations this session's runtime still holds, newest activity first.
+   *
+   * This reads process state, never the transcript: a delegation that has been
+   * pruned (or a session with no live runtime) simply reports nothing.
+   */
+  delegationsSnapshot(): Array<Record<string, unknown>> {
+    return [...this.delegations.values()]
+      .sort((left, right) => right.lastActivityAt - left.lastActivityAt)
+      .map((record) => delegationSummary(record));
+  }
+
+  /** One delegation plus its most recent steps, or undefined when unknown. */
+  delegationDetail(
+    delegationId: string,
+    stepLimit: number,
+  ): (Record<string, unknown> & { steps: DelegationStep[] }) | undefined {
+    const record = this.delegations.get(delegationId);
+    if (!record) return undefined;
+    return {
+      ...delegationSummary(record),
+      steps: recentDelegationSteps(record.steps, stepLimit),
+    };
+  }
+
+  /** Append a step to the record and publish it to the host. */
+  private recordDelegationStep(record: DelegationRecord, step: DelegationStep): void {
+    appendDelegationStep((record.steps ??= []), step);
+    this.onDelegationEvent({
+      kind: "delegation:progress",
+      sessionId: this.sessionId,
+      delegationId: record.delegationId,
+      agent: record.agentName,
+      at: step.at,
+      step,
+    });
   }
 
   getStatus(): AgentStatus {
