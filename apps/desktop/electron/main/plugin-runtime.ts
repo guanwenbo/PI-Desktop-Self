@@ -327,6 +327,18 @@ export type PluginDesktopConsentRequest = {
 };
 
 export type PluginHostServices = {
+  /**
+   * Delegation (subagent) state for one session, read from the agent runtime.
+   * Optional because the runtime may not be up yet, which reads as "none".
+   */
+  delegations?: {
+    list: (sessionId: string) => Promise<{ delegations: unknown[] }>;
+    get: (
+      sessionId: string,
+      delegationId: string,
+      stepLimit?: number,
+    ) => Promise<{ delegation: unknown | null }>;
+  };
   getWorkspacePath: () => string | null;
   /**
    * The workspace plus the project group behind it, when the caller can supply
@@ -604,6 +616,34 @@ function desktopSessionTargetId(args: readonly unknown[]): string | undefined {
   return typeof raw === "string" ? raw : undefined;
 }
 
+/** The one grant that admits a plugin to delegation state (ADR 0339 family). */
+const DELEGATION_PERMISSION = "session.read.delegations";
+
+/**
+ * Validate a delegation call's input.
+ *
+ * Strict about shape and silent about anything the host does not read: a plugin
+ * cannot smuggle an option past the gate by adding a key.
+ */
+function normalizePluginDelegationInput(raw: unknown): {
+  sessionId: string;
+  delegationId?: string;
+  stepLimit?: number;
+} {
+  const record =
+    raw && typeof raw === "object" && !Array.isArray(raw)
+      ? (raw as Record<string, unknown>)
+      : {};
+  const sessionId = typeof record.sessionId === "string" ? record.sessionId.trim() : "";
+  if (!sessionId) throw apiError("INVALID_ARGUMENT", "sessionId required");
+  const delegationId =
+    typeof record.delegationId === "string" ? record.delegationId.trim() : undefined;
+  const stepLimit = Number.isInteger(record.stepLimit)
+    ? Math.min(Math.max(Number(record.stepLimit), 1), 50)
+    : undefined;
+  return { sessionId, delegationId, stepLimit };
+}
+
 const HOST_API_ALLOWLIST = new Set([
   "app.getVersion",
   "app.getLocale",
@@ -696,6 +736,8 @@ const HOST_API_ALLOWLIST = new Set([
   "session.truncateFrom",
   "usage.listTurns",
   "agent.complete",
+  "delegations.list",
+  "delegations.get",
   "providers.oauth.prompt",
   "providers.oauth.notify",
   "keyboard.registerGlobalShortcut",
@@ -2116,6 +2158,24 @@ export class PluginRuntime {
    * receive the same names through `pluginBridge.on`; this is the process
    * half (spec 07 §5).
    */
+  /**
+   * Delegation observations reach only plugins holding the delegations grant.
+   *
+   * `session.read` deliberately does not imply it (ADR 0339: a wider grant must
+   * never arrive silently), and a plugin without the grant must behave exactly
+   * as it did before this existed — so the fan-out is addressed, not filtered
+   * after delivery.
+   */
+  broadcastDelegationEvent(event: string, payload: unknown): void {
+    const entitled = new Set(
+      [...this.loaded.values()]
+        .filter((loaded) => loaded.permissions?.has(DELEGATION_PERMISSION))
+        .map((loaded) => loaded.manifest.id),
+    );
+    if (entitled.size === 0) return;
+    this.broadcastEvent(event, [payload], (pluginId) => entitled.has(pluginId));
+  }
+
   broadcastEvent(event: string, args: unknown[] = [], filter?: (pluginId: string) => boolean): void {
     for (const loaded of this.loaded.values()) {
       if (filter && !filter(loaded.manifest.id)) continue;
@@ -3312,6 +3372,31 @@ export class PluginRuntime {
           throw apiError("UNSUPPORTED", "host api not available: session.list");
         }
         return this.services.session.list(loaded.manifest.id, { ...input, scope });
+      }
+      case "delegations.list": {
+        // Delegation state is runtime memory, not transcript; the grant is its
+        // own so `session.read` never silently widens into watching subagents.
+        this.assertPermission(loaded, DELEGATION_PERMISSION);
+        const input = normalizePluginDelegationInput(args[0] ?? {});
+        if (!this.services.delegations?.list) {
+          throw apiError("UNSUPPORTED", "host api not available: delegations.list");
+        }
+        return this.services.delegations.list(input.sessionId);
+      }
+      case "delegations.get": {
+        this.assertPermission(loaded, DELEGATION_PERMISSION);
+        const input = normalizePluginDelegationInput(args[0] ?? {});
+        if (!input.delegationId) {
+          throw apiError("INVALID_ARGUMENT", "delegationId required");
+        }
+        if (!this.services.delegations?.get) {
+          throw apiError("UNSUPPORTED", "host api not available: delegations.get");
+        }
+        return this.services.delegations.get(
+          input.sessionId,
+          input.delegationId,
+          input.stepLimit,
+        );
       }
       case "session.get": {
         const scope = this.assertSessionScope(loaded, "read", api);

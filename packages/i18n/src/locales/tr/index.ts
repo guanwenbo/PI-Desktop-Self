@@ -2782,6 +2782,7 @@ importConfirm: "İçe aktarılan uzantılar ajan sürecinde, ajanın kendi araç
       "usage.read": "Kullanım istatistiklerini oku",
       "session.autoTitle": "İlk tur başlık bağlamını oku ve otomatik başlıkları güncelle",
       "session.read.all": "Sizin oluşturduklarınız dahil her sohbeti oku",
+      "session.read.delegations": "Çalışan bir alt ajanı (Task devri) ve araç adımlarını izleme",
       "session.update.all": "Sizin oluşturduklarınız dahil her sohbeti, mesajlarıyla birlikte yeniden yaz",
       "session.delete.all": "Sizin oluşturduklarınız dahil her sohbeti sil",
     },
@@ -2844,6 +2845,8 @@ importConfirm: "İçe aktarılan uzantılar ajan sürecinde, ajanın kendi araç
         "Yalnızca uygun oturumların ilk istemini ve ilk yanıtını okuyabilir; başlık elle değiştirilmemişse otomatik başlığı günceller. Tam dökümü okuyamaz.",
       "session.read.all":
         "Tüm oturumları listeleyebilir; başlık, proje, model ve tam mesaj geçmişini okuyabilir — kendi oluşturduğunuz sohbetler dahil. Hiçbir şeyi değiştiremez.",
+      "session.read.delegations":
+        "Çalışan bir alt ajanın (Task devri) oturum bazında durumunu okur: kim çalışıyor, kaç tur ve araç çağrısı yapıldı, son çağrıların adı, sonucu ve süresi. Yalnızca araç adları ve durum — argüman, çıktı ve oturum kaydı yok.",
       "session.update.all":
         "Her oturumun adını değiştirebilir; mesajlarını ekleyebilir, değiştirebilir veya kaldırabilir. Kaydedilmiş geçmişi yeniden yazdığı için siz mesaj göndermeden de sohbet değişebilir.",
       "session.delete.all":

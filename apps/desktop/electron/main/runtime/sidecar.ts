@@ -263,6 +263,24 @@ export function createSidecarRuntime({
         } satisfies AgentEventEnvelope);
       }
     }
+    if (method === "agent.delegation") {
+      // Plugin-facing only: the renderer keeps reading delegation state from the
+      // `Task` row, so this never enters the AgentEvent contract. The fan-out
+      // itself is permission-addressed.
+      const event = params as {
+        kind?: unknown;
+        sessionId?: unknown;
+        delegationId?: unknown;
+      };
+      if (
+        typeof event.kind === "string" &&
+        typeof event.sessionId === "string" &&
+        typeof event.delegationId === "string"
+      ) {
+        plugins.broadcastDelegationEvent(event.kind, event);
+      }
+      return;
+    }
     if (method === "agent.diagnostic") {
       const diagnostic = params as {
         kind?: unknown;

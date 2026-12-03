@@ -46,6 +46,7 @@ export const HIGH_RISK_PERMISSIONS = [
   "session.import",
   "session.delete.own",
   "session.read.all",
+  "session.read.delegations",
   "session.update.all",
   "session.delete.all",
   "mcp.server.local",

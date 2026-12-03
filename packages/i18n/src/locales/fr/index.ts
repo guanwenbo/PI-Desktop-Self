@@ -2770,6 +2770,7 @@ sklm: {
       "usage.read": "Lire les statistiques d'utilisation",
       "session.autoTitle": "Lire le contexte du premier tour et modifier les titres automatiques",
       "session.read.all": "Lire n'importe quelle conversation, y compris les vôtres",
+      "session.read.delegations": "Observer l'exécution d'un sous-agent (délégation Task) et ses étapes d'outil",
       "session.update.all": "Réécrire n'importe quelle conversation, y compris ses messages",
       "session.delete.all": "Supprimer n'importe quelle conversation, y compris les vôtres",
     },
@@ -2819,6 +2820,8 @@ sklm: {
         "Peut lire uniquement le premier message et la première réponse des sessions admissibles, puis modifier le titre s'il n'a pas été changé manuellement. Ne peut pas lire la transcription complète.",
       "session.read.all":
         "Peut lister toutes les sessions et lire leur titre, projet, modèle et historique complet des messages, y compris les conversations que vous avez créées. Il ne peut rien modifier.",
+      "session.read.delegations":
+        "Lit l'état d'un sous-agent en cours (délégation Task) par session : qui s'exécute, combien de tours et d'appels d'outils ont eu lieu, et le nom, le résultat et la durée des derniers appels. Uniquement les noms et le statut — ni arguments, ni sortie, ni historique de session.",
       "session.update.all":
         "Peut renommer n'importe quelle session et ajouter, remplacer ou supprimer ses messages. Il réécrit l'historique stocké : une conversation peut donc changer sans que vous envoyiez un message.",
       "session.delete.all":

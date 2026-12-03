@@ -558,6 +558,12 @@ function buildApi() {
     },
     // Fed by the parent's `event` frames; bus deliveries also arrive as
     // `bus.message` here, so a plugin can watch the raw stream if it wants to.
+    // Delegation observation (requires `session.read.delegations`). Reads the
+    // agent runtime's own registry, never the session transcript.
+    delegations: {
+      list: (input) => call("delegations.list", [input ?? {}]),
+      get: (input) => call("delegations.get", [input ?? {}]),
+    },
     events: {
       on: (event, handler) => {
         if (typeof handler !== "function") return;

@@ -1307,6 +1307,57 @@ export type PluginThemeSummary = {
   base: "light" | "dark";
 };
 
+/**
+ * One delegate's runtime state.
+ *
+ * Deliberately narrow: this is what a plugin may know about a running subagent.
+ * Tool arguments and outputs are not part of it, and the host never reads the
+ * session transcript to build it — delegation state lives in the agent runtime
+ * and disappears with it.
+ */
+export type PluginDelegationSummary = {
+  delegationId: string;
+  /** Definition name of the delegate, e.g. "explorer". */
+  agent: string;
+  modelId?: string;
+  thinkingLevel?: string;
+  /** Runtime status: running, completed, failed, stopped or aborted. */
+  status: string;
+  startedAt?: number;
+  completedAt?: number;
+  turns: number;
+  toolCalls: number;
+  lastToolName?: string;
+  /** Prior delegation this run continued, when `Task.resume` was set. */
+  resumedFrom?: string;
+  error?: { code: string; message: string };
+};
+
+/** One tool call inside a delegation. */
+export type PluginDelegationStep = {
+  toolCallId: string;
+  toolName: string;
+  phase: "start" | "end";
+  at: number;
+  durationMs?: number;
+  status?: "completed" | "failed";
+};
+
+export type PluginDelegationDetail = PluginDelegationSummary & {
+  steps: PluginDelegationStep[];
+};
+
+/** Pushed to plugins holding `session.read.delegations`; never replayed. */
+export type PluginDelegationEvent = {
+  kind: "delegation:started" | "delegation:progress" | "delegation:settled";
+  sessionId: string;
+  delegationId: string;
+  agent: string;
+  at: number;
+  status?: string;
+  step?: PluginDelegationStep;
+};
+
 export type PluginHostApi = {
   app: {
     getVersion: () => Promise<string>;
@@ -1479,6 +1530,21 @@ export type PluginHostApi = {
      * the grant lives exactly as long as the process.
      */
     requestDirectory: () => Promise<{ path: string; name: string } | null>;
+  };
+  /**
+   * Delegation (subagent) observation. Requires `session.read.delegations`,
+   * which is not implied by `session.read`.
+   */
+  delegations: {
+    list: (input: { sessionId: string }) => Promise<{
+      delegations: PluginDelegationSummary[];
+    }>;
+    get: (input: {
+      sessionId: string;
+      delegationId: string;
+      /** 1–50, default 20. */
+      stepLimit?: number;
+    }) => Promise<{ delegation: PluginDelegationDetail | null }>;
   };
   agent: {
     registerTool: (tool: PluginTool) => Promise<void>;
@@ -1727,6 +1793,10 @@ export const PLUGIN_PERMISSIONS = [
   // wider `.own`, so an existing install never silently gains reach. `all` wins
   // when a manifest declares both.
   "session.read.all",
+  // Observe a running delegate. Deliberately NOT implied by session.read:
+  // delegation state is runtime memory, not transcript, and a plugin that can
+  // read history has never been able to see it.
+  "session.read.delegations",
   "session.update.all",
   "session.delete.all",
   "session.autoTitle",

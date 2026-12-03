@@ -313,6 +313,26 @@ let sessionLaunchRuntime: ReturnType<typeof createSessionLaunchRuntime> | null =
 const pluginServices = createPluginServices({
   dataDir,
   logger,
+  // Delegation state lives in the agent sidecar, not host-core: this is the same
+  // handle the IPC layer uses, and the read never touches the transcript.
+  readDelegations: async (sessionId: string) => {
+    const sidecar = getSidecar();
+    if (!sidecar) return { delegations: [] };
+    const result = await sidecar.call<{ delegations?: unknown[] }>("delegations.list", {
+      sessionId,
+    });
+    return { delegations: (result?.delegations ?? []) as any };
+  },
+  readDelegation: async (sessionId: string, delegationId: string, stepLimit?: number) => {
+    const sidecar = getSidecar();
+    if (!sidecar) return { delegation: null };
+    const result = await sidecar.call<{ delegation?: unknown }>("delegations.get", {
+      sessionId,
+      delegationId,
+      ...(stepLimit === undefined ? {} : { stepLimit }),
+    });
+    return { delegation: (result?.delegation ?? null) as any };
+  },
   pluginActiveInProject,
   getMainWindow,
   getHost,

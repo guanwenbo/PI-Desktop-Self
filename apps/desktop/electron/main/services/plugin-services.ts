@@ -58,6 +58,10 @@ import { OAUTH_AUTH_KIND, type VendorOAuth } from "../oauth";
 import type { ClipboardHistory } from "../clipboard-history";
 import type { TurnEndedPayload } from "../runtime/session-coordination";
 import type { HostProcess } from "../host-process";
+import type {
+  DelegationDetailPayload,
+  DelegationSummaryPayload,
+} from "@pi-desktop/host-runtime";
 import { createPluginSessionContext } from "./plugin-session-context";
 import { createPluginProjectLister } from "./plugin-projects";
 import { createPluginSessionProjectResolver } from "./plugin-session-project";
@@ -98,6 +102,18 @@ export type PluginServicesDependencies = {
    * that are not the window's own selection (#1754).
    */
   pluginActiveInProject: (pluginId: string, projectPath: string | null | undefined) => boolean;
+  /**
+   * Live delegation state from the agent runtime. Absent before the runtime is
+   * up, which reads as "no delegations" — never as a transcript read.
+   */
+  readDelegations?: (sessionId: string) => Promise<{
+    delegations: DelegationSummaryPayload[];
+  }>;
+  readDelegation?: (
+    sessionId: string,
+    delegationId: string,
+    stepLimit?: number,
+  ) => Promise<{ delegation: DelegationDetailPayload | null }>;
 };
 
 /**
@@ -108,6 +124,8 @@ export type PluginServicesDependencies = {
 export function createPluginServices({
   dataDir,
   logger,
+  readDelegations,
+  readDelegation,
   getMainWindow,
   getHost,
   sendToRenderer,
@@ -391,6 +409,14 @@ export function createPluginServices({
         } | null;
       }>("session.get", { id: sessionId });
       return pluginSessionContextFromSession(sessionId, detail?.session, stripToolName);
+    },
+    delegations: {
+      list: async (sessionId: string) =>
+        (await readDelegations?.(sessionId)) ?? { delegations: [] },
+      get: async (sessionId: string, delegationId: string, stepLimit?: number) =>
+        (await readDelegation?.(sessionId, delegationId, stepLimit)) ?? {
+          delegation: null,
+        },
     },
     session: {
       list: (pluginId, input) => callPluginSessionHost("plugin.session.list", pluginId, input),

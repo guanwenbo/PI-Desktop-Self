@@ -675,6 +675,44 @@ session (D333 / D336). Calling this outside a tool execution fails with
 plugin's own tool is stripped from the tail. A compaction summary replaces
 pre-checkpoint history. Combined content is capped at 200k characters.
 
+### delegations (requires `session.read.delegations`)
+
+```ts
+const { delegations } = await pi.delegations.list({ sessionId });
+const { delegation } = await pi.delegations.get({
+  sessionId,
+  delegationId,
+  stepLimit: 20, // 1-50, default 20
+});
+```
+
+A `Task` delegation runs inside the agent runtime; its own tool calls never reach
+the parent session's transcript, so the four `Task` snapshot rows are all the
+history a delegate leaves behind. These two calls read the runtime's own
+registry instead: `delegationId`, `agent`, `modelId`, `thinkingLevel`, `status`,
+`startedAt`, `completedAt`, `turns`, `toolCalls`, `lastToolName`, `resumedFrom`
+and `error`, with `get` adding the newest steps
+(`{ toolCallId, toolName, phase: "start" | "end", at, durationMs?, status? }`).
+
+Constraints that are part of the contract:
+
+- **No transcript read.** The answer comes from runtime memory, so it never
+  depends on whether the session file has been flushed, and an idle session
+  simply returns nothing.
+- **Process lifetime.** The instance is gone when its runtime is; nothing is
+  persisted and nothing is replayed.
+- **Narrow on purpose.** Only tool names and outcomes cross the boundary — no
+  arguments, no results, no paths, no secrets. `session.read` does not imply
+  this grant.
+- **Bounded.** Steps keep a 50-entry tail in the runtime and `get` trims to the
+  requested `stepLimit`.
+
+With `pi.events.on("delegation:started" | "delegation:progress" |
+"delegation:settled", handler)` a plugin follows a run without polling. The host
+addresses those events only to plugins holding the grant; a payload carries
+`{ kind, sessionId, delegationId, agent, at, status?, step? }` and is never
+stored.
+
 ### session follow (no extra permission)
 
 The selected session is what the user is looking at, and the host already shows

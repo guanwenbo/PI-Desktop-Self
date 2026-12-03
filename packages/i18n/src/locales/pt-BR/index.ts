@@ -2737,6 +2737,7 @@ export const ptBR = {
       "usage.read": "Ler estatísticas de uso",
       "session.autoTitle": "Ler o contexto do primeiro turno e atualizar títulos automáticos",
       "session.read.all": "Ler qualquer conversa, incluindo as suas",
+      "session.read.delegations": "Observar a execução de um subagente (delegação de Task) e seus passos de ferramenta",
       "session.update.all": "Reescrever qualquer conversa, incluindo suas mensagens",
       "session.delete.all": "Excluir qualquer conversa, incluindo as suas",
     },
@@ -2785,6 +2786,8 @@ export const ptBR = {
       "session.autoTitle": "Pode ler apenas a primeira solicitação e resposta de sessões elegíveis e atualizar o título se ele não tiver sido alterado manualmente. Não pode ler a transcrição completa.",
       "session.read.all":
         "Pode listar todas as sessões e ler título, projeto, modelo e histórico completo de mensagens, incluindo as conversas que você criou. Não pode alterar nada.",
+      "session.read.delegations":
+        "Lê o estado de um subagente em execução (delegação de Task) por sessão: quem está rodando, quantas rodadas e chamadas de ferramenta fez, e o nome, o resultado e a duração das chamadas mais recentes. Somente nomes e status — sem argumentos, sem saída e sem o histórico da sessão.",
       "session.update.all":
         "Pode renomear qualquer sessão e acrescentar, substituir ou remover suas mensagens. Reescreve o histórico armazenado, então uma conversa pode mudar sem você enviar uma mensagem.",
       "session.delete.all":
