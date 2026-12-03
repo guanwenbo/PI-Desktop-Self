@@ -55,6 +55,8 @@ export const PERMISSION_RISK: Record<string, RiskTier> = {
   "desktop.control": "high",
   "project.create": "high",
   "session.read": "high",
+  // Live subagent activity: what another agent is doing right now.
+  "session.read.delegations": "high",
   "session.autoTitle": "high",
   "session.import": "high",
   "session.delete.own": "high",

@@ -29,6 +29,7 @@ import {
 import { matchesExpectedTurnId } from "./turn-target.js";
 import { applyNodeNetworkProxy } from "./node-proxy.js";
 import { applyAdditiveDefaultCaCertificates } from "./system-ca.js";
+import { DEFAULT_DELEGATION_STEPS, MAX_DELEGATION_STEPS } from "./delegation-events.js";
 import { NATIVE_PI_SESSION_PREFIX } from "./native-pi-session-id.js";
 import {
   parseModeLaunchParams,
@@ -358,6 +359,9 @@ async function runtimeFor(
         : undefined,
     onEvent: (envelope: AgentEventEnvelope) => notify("agent.event", envelope),
     onDiagnostic: (diagnostic) => notify("agent.diagnostic", diagnostic),
+    // Plugin-facing delegation observations. The host filters them by the
+    // delegations permission; nothing here is persisted or replayed.
+    onDelegationEvent: (event) => notify("agent.delegation", event),
   });
   runtimes.set(sessionId, runtime);
   // Load failures are diagnostics, never a failed prompt (spec 16 §4.4).
@@ -636,6 +640,27 @@ async function handle(method: string, params: any): Promise<unknown> {
     case "agent.modeTurnNotice": {
       const runtime = runtimes.get(String(params.sessionId ?? ""));
       return runtime?.modeTurnNotice(parseModeTurnNotice(params)) ?? { applied: false };
+    }
+    case "delegations.list": {
+      const sessionId = String(params.sessionId ?? "");
+      if (!sessionId) {
+        throw Object.assign(new Error("sessionId required"), { errorCode: "INVALID_PARAMS" });
+      }
+      return { delegations: runtimes.get(sessionId)?.delegationsSnapshot() ?? [] };
+    }
+    case "delegations.get": {
+      const sessionId = String(params.sessionId ?? "");
+      const delegationId = String(params.delegationId ?? "");
+      if (!sessionId || !delegationId) {
+        throw Object.assign(new Error("sessionId and delegationId required"), {
+          errorCode: "INVALID_PARAMS",
+        });
+      }
+      const limit = Number.isInteger(params.stepLimit)
+        ? Math.min(Math.max(Number(params.stepLimit), 1), MAX_DELEGATION_STEPS)
+        : DEFAULT_DELEGATION_STEPS;
+      const detail = runtimes.get(sessionId)?.delegationDetail(delegationId, limit);
+      return { delegation: detail ?? null };
     }
     case "agent.getStatus": {
       const sessionId = String(params.sessionId);

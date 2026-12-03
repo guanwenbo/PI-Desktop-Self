@@ -2792,6 +2792,7 @@ importConfirm: "Imported extensions run inside the agent process with the same a
       "usage.read": "Read usage statistics",
       "session.autoTitle": "Read first-turn title context and update automatic titles",
       "session.read.all": "Read any conversation, including yours",
+      "session.read.delegations": "Watch a subagent (Task delegation) run and its tool steps",
       "session.update.all": "Rewrite any conversation, including its messages",
       "session.delete.all": "Delete any conversation, including yours",
     },
@@ -2858,6 +2859,8 @@ importConfirm: "Imported extensions run inside the agent process with the same a
         "Can read only the first prompt and reply for eligible sessions, then replace an automatic title if it has not been manually changed. It cannot read the full transcript.",
       "session.read.all":
         "Can list every session and read its title, project, model, and full message history, including the conversations you created yourself. It cannot change anything.",
+      "session.read.delegations":
+        "Reads a running subagent's (Task delegation's) state per session: who is running, how many turns and tool calls it has made, and the names, outcomes and durations of its most recent tool calls. Tool names and status only — no arguments, no output, and no session transcript.",
       "session.update.all":
         "Can rename any session and append, replace, or remove its messages. It rewrites the stored transcript, so a conversation can change without you sending a message.",
       "session.delete.all":

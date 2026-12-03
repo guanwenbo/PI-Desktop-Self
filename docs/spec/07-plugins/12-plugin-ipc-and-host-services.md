@@ -156,7 +156,12 @@ The broker also pushes one-way frames down to a plugin's `utilityProcess`:
 There is no reply frame and no backpressure: delivery is fire-and-forget so a
 wedged subscriber cannot stall the publisher. The child dispatches to the handler
 registered for `subscriptionId` and to any `pi.events.on` listener; a synchronously throwing
-handler is logged, never fatal. This is the same channel that finally makes
+handler is logged, never fatal. Delegation observations ride the same frame:
+`delegation:started`, `delegation:progress` and `delegation:settled` are
+addressed only to plugins holding `session.read.delegations`, carry no tool
+arguments or results, and are never persisted or replayed.
+
+This is the same channel that finally makes
 `pi.events.on` / `off` real (see
 [03-plugin-api.md](03-plugin-api.md) §5).
 

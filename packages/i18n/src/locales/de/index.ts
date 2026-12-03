@@ -2770,6 +2770,7 @@ sklm: {
       "usage.read": "Nutzungsstatistiken lesen",
       "session.autoTitle": "Kontext des ersten Durchlaufs lesen und automatische Titel ändern",
       "session.read.all": "Beliebige Unterhaltungen lesen, auch deine eigenen",
+      "session.read.delegations": "Laufende Subagenten (Task-Delegationen) und ihre Werkzeugschritte beobachten",
       "session.update.all": "Beliebige Unterhaltungen umschreiben, auch ihre Nachrichten",
       "session.delete.all": "Beliebige Unterhaltungen löschen, auch deine eigenen",
     },
@@ -2819,6 +2820,8 @@ sklm: {
         "Kann nur die erste Eingabe und Antwort geeigneter Sitzungen lesen und den Titel ändern, sofern er nicht manuell geändert wurde. Das vollständige Transkript bleibt unzugänglich.",
       "session.read.all":
         "Kann alle Sitzungen auflisten und Titel, Projekt, Modell sowie den vollständigen Nachrichtenverlauf lesen, auch die Unterhaltungen, die du selbst erstellt hast. Es kann nichts ändern.",
+      "session.read.delegations":
+        "Liest den Zustand eines laufenden Subagenten (Task-Delegation) je Sitzung: wer läuft, wie viele Runden und Werkzeugaufrufe erfolgt sind und Name, Ergebnis und Dauer der letzten Aufrufe. Nur Werkzeugnamen und Status — keine Argumente, keine Ausgabe und kein Sitzungsverlauf.",
       "session.update.all":
         "Kann jede Sitzung umbenennen und ihre Nachrichten anhängen, ersetzen oder entfernen. Es schreibt den gespeicherten Verlauf neu, sodass sich eine Unterhaltung auch ohne deine Nachricht ändern kann.",
       "session.delete.all":

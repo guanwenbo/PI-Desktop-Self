@@ -108,6 +108,42 @@ function errorCodeOf(error: unknown): string | undefined {
  * only through their stdio links, so it runs wherever those two processes
  * run; the per-event persistence pass lives in `TurnEventPipeline`.
  */
+/**
+ * Delegation state as the agent runtime reports it (`delegations.list` /
+ * `delegations.get`).
+ *
+ * The plugin-facing types live in `@pi-desktop/plugin-sdk`, which does not
+ * depend on this package; these describe the wire shape the sidecar sends, and
+ * the Electron main process maps them onto the plugin contract.
+ */
+export type DelegationStepPayload = {
+  toolCallId: string;
+  toolName: string;
+  phase: "start" | "end";
+  at: number;
+  durationMs?: number;
+  status?: "completed" | "failed";
+};
+
+export type DelegationSummaryPayload = {
+  delegationId: string;
+  agent: string;
+  modelId?: string;
+  thinkingLevel?: string;
+  status: string;
+  startedAt?: number;
+  completedAt?: number;
+  turns: number;
+  toolCalls: number;
+  lastToolName?: string;
+  resumedFrom?: string;
+  error?: { code: string; message: string };
+};
+
+export type DelegationDetailPayload = DelegationSummaryPayload & {
+  steps: DelegationStepPayload[];
+};
+
 export class RuntimeService implements RuntimePort {
   private readonly activeTurns = new Map<string, string>();
   private readonly turnFinalizations = new Map<string, Promise<void>>();
@@ -549,6 +585,34 @@ export class RuntimeService implements RuntimePort {
   async getStatus(sessionId: string): Promise<AgentStatus> {
     const result = await this.requireSidecar().call<{ status?: AgentStatus }>("agent.getStatus", { sessionId });
     return result?.status ?? { sessionId, isRunning: false, pendingToolConfirmations: 0 };
+  }
+
+  /**
+   * Delegations the session's runtime still holds. Reads runtime memory only —
+   * never the transcript — so an idle session simply reports nothing.
+   */
+  async listDelegations(
+    sessionId: string,
+  ): Promise<{ delegations: DelegationSummaryPayload[] }> {
+    const result = await this.requireSidecar().call<{
+      delegations?: DelegationSummaryPayload[];
+    }>("delegations.list", { sessionId });
+    return { delegations: result?.delegations ?? [] };
+  }
+
+  async getDelegation(
+    sessionId: string,
+    delegationId: string,
+    stepLimit?: number,
+  ): Promise<{ delegation: DelegationDetailPayload | null }> {
+    const result = await this.requireSidecar().call<{
+      delegation?: DelegationDetailPayload | null;
+    }>("delegations.get", {
+      sessionId,
+      delegationId,
+      ...(stepLimit === undefined ? {} : { stepLimit }),
+    });
+    return { delegation: result?.delegation ?? null };
   }
 
   isBusy(sessionId: string): boolean {
