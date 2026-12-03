@@ -1,0 +1,20 @@
+packages/agent-runtime/src/delegation-events.test.ts
+  h_b98c004121ae66 1-42
+packages/agent-runtime/src/delegation-events.ts
+  h_b98c004121ae66 1-80
+packages/agent-runtime/src/runtime.ts
+  h_b98c004121ae66 20-23,612-615,1122-1127,1934,2195,5496-5502,5745-5752,5898-5905,5911-5913,5916-5926,10144-10181
+packages/agent-runtime/src/sidecar.ts
+  h_b98c004121ae66 32,362-364,644-664
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "66a84f0808eaedf604c06d42c1e3df2c44ce1115",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
