@@ -2329,47 +2329,68 @@ async fn handle_request(
                     return Err(rpc_err(1008, "project has running sessions", "CONFLICT"));
                 }
             }
-            // Check for a running session before changing group membership.
-            // A busy project must remain in its original group.
-            // Once the project is known to be idle, detach its root as part of
-            // this delete because the group editor keeps its primary root
-            // fixed and preserves chats on detached non-primary roots (#1358).
-            // If the primary is removed, the first remaining root becomes primary. A
-            // single-folder group is just a wrapper around one project, so
-            // deleting that project also removes the now-empty group record.
-            if let Some(group) = st
-                .db
-                .stored_project_group_for_path(&path)
-                .map_err(|e| rpc_err(1000, e.to_string(), "INTERNAL"))?
-            {
-                if group.roots.len() > 1 {
-                    st.db
-                        .remove_project_from_group(&group.id, &path)
-                        .map_err(|e| rpc_err(1000, e.to_string(), "INTERNAL"))?;
-                } else {
-                    st.db
-                        .delete_project_group_record(&group.id)
-                        .map_err(|e| rpc_err(1000, e.to_string(), "INTERNAL"))?;
-                }
-            }
-            crate::scheduled::project::pause(&st.db, &path)
-                .map_err(|e| rpc_err(1000, e.to_string(), "INTERNAL"))?;
-            let mut sessions_removed = 0;
-            for id in &session_ids {
-                if sessions::delete_session(&st.db, id)
+            // Commit every database mutation (group record, scheduled task
+            // pause, session rows, project row, project memory) atomically in
+            // one transaction so a mid-delete failure rolls back cleanly and
+            // leaves the project retryable. Transcript files and in-memory
+            // side data are removed only after the commit succeeds.
+            let (removed, deleted_session_ids) = {
+                let tx = st
+                    .db
+                    .conn()
+                    .unchecked_transaction()
+                    .map_err(|e| rpc_err(1000, e.to_string(), "INTERNAL"))?;
+                // Once the project is known to be idle, detach its root as part of
+                // this delete because the group editor keeps its primary root
+                // fixed and preserves chats on detached non-primary roots (#1358).
+                // If the primary is removed, the first remaining root becomes primary. A
+                // single-folder group is just a wrapper around one project, so
+                // deleting that project also removes the now-empty group record.
+                if let Some(group) = st
+                    .db
+                    .stored_project_group_for_path(&path)
                     .map_err(|e| rpc_err(1000, e.to_string(), "INTERNAL"))?
                 {
-                    drop_session_side_data(&st, id);
-                    sessions_removed += 1;
+                    if group.roots.len() > 1 {
+                        st.db
+                            .remove_project_from_group(&group.id, &path)
+                            .map_err(|e| rpc_err(1000, e.to_string(), "INTERNAL"))?;
+                    } else {
+                        st.db
+                            .delete_project_group_record(&group.id)
+                            .map_err(|e| rpc_err(1000, e.to_string(), "INTERNAL"))?;
+                    }
                 }
+                crate::scheduled::project::pause_in_tx(&st.db, &path)
+                    .map_err(|e| rpc_err(1000, e.to_string(), "INTERNAL"))?;
+                let mut deleted_session_ids = Vec::new();
+                for id in &session_ids {
+                    if st
+                        .db
+                        .delete_session_row(id)
+                        .map_err(|e| rpc_err(1000, e.to_string(), "INTERNAL"))?
+                    {
+                        deleted_session_ids.push(id.clone());
+                    }
+                }
+                let removed = st
+                    .db
+                    .delete_project(&path)
+                    .map_err(|e| rpc_err(1000, e.to_string(), "INTERNAL"))?;
+                st.db
+                    .delete_project_memory(&path)
+                    .map_err(|e| rpc_err(1000, e.to_string(), "INTERNAL"))?;
+                tx.commit()
+                    .map_err(|e| rpc_err(1000, e.to_string(), "INTERNAL"))?;
+                (removed, deleted_session_ids)
+            };
+            // Defer irreversible filesystem and in-memory side-data cleanup
+            // until the database transaction has committed.
+            for id in &deleted_session_ids {
+                transcripts::remove_session_files(st.db.data_dir(), id);
+                drop_session_side_data(&st, id);
             }
-            let removed = st
-                .db
-                .delete_project(&path)
-                .map_err(|e| rpc_err(1000, e.to_string(), "INTERNAL"))?;
-            st.db
-                .delete_project_memory(&path)
-                .map_err(|e| rpc_err(1000, e.to_string(), "INTERNAL"))?;
+            let sessions_removed = deleted_session_ids.len();
             Ok(json!({ "removed": removed, "sessionsRemoved": sessions_removed }))
         }
         "project.memory.get" => {
