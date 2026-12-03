@@ -1,0 +1,56 @@
+apps/desktop/electron/main/index.ts
+  h_b98c004121ae66 316-335
+apps/desktop/electron/main/plugin-host-process.mjs
+  h_b98c004121ae66 561-566
+apps/desktop/electron/main/plugin-runtime.ts
+  h_b98c004121ae66 330-341,619-646,739-740,2161-2178,3376-3400
+apps/desktop/electron/main/runtime/sidecar.ts
+  h_b98c004121ae66 266-283
+apps/desktop/electron/main/services/plugin-services.ts
+  h_b98c004121ae66 61-64,105-116,127-128,413-420
+apps/desktop/src/features/plugins/model.ts
+  h_b98c004121ae66 58-59
+apps/desktop/test/plugin-delegations-contract.test.mjs
+  h_b98c004121ae66 1-85
+docs/spec/07-plugins/03-plugin-api.md
+  h_b98c004121ae66 678-715
+docs/spec/07-plugins/12-plugin-ipc-and-host-services.md
+  h_b98c004121ae66 159-164
+docs/spec/07-plugins/13-plugin-permissions-matrix.md
+  h_b98c004121ae66 57
+packages/host-runtime/src/runtime-service.ts
+  h_b98c004121ae66 111-146,590-617
+packages/i18n/src/locales/de/index.ts
+  h_b98c004121ae66 2773,2823-2824
+packages/i18n/src/locales/en/index.ts
+  h_b98c004121ae66 2795,2862-2863
+packages/i18n/src/locales/es/index.ts
+  h_b98c004121ae66 2773,2823-2824
+packages/i18n/src/locales/fr/index.ts
+  h_b98c004121ae66 2773,2823-2824
+packages/i18n/src/locales/ko/index.ts
+  h_b98c004121ae66 2791,2854-2855
+packages/i18n/src/locales/pt-BR/index.ts
+  h_b98c004121ae66 2740,2789-2790
+packages/i18n/src/locales/tr/index.ts
+  h_b98c004121ae66 2785,2848-2849
+packages/i18n/src/locales/zh-CN/index.ts
+  h_b98c004121ae66 2767,2820-2821
+packages/i18n/src/locales/zh-TW/index.ts
+  h_b98c004121ae66 2767,2819-2820
+packages/plugin-devkit/src/check.ts
+  h_b98c004121ae66 49
+packages/plugin-sdk/src/index.ts
+  h_b98c004121ae66 1310-1360,1534-1548,1796-1799
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "3fcad78f3254a03104f628788b479ceaa5551002",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
