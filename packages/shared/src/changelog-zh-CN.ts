@@ -2,6 +2,14 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const zhCNEntries: ChangelogEntry[] = [
   {
+    version: "0.27.9",
+    date: "2026-12-02",
+    highlights: [
+      "插件现在可以按会话观察子代理（Task 委派）的运行状态：谁在跑、跑了多少轮、调用了几次工具，以及最近几次工具调用的名称、结果与耗时。",
+      "这项能力需要一个新权限「观察子代理运行状态」，默认不授予；未声明它的插件行为完全不变。插件只拿得到工具名与状态，不含参数或输出。",
+    ],
+  },
+  {
     version: "0.27.8",
     date: "2026-12-02",
     highlights: [

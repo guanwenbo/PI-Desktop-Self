@@ -2,6 +2,14 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const frEntries: ChangelogEntry[] = [
   {
+    version: "0.27.9",
+    date: "2026-12-02",
+    highlights: [
+      "Les plugins peuvent désormais observer l'exécution d'un sous-agent (délégation Task) par session : qui s'exécute, combien de tours et d'appels d'outils ont eu lieu, et le nom, le résultat et la durée des derniers appels.",
+      "Cela demande une nouvelle autorisation, l'observation de l'état des délégations, qui n'est pas accordée par défaut ; un plugin qui ne la déclare pas se comporte exactement comme avant. Seuls les noms et résultats d'outils sont visibles — jamais les arguments ni la sortie.",
+    ],
+  },
+  {
     version: "0.27.8",
     date: "2026-12-02",
     highlights: [

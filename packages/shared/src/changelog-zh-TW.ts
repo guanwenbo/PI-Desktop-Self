@@ -2,6 +2,14 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const zhTWEntries: ChangelogEntry[] = [
   {
+    version: "0.27.9",
+    date: "2026-12-02",
+    highlights: [
+      "外掛現在可以依工作階段觀察子代理（Task 委派）的執行狀態：誰在跑、跑了多少輪、呼叫了幾次工具，以及最近幾次工具呼叫的名稱、結果與耗時。",
+      "這項能力需要一個新權限「觀察子代理執行狀態」，預設不授予；未宣告它的外掛行為完全不變。外掛只拿得到工具名與狀態，不含參數或輸出。",
+    ],
+  },
+  {
     version: "0.27.8",
     date: "2026-12-02",
     highlights: [

@@ -2,6 +2,14 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const enEntries: ChangelogEntry[] = [
   {
+    version: "0.27.9",
+    date: "2026-12-02",
+    highlights: [
+      "Plugins can now watch a subagent (Task delegation) run per session: who is running, how many turns and tool calls it has made, and the names, outcomes and durations of its most recent tool calls.",
+      "That needs a new permission, watching delegation state, which is not granted by default; a plugin that does not declare it behaves exactly as before. A plugin sees tool names and outcomes only — never arguments or output.",
+    ],
+  },
+  {
     version: "0.27.8",
     date: "2026-12-02",
     highlights: [
