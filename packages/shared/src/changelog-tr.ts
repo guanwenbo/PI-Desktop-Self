@@ -2,6 +2,14 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const trEntries: ChangelogEntry[] = [
   {
+    version: "0.27.9",
+    date: "2026-12-02",
+    highlights: [
+      "Eklentiler artık bir alt ajanın (Task devri) çalışmasını oturum bazında izleyebiliyor: kim çalışıyor, kaç tur ve araç çağrısı yapıldı, son çağrıların adı, sonucu ve süresi.",
+      "Bunun için devir durumunu izleme adında yeni bir izin gerekiyor ve varsayılan olarak verilmiyor; bu izni bildirmeyen eklenti eskisi gibi davranır. Eklenti yalnızca araç adlarını ve sonuçlarını görür; argümanları veya çıktıyı görmez.",
+    ],
+  },
+  {
     version: "0.27.8",
     date: "2026-12-02",
     highlights: [

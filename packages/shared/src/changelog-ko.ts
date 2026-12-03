@@ -2,6 +2,14 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const koEntries: ChangelogEntry[] = [
   {
+    version: "0.27.9",
+    date: "2026-12-02",
+    highlights: [
+      "이제 플러그인이 세션별로 하위 에이전트(Task 위임)의 실행을 관찰할 수 있습니다. 누가 실행 중인지, 몇 번의 턴과 도구 호출이 있었는지, 최근 도구 호출의 이름과 결과와 소요 시간을 볼 수 있습니다.",
+      "이 기능에는 위임 상태 관찰이라는 새 권한이 필요하며 기본으로 부여되지 않습니다. 권한을 선언하지 않은 플러그인은 이전과 완전히 동일하게 동작합니다. 플러그인은 도구 이름과 결과만 볼 수 있고 인자나 출력은 볼 수 없습니다.",
+    ],
+  },
+  {
     version: "0.27.8",
     date: "2026-12-02",
     highlights: [
