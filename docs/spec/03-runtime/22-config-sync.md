@@ -282,3 +282,24 @@ The protocol and connection contracts are intentionally S3-only. All devices
 sharing the S3 vault must use this implementation. The former WebDAV backend
 and its append-only compatibility mode are removed, not emulated.
 See [the S3 decision](../../adr/s3-only-configuration-backup-sync.md).
+
+## Adjacent categories in the same vault
+
+Two features share the vault but not the configuration engine: **workspace
+files** (`workspace/<vaultId>/<rootId>/…`) and **session snapshots**
+(`sessions/<vaultId>/…`). They reuse the vault key, the S3 connection, and the
+unlock state, and they publish through their own index objects with the same
+compare-and-swap rule (§ above), but they never enter a configuration revision,
+never require a configuration approval, and never run inside the reconciliation
+worker.
+
+Their behavior is specified in `04-data-storage.md` §4.15 and the ADR
+`workspace-files-and-session-snapshots-in-the-vault.md`. Two points matter for
+this document:
+
+- The configuration categories listed at the top of this page remain the *only*
+  categories this engine imports. A user who selects nothing but "workspace" gets
+  no configuration transfer at all.
+- A refused conditional write in either adjacent category is a refusal
+  (`SYNC_WORKSPACE_CAS_LOST` / `SYNC_SESSIONS_CAS_LOST`), never a retry that
+  overwrites another device.

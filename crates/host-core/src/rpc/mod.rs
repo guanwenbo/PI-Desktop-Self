@@ -13,6 +13,7 @@ mod scheduled_settings;
 mod scheduled_tools;
 mod session_display;
 mod session_query_tools;
+mod session_snapshot_rpc;
 mod todos;
 mod window_corner_rpc;
 mod window_owner;
@@ -1985,6 +1986,10 @@ async fn handle_request(
 
     if method.starts_with("syncWorkspace.") {
         return workspace_sync_rpc::handle(state, method, params).await;
+    }
+
+    if method.starts_with("syncSessions.") {
+        return session_snapshot_rpc::handle(state, method, params).await;
     }
 
     if method.starts_with("backgroundJobs.") {
