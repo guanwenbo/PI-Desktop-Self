@@ -1,4 +1,4 @@
-# 04. Data Storage (Schema v33)
+# 04. Data Storage (Schema v34)
 
 ### Project path aliases (#2148)
 
@@ -1543,6 +1543,55 @@ CREATE INDEX idx_notifications_unread
 - Mark-read updates are idempotent (`read_at` changes only from null), mark all
   read is one indexed update, and clear deletes notification rows only. None of
   these operations changes sessions, turns, or transcripts.
+
+### 4.15 sync_workspace_roots + sync_workspace_files — file-sync ledger (v34)
+
+Schema v34 adds the two tables the workspace file-sync category needs. They
+record *selection* and *the last synchronized state*, never file content: the
+files stay where the user put them, and the vault holds only what a push
+publishes.
+
+```sql
+CREATE TABLE sync_workspace_roots (
+  id          TEXT PRIMARY KEY,             -- logical root id, published by the vault
+  project_id  INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  rel_scope   TEXT NOT NULL DEFAULT '',     -- project-relative; '' is the project root
+  enabled     INTEGER NOT NULL DEFAULT 1 CHECK (enabled IN (0, 1)),
+  created_at  INTEGER NOT NULL,
+  updated_at  INTEGER NOT NULL,
+  UNIQUE (project_id, rel_scope)
+);
+
+CREATE TABLE sync_workspace_files (
+  root_id        TEXT NOT NULL REFERENCES sync_workspace_roots(id) ON DELETE CASCADE,
+  rel_path       TEXT NOT NULL,
+  size           INTEGER NOT NULL,
+  mtime_ms       INTEGER NOT NULL,
+  sha256         TEXT,                      -- NULL until a conflict needs content
+  remote_etag    TEXT,                      -- NULL until a publication is confirmed
+  last_synced_at INTEGER,
+  deleted_at     INTEGER,                   -- local tombstone pending publication
+  PRIMARY KEY (root_id, rel_path)
+) WITHOUT ROWID;
+```
+
+- A root stores the logical id the vault publishes plus a project-relative
+  scope, so two devices address the same directory without sharing an absolute
+  path. `rel_scope` is validated on write: no `..`, no drive or leading root, no
+  `.git`, and at most 512 bytes.
+- `(size, mtime_ms)` is the local half of the three-way comparison and
+  `remote_etag` the remote half. Both are written only after a publication
+  succeeds, which is what keeps "local changed", "remote changed", and "both
+  changed" distinguishable. `sha256` stays NULL until a conflict actually needs
+  content, because hashing every file on every scan costs more than the sync.
+- `deleted_at` is a *local* tombstone: a deletion this device has not published
+  yet. It is never an instruction to delete on another device.
+- The listing stage is read-only. `syncWorkspace.roots.get`, `roots.set`, and
+  `changes` read these rows and walk the filesystem; no code path in that stage
+  writes a user file. The walk applies the shared workspace ignore layers
+  (security denylist, `.gitignore`, `.pi-desktopignore`, build output), does not
+  follow symbolic links, reports files above 48 MB instead of carrying them, and
+  runs outside the host state lock so a large project cannot stall turns or IPC.
 
 ### Dropped from v1
 

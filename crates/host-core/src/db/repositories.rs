@@ -147,6 +147,7 @@ impl Database {
                 tx.execute_batch(PLAN_APPROVALS_SCHEMA)?;
                 tx.execute_batch(crate::session_collaboration::SCHEMA)?;
                 tx.execute_batch(WORKTREE_DDL)?;
+                tx.execute_batch(SYNC_WORKSPACE_DDL)?;
                 tx.execute_batch(super::MODE_RUNS_SCHEMA)?;
                 super::mode_run_elapsed_migration::initialize(&tx)?;
                 super::completion_report_migration::initialize(&tx)?;
@@ -225,6 +226,7 @@ impl Database {
             30 => {}
             31 => {}
             32 => {}
+            33 => {}
             legacy @ 1..=6 => {
                 let _ = conn.execute_batch("PRAGMA wal_checkpoint(TRUNCATE);");
                 drop(conn);
@@ -311,6 +313,10 @@ impl Database {
         let version: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
         if version == 32 {
             super::legacy_goal_migration::migrate(&conn, path)?;
+        }
+        let version: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
+        if version == 33 {
+            migrate_v33_to_v34(&conn, path)?;
         }
         let db = Self { conn, data_dir };
         db.boot_maintenance()?;

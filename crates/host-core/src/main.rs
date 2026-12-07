@@ -41,6 +41,7 @@ mod user_subagents;
 mod visualizations;
 mod workspace;
 
+mod workspace_sync;
 use std::sync::Arc;
 use tokio::sync::Mutex;
 use tracing_subscriber::EnvFilter;
