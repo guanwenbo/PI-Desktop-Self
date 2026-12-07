@@ -29,9 +29,10 @@ mod baseline;
 mod conflicts;
 #[path = "connection.rs"]
 mod connection;
+pub(crate) use connection::configured_transport;
 use connection::{
-    config_from_input, configured_transport, connection_credentials, credential_ref,
-    transport_with_credentials, S3Connection,
+    config_from_input, connection_credentials, credential_ref, transport_with_credentials,
+    S3Connection,
 };
 #[path = "apply.rs"]
 mod apply;
@@ -355,7 +356,7 @@ fn keyed_vault_id(st: &AppState) -> Result<String> {
     Ok(config.vault_id)
 }
 
-fn load_config(st: &AppState) -> Result<Option<StoredConfig>> {
+pub(crate) fn load_config(st: &AppState) -> Result<Option<StoredConfig>> {
     let Some(value) = st.db.kv_get(CONFIG_NS, CONFIG_KEY)? else {
         return Ok(None);
     };
@@ -379,7 +380,7 @@ fn secret_ref_for_vault(vault_id: &str) -> String {
     format!("secret:config-sync:{vault_id}:vault-key")
 }
 
-fn local_vault_key(st: &AppState, config: &StoredConfig) -> Result<Option<VaultKey>> {
+pub(crate) fn local_vault_key(st: &AppState, config: &StoredConfig) -> Result<Option<VaultKey>> {
     let Some(encoded) = st.secrets.get(&secret_ref_for_vault(&config.vault_id))? else {
         return Ok(None);
     };

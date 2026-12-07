@@ -186,5 +186,5 @@ fn local_changed(local: &LocalFile, baseline: &BaselineFile) -> bool {
 /// row without an ETag never confirmed a publication, so any remote content is
 /// a change.
 fn remote_changed(baseline: &BaselineFile, remote: &RemoteFile) -> bool {
-    baseline.remote_etag.as_deref() != Some(remote.etag.as_str())
+    baseline.remote_digest.as_deref() != Some(remote.etag.as_str())
 }

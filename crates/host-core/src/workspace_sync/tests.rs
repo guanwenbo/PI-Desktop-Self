@@ -143,7 +143,7 @@ fn baseline(path: &str, size: i64, mtime_ms: i64, etag: &str) -> BaselineFile {
         rel_path: path.to_string(),
         size,
         mtime_ms,
-        remote_etag: Some(etag.to_string()),
+        remote_digest: Some(etag.to_string()),
     }
 }
 
@@ -246,7 +246,7 @@ fn plan_treats_an_unpublished_baseline_as_a_remote_change() {
             rel_path: "a.txt".into(),
             size: 5,
             mtime_ms: 10,
-            remote_etag: None,
+            remote_digest: None,
         }],
         &[remote("a.txt", 5, "e1")],
     );
@@ -346,5 +346,5 @@ fn baseline_omits_tombstones() {
     let rows = super::baseline(&db, &root.id).unwrap();
     assert_eq!(rows.len(), 1);
     assert_eq!(rows[0].rel_path, "live.txt");
-    assert_eq!(rows[0].remote_etag.as_deref(), Some("e1"));
+    assert_eq!(rows[0].remote_digest.as_deref(), Some("e1"));
 }

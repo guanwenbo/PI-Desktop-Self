@@ -18,15 +18,23 @@
 //! split is deliberate: the git-shaped model ("show me what would happen, then
 //! let me choose") is only trustworthy if the listing stage cannot write.
 
+mod apply;
 mod plan;
+mod remote;
 mod roots;
 mod scan;
 
 #[cfg(test)]
+#[path = "run_tests.rs"]
+mod run_tests;
+
+#[cfg(test)]
 mod tests;
 
+pub(crate) use apply::{quarantine_root, run, Direction, Resolution, RunRequest};
 pub(crate) use plan::plan;
-pub(crate) use roots::{all_roots, set_root};
+pub(crate) use remote::Store;
+pub(crate) use roots::{all_roots, apply_updates, set_root};
 pub(crate) use scan::{scan_root, ScanLimits};
 
 use roots::{BaselineFile, SyncRoot};

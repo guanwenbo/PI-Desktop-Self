@@ -12,7 +12,7 @@ use serde_json::{json, Value};
 use tokio::sync::Mutex;
 
 use super::{rpc_err, AppState, JsonRpcError};
-use crate::workspace_sync::{self, ScanLimits};
+use crate::workspace_sync::{self, Direction, Resolution, RunRequest, ScanLimits};
 
 pub(crate) async fn handle(
     state: Arc<Mutex<AppState>>,
@@ -23,6 +23,7 @@ pub(crate) async fn handle(
         "syncWorkspace.roots.get" => roots_get(state, params).await,
         "syncWorkspace.roots.set" => roots_set(state, params).await,
         "syncWorkspace.changes" => changes(state, params).await,
+        "syncWorkspace.run" => run_sync(state, params).await,
         _ => Err(rpc_err(
             1002,
             format!("unknown workspace sync method: {method}"),
@@ -141,6 +142,88 @@ async fn changes(state: Arc<Mutex<AppState>>, params: Value) -> Result<Value, Js
         "projectPath": project_path,
         "roots": roots_json,
     }))
+}
+
+/// `syncWorkspace.run`: push local edits or pull remote ones, applying every
+/// conflict decision the caller supplied. The vault, the filesystem, and the
+/// ledger are touched in that order, and only the ledger writes happen under the
+/// host state lock.
+async fn run_sync(state: Arc<Mutex<AppState>>, params: Value) -> Result<Value, JsonRpcError> {
+    let project_id = project_id_param(&params)?;
+    let scope = scope_param(&params).to_string();
+    let direction = match params.get("direction").and_then(Value::as_str) {
+        Some("push") => Direction::Push,
+        Some("pull") => Direction::Pull,
+        _ => {
+            return Err(rpc_err(
+                1002,
+                "direction must be push or pull",
+                "INVALID_ARGUMENT",
+            ))
+        }
+    };
+    let resolutions: Vec<Resolution> = match params.get("resolutions") {
+        Some(value) => serde_json::from_value(value.clone()).map_err(|_| {
+            rpc_err(
+                1002,
+                "resolutions must be a list of { relPath, action }",
+                "INVALID_ARGUMENT",
+            )
+        })?,
+        None => Vec::new(),
+    };
+
+    let (project_path, root, baseline, access, data_dir) = {
+        let st = state.lock().await;
+        let project = st
+            .db
+            .get_project(project_id)
+            .map_err(mapped)?
+            .ok_or_else(|| rpc_err(1007, "project not found", "SYNC_WORKSPACE_NOT_FOUND"))?;
+        let roots = workspace_sync::all_roots(&st.db, project_id).map_err(mapped)?;
+        let root = roots
+            .into_iter()
+            .find(|root| root.rel_scope == scope && root.enabled)
+            .ok_or_else(|| {
+                rpc_err(
+                    1007,
+                    "this directory is not enabled for sync",
+                    "SYNC_WORKSPACE_NOT_FOUND",
+                )
+            })?;
+        let baseline = workspace_sync::baseline(&st.db, &root.id).map_err(mapped)?;
+        let access = crate::config_sync::vault_access(&st).map_err(mapped)?;
+        (project.path, root, baseline, access, st.data_dir.clone())
+    };
+
+    // The walk and every network round-trip happen outside the state lock.
+    let limits = ScanLimits::default();
+    let project_root = Path::new(&project_path);
+    let scan = workspace_sync::scan_root(project_root, &root.rel_scope, &limits).map_err(mapped)?;
+    let store = workspace_sync::Store::Vault(&access);
+    let quarantine = workspace_sync::quarantine_root(&data_dir);
+    let outcome = workspace_sync::run(RunRequest {
+        store: &store,
+        key: &access.key,
+        vault_id: &access.vault_id,
+        device_id: &access.device_id,
+        project_root,
+        quarantine_root: &quarantine,
+        root: &root,
+        direction,
+        resolutions: &resolutions,
+        scan: &scan,
+        baseline: &baseline,
+        limits: &limits,
+    })
+    .await
+    .map_err(mapped)?;
+
+    {
+        let st = state.lock().await;
+        workspace_sync::apply_updates(&st.db, &root.id, &outcome.updates).map_err(mapped)?;
+    }
+    serde_json::to_value(&outcome).map_err(|error| mapped(error.into()))
 }
 
 #[cfg(test)]

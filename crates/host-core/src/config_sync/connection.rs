@@ -140,7 +140,7 @@ pub(super) fn transport_with_credentials(
     })
 }
 
-pub(super) fn configured_transport(st: &AppState, config: &StoredConfig) -> Result<S3Transport> {
+pub(crate) fn configured_transport(st: &AppState, config: &StoredConfig) -> Result<S3Transport> {
     transport_with_credentials(&config.connection, stored_credentials(st, config)?)
 }
 

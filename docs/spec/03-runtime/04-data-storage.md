@@ -1588,7 +1588,38 @@ CREATE TABLE sync_workspace_files (
   yet. It is never an instruction to delete on another device.
 - The listing stage is read-only. `syncWorkspace.roots.get`, `roots.set`, and
   `changes` read these rows and walk the filesystem; no code path in that stage
-  writes a user file. The walk applies the shared workspace ignore layers
+  writes a user file.
+
+#### 4.15a Remote layout, publication, and removals
+
+A root's remote state is one encrypted manifest plus one immutable object per
+file content, under the prefix the configuration vault already uses:
+
+```text
+workspace/<vaultId>/<rootId>/manifest
+workspace/<vaultId>/<rootId>/objects/<objectId>
+```
+
+The manifest is the only publication point: objects are uploaded first, then the
+manifest is replaced with `If-Match` (or created with `If-None-Match: *`), so a
+lost race is a refused write (`SYNC_WORKSPACE_CAS_LOST`) and never a silent
+overwrite. Object ids are keyed content identifiers, so the remote never learns a
+plaintext hash, and the manifest carries each file's plaintext SHA-256 for
+verification on download.
+
+`syncWorkspace.run` performs one direction (`push` or `pull`) and applies every
+conflict decision the caller supplied. A conflicting path without a decision
+refuses the whole run (`SYNC_WORKSPACE_CONFLICT`), which is what keeps a push or
+a pull from picking a winner on the user's behalf. `useLocal` publishes the local
+file, `useRemote` writes the remote bytes over it, and `keepBoth` keeps the
+remote at the original path while publishing the local content as
+`<name>.conflict-<device>-<stamp>.<ext>`.
+
+Removals are never destructive: a file the remote deleted is moved under
+`<dataRoot>/workspace-sync-trash/<rootId>/<timestamp>/<path>` and reported by
+path. The ledger rows are written in one transaction after the filesystem and the
+vault have both accepted the change, and the whole walk plus every network
+round-trip happens outside the host state lock. The walk applies the shared workspace ignore layers
   (security denylist, `.gitignore`, `.pi-desktopignore`, build output), does not
   follow symbolic links, reports files above 48 MB instead of carrying them, and
   runs outside the host state lock so a large project cannot stall turns or IPC.

@@ -9,3 +9,12 @@ pub(crate) use crypto::{
     vault_key_b64, vault_key_from_b64, VaultHeader, VaultKey,
 };
 pub(crate) use transport::{remote_error_is_offline, S3Config, S3Transport};
+
+mod access;
+
+pub(crate) use access::{vault_access, VaultAccess};
+
+/// RFC3339 timestamp for a record written now.
+pub(crate) fn now_ts() -> String {
+    crate::db::ms_to_ts(crate::db::now_ms())
+}

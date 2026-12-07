@@ -29,9 +29,9 @@ pub(crate) struct BaselineFile {
     pub rel_path: String,
     pub size: i64,
     pub mtime_ms: i64,
-    /// Storage ETag observed when this path last reached the vault; `None`
-    /// means the row exists but no publication was confirmed yet.
-    pub remote_etag: Option<String>,
+    /// The remote's identity for these bytes (the object id in the vault);
+    /// `None` means the row exists but no publication was confirmed yet.
+    pub remote_digest: Option<String>,
 }
 
 /// Normalize and validate a user-supplied project-relative scope.
@@ -150,7 +150,7 @@ pub(crate) fn baseline(db: &Database, root_id: &str) -> Result<Vec<BaselineFile>
             rel_path: row.get(0)?,
             size: row.get(1)?,
             mtime_ms: row.get(2)?,
-            remote_etag: row.get(3)?,
+            remote_digest: row.get(3)?,
         })
     })?;
     let mut files = Vec::new();
@@ -174,4 +174,49 @@ pub(crate) fn all_roots(db: &Database, project_id: i64) -> Result<Vec<SyncRoot>>
         roots.push(row?);
     }
     Ok(roots)
+}
+
+/// Apply a run's ledger rows in one transaction, so an interrupted push cannot
+/// leave the ledger claiming a state the disk or the remote does not have.
+pub(crate) fn apply_updates(
+    db: &Database,
+    root_id: &str,
+    updates: &[crate::workspace_sync::apply::LedgerUpdate],
+) -> Result<()> {
+    use crate::workspace_sync::apply::LedgerUpdate;
+    let tx = db.conn().unchecked_transaction()?;
+    let stamp = now_ms();
+    for update in updates {
+        match update {
+            LedgerUpdate::Upsert {
+                rel_path,
+                size,
+                mtime_ms,
+                sha256,
+                remote_digest,
+            } => {
+                tx.execute(
+                    "INSERT INTO sync_workspace_files
+                       (root_id, rel_path, size, mtime_ms, sha256, remote_etag, last_synced_at, deleted_at)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, NULL)
+                     ON CONFLICT(root_id, rel_path) DO UPDATE SET
+                       size = excluded.size,
+                       mtime_ms = excluded.mtime_ms,
+                       sha256 = excluded.sha256,
+                       remote_etag = excluded.remote_etag,
+                       last_synced_at = excluded.last_synced_at,
+                       deleted_at = NULL",
+                    params![root_id, rel_path, size, mtime_ms, sha256, remote_digest, stamp],
+                )?;
+            }
+            LedgerUpdate::Remove { rel_path } => {
+                tx.execute(
+                    "DELETE FROM sync_workspace_files WHERE root_id = ?1 AND rel_path = ?2",
+                    params![root_id, rel_path],
+                )?;
+            }
+        }
+    }
+    tx.commit()?;
+    Ok(())
 }
