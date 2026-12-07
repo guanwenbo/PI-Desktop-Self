@@ -69,6 +69,7 @@ import {
   type ToolResultMessage,
   type Usage,
   type UserMessage,
+  cleanupSessionResources,
 } from "@earendil-works/pi-ai";
 import { Type } from "typebox";
 import {
@@ -10214,7 +10215,7 @@ Do not invent objections or turn speculative risks into blockers. Stop when the 
     };
   }
 
-  async dispose(): Promise<void> {
+  async dispose(options: { keepProviderState?: boolean } = {}): Promise<void> {
     if (this.disposed) return;
     const runner = this.extensionRunner;
     this.extensionRunner = undefined;
@@ -10246,5 +10247,8 @@ Do not invent objections or turn speculative risks into blockers. Stop when the 
     if (this.compactionInProgress) this.compactionAborted = true;
     this.compactionAbort?.abort();
     await closingExtensions;
+    // Release pi-ai's per-session provider state (Anthropic message-thread continuation, strict-tool
+    // downgrades) once nothing can send for it; an idle release keeps it for the rebuilt runtime (#2798).
+    if (!options.keepProviderState) cleanupSessionResources(this.sessionId);
   }
 }
