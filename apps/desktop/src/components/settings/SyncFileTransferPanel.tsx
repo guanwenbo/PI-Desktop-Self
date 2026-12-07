@@ -119,7 +119,7 @@ function toSnapshots(value: unknown): RemoteSnapshot[] {
 export function SyncFileTransferPanel() {
   const { t } = useTranslation();
   const [projectId, setProjectId] = useState<number | null>(null);
-  const [projects, setProjects] = useState<Array<{ id: number; name: string }>>([]);
+  const [projects, setProjects] = useState<Array<{ id: number; name: string; path: string }>>([]);
   const [roots, setRoots] = useState<RootChanges[]>([]);
   const [snapshots, setSnapshots] = useState<RemoteSnapshot[]>([]);
   const [decisions, setDecisions] = useState<Record<string, Resolution>>({});
@@ -133,6 +133,7 @@ export function SyncFileTransferPanel() {
       const list = result.projects.map((project) => ({
         id: project.id,
         name: project.name || project.path,
+        path: project.path,
       }));
       setProjects(list);
       setProjectId((current) => current ?? list[0]?.id ?? null);
@@ -247,6 +248,43 @@ export function SyncFileTransferPanel() {
     }
   };
 
+  /**
+   * Pick a folder in the file system and register its project-relative scope.
+   * A folder outside the project has no portable relative name, so it is
+   * refused instead of silently syncing by absolute path.
+   */
+  const pickFolder = async () => {
+    if (projectId === null) return;
+    const project = projects.find((entry) => entry.id === projectId);
+    if (!project) return;
+    setBusy("pick");
+    setError(null);
+    try {
+      const picked = await api.pickProjectFolders();
+      const folder = picked.folders?.[0];
+      if (!folder) return;
+      const normalized = folder.replace(/\\/g, "/").replace(/\/+$/, "");
+      const root = project.path.replace(/\\/g, "/").replace(/\/+$/, "");
+      if (normalized === root) {
+        await api.syncWorkspaceRootsSet({ projectId, scope: "", enabled: true });
+      } else if (normalized.startsWith(`${root}/`)) {
+        await api.syncWorkspaceRootsSet({
+          projectId,
+          scope: normalized.slice(root.length + 1),
+          enabled: true,
+        });
+      } else {
+        setError(t("settings.configSync.fileSyncOutsideProject"));
+        return;
+      }
+      await refresh();
+    } catch (cause) {
+      setError(hostMessage(cause));
+    } finally {
+      setBusy(null);
+    }
+  };
+
   const toggleRoot = async (scope: string, enabled: boolean) => {
     if (projectId === null) return;
     setBusy(scope);
@@ -333,9 +371,14 @@ export function SyncFileTransferPanel() {
       ) : (
         <>
           <SettingsRow title={t("settings.configSync.fileSyncRoots")}>
-            <Button variant="secondary" onClick={() => void addProjectRoot()} disabled={busy !== null}>
-              {t("settings.configSync.fileSyncAddRoot")}
-            </Button>
+            <div className="settings-config-sync-categories">
+              <Button variant="secondary" onClick={() => void pickFolder()} disabled={busy !== null}>
+                {t("settings.configSync.fileSyncPickFolder")}
+              </Button>
+              <Button variant="secondary" onClick={() => void addProjectRoot()} disabled={busy !== null}>
+                {t("settings.configSync.fileSyncAddRoot")}
+              </Button>
+            </div>
           </SettingsRow>
 
           {roots.map((entry) => (
