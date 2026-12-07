@@ -1,0 +1,40 @@
+apps/desktop/electron/main/ipc/config-sync-ipc.ts
+  h_b98c004121ae66 69-89
+apps/desktop/src/components/settings/ConfigSyncPage.tsx
+  h_b98c004121ae66 12,712-713
+apps/desktop/src/components/settings/SyncFileTransferPanel.tsx
+  h_b98c004121ae66 1-471
+apps/desktop/src/lib/api.ts
+  h_b98c004121ae66 941-956
+packages/i18n/src/locales/de/index.ts
+  h_b98c004121ae66 1256-1287
+packages/i18n/src/locales/en/index.ts
+  h_b98c004121ae66 1567-1598
+packages/i18n/src/locales/es/index.ts
+  h_b98c004121ae66 1256-1287
+packages/i18n/src/locales/fr/index.ts
+  h_b98c004121ae66 1256-1287
+packages/i18n/src/locales/ko/index.ts
+  h_b98c004121ae66 1262-1293
+packages/i18n/src/locales/pt-BR/index.ts
+  h_b98c004121ae66 1533-1564
+packages/i18n/src/locales/tr/index.ts
+  h_b98c004121ae66 1260-1291
+packages/i18n/src/locales/zh-CN/index.ts
+  h_b98c004121ae66 1251-1282
+packages/i18n/src/locales/zh-TW/index.ts
+  h_b98c004121ae66 1251-1282
+packages/shared/src/protocol.ts
+  h_b98c004121ae66 209-215
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "498104259404c2a1a92f426b026e6c2c1a418018",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
