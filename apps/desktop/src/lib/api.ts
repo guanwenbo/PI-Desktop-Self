@@ -938,6 +938,22 @@ export const api = {
     );
   },
   configSyncGetState: () => invoke<ConfigSyncState>(IPC.invoke.configSyncGetState),
+  syncWorkspaceRootsGet: (projectId: number) =>
+    invoke<unknown>(IPC.invoke.syncWorkspaceRootsGet, { projectId }),
+  syncWorkspaceRootsSet: (input: { projectId: number; scope: string; enabled: boolean }) =>
+    invoke<unknown>(IPC.invoke.syncWorkspaceRootsSet, input),
+  syncWorkspaceChanges: (projectId: number) =>
+    invoke<unknown>(IPC.invoke.syncWorkspaceChanges, { projectId }),
+  syncWorkspaceRun: (input: {
+    projectId: number;
+    scope: string;
+    direction: "push" | "pull";
+    resolutions: Array<{ relPath: string; action: "useLocal" | "useRemote" | "keepBoth" }>;
+  }) => invoke<unknown>(IPC.invoke.syncWorkspaceRun, input),
+  syncSessionsPublish: () => invoke<unknown>(IPC.invoke.syncSessionsPublish),
+  syncSessionsList: () => invoke<unknown>(IPC.invoke.syncSessionsList),
+  syncSessionsImport: (sessionId: string) =>
+    invoke<unknown>(IPC.invoke.syncSessionsImport, { sessionId }),
   configSyncConfigure: (input: ConfigSyncConfigureInput) =>
     invoke<ConfigSyncState>(IPC.invoke.configSyncConfigure, input),
   configSyncTest: (input: ConfigSyncTestInput) =>
