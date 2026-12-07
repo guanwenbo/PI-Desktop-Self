@@ -303,3 +303,24 @@ this document:
 - A refused conditional write in either adjacent category is a refusal
   (`SYNC_WORKSPACE_CAS_LOST` / `SYNC_SESSIONS_CAS_LOST`), never a retry that
   overwrites another device.
+
+## Aliyun OSS as the bucket
+
+OSS speaks the S3 protocol for the object operations this transport uses, with
+three differences that matter here:
+
+- **Virtual-hosted style only.** Path-style requests are refused, so
+  `pathStyle` must stay off and the endpoint is
+  `https://oss-<region>.aliyuncs.com` with the bucket in the host name.
+- **Region spelling.** The SigV4 credential scope needs the OSS region string
+  (`oss-cn-beijing`), not `cn-beijing`.
+- **Uppercase ETags.** OSS returns ETags in upper case. Nothing compares an ETag
+  against a locally computed value — the transport stores what the server
+  returned and echoes it in `If-Match` — so the casing is harmless, but any new
+  code that derives an ETag locally must compare case-insensitively.
+
+Whether OSS honors `If-Match` and `If-None-Match` on `PutObject` is not
+documented, and a backend that ignores a precondition would let two devices
+overwrite each other silently. The connection test therefore runs the
+conditional-write probe before any category is enabled and refuses an OSS bucket
+that fails it — the failure is a refusal, never a downgrade to last-writer-wins.
