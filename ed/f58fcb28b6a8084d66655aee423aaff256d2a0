@@ -1,0 +1,32 @@
+packages/shared/src/changelog-de.ts
+  h_b98c004121ae66 4-10
+packages/shared/src/changelog-en.ts
+  h_b98c004121ae66 4-10
+packages/shared/src/changelog-es.ts
+  h_b98c004121ae66 4-10
+packages/shared/src/changelog-fr.ts
+  h_b98c004121ae66 4-10
+packages/shared/src/changelog-ko.ts
+  h_b98c004121ae66 4-10
+packages/shared/src/changelog-pt-BR.ts
+  h_b98c004121ae66 4-10
+packages/shared/src/changelog-tr.ts
+  h_b98c004121ae66 4-10
+packages/shared/src/changelog-zh-CN.ts
+  h_b98c004121ae66 4-10
+packages/shared/src/changelog-zh-TW.ts
+  h_b98c004121ae66 4-10
+packages/shared/src/changelog.test.ts
+  h_b98c004121ae66 37,45
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "edf58fcb28b6a8084d66655aee423aaff256d2a0",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
