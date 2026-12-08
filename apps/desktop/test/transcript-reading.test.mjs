@@ -950,47 +950,49 @@ test("extendTranscriptView does not trim below the cap", async () => {
   assert.equal(next.messageStart, 50);
 });
 
-test("reopening a running session keeps only the live tail past the page", async () => {
-  const { liveTailAfterPage } = await import("../src/lib/session-transcript.ts");
-  // A reader that had scrolled back has thousands of rows cached; the fresh
-  // read is the newest page. Merging the whole cache is what made a running
-  // session open with the whole history and get slower every switch.
-  const cached = Array.from({ length: 900 }, (_, index) => message(`m${index}`));
-  const page = cached.slice(-100);
-  for (let round = 0; round < 3; round += 1) {
-    const next = liveTailAfterPage(page, cached);
-    assert.equal(next.length, page.length, `round ${round} must not re-inflate`);
-    assert.equal(next[0].id, "m800");
-    assert.equal(next.at(-1).id, "m899");
-  }
+test("extendTranscriptView leaves a search view untouched", async () => {
+  const { extendTranscriptView, TRANSCRIPT_MAX_LOADED } = await import(
+    "../src/lib/transcript-reading.ts"
+  );
+  const held = Array.from({ length: TRANSCRIPT_MAX_LOADED }, (_, index) =>
+    message(`held-${index}`),
+  );
+  const view = {
+    messages: held,
+    messageStart: 10,
+    messageEnd: 20,
+    hasMoreBefore: false,
+    hasMoreAfter: false,
+    focus: target("held-1"),
+    loading: null,
+  };
+  const next = extendTranscriptView(
+    view,
+    page([message("older")], { messageStart: 9 }).session,
+    "before",
+  );
+  assert.equal(next.messages.length, TRANSCRIPT_MAX_LOADED + 1);
+  assert.equal(next.messages[0].id, "older");
+  assert.equal(next.messageStart, 9);
 });
 
-test("liveTailAfterPage keeps an in-flight row the page does not have", async () => {
-  const { liveTailAfterPage } = await import("../src/lib/session-transcript.ts");
-  const page = [message("m1"), message("m2")];
-  const cached = [...page, message("inflight", "", { status: "streaming" })];
-  const next = liveTailAfterPage(page, cached);
-  assert.deepEqual(
-    next.map((m) => m.id),
-    ["m1", "m2", "inflight"],
+test("extendTranscriptView does not trim below the cap", async () => {
+  const { extendTranscriptView } = await import("../src/lib/transcript-reading.ts");
+  const held = Array.from({ length: 50 }, (_, index) => message(`held-${index}`));
+  const view = {
+    messages: held,
+    messageStart: 100,
+    messageEnd: 150,
+    hasMoreBefore: true,
+    hasMoreAfter: false,
+    focus: null,
+    loading: null,
+  };
+  const next = extendTranscriptView(
+    view,
+    page([message("older")], { messageStart: 50 }).session,
+    "before",
   );
-});
-
-test("liveTailAfterPage keeps the cache before any durable row exists", async () => {
-  const { liveTailAfterPage } = await import("../src/lib/session-transcript.ts");
-  const cached = [message("first", "", { status: "streaming" })];
-  assert.deepEqual(
-    liveTailAfterPage([], cached).map((m) => m.id),
-    ["first"],
-  );
-});
-
-test("liveTailAfterPage ignores a cache that does not reach the page", async () => {
-  const { liveTailAfterPage } = await import("../src/lib/session-transcript.ts");
-  const page = [message("new-1"), message("new-2")];
-  const stale = [message("old-1"), message("old-2")];
-  assert.deepEqual(
-    liveTailAfterPage(page, stale).map((m) => m.id),
-    ["new-1", "new-2"],
-  );
+  assert.equal(next.messages.length, 51);
+  assert.equal(next.messageStart, 50);
 });

@@ -9,7 +9,7 @@ import { createNavigationIntentController } from "../../lib/navigation-intent";
 import {
   dedupeSessionMessages,
   durableCoversLiveSessionMessages,
-  liveTailAfterPage,
+  mergeLiveSessionMessages,
   projectMessageEnd,
   removeLiveSessionMessage,
   upsertLiveSessionMessage,
@@ -177,7 +177,7 @@ export function createSessionRuntime({ get, set }: StoreAccess): SessionRuntime 
         const messages =
           (liveSessionTranscripts.has(id) || state.runningSessions[id]) &&
           liveMessages
-            ? liveTailAfterPage(detail.session.messages ?? [], liveMessages)
+            ? mergeLiveSessionMessages(detail.session.messages ?? [], liveMessages)
             : detail.session.messages ?? [];
         // Never cache a suspiciously empty window (issue #795): hover prefetch
         // would then re-serve that emptiness on every later open, and the
