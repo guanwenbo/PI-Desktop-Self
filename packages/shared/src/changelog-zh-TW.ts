@@ -2,6 +2,14 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const zhTWEntries: ChangelogEntry[] = [
   {
+    version: "0.27.10",
+    date: "2026-12-08",
+    highlights: [
+      "自行完成更新的外掛，現在會顯示磁碟上實際的版本號：外掛頁面、診斷與選擇器不再停留在安裝時的舊版本，也不會再讓人以為更新沒生效而重複安裝。",
+      "啟動不再重寫外掛登記檔，也不會再把內建外掛排到清單末尾；沒有實際變化時，清單順序與檔案內容都保持不變。",
+    ],
+  },
+  {
     version: "0.27.9",
     date: "2026-12-02",
     highlights: [

@@ -2,6 +2,14 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const deEntries: ChangelogEntry[] = [
   {
+    version: "0.27.10",
+    date: "2026-12-08",
+    highlights: [
+      "Ein Plugin, das sich selbst aktualisiert, meldet nun die tatsächlich auf der Platte liegende Version: Plugin-Seite, Diagnose und Auswahl zeigen nicht mehr die Version der Installation, sodass ein Update nicht mehr wie ein Fehlschlag wirkt und neu installiert wird.",
+      "Der Start der App schreibt die Plugin-Registry nicht mehr neu und schiebt gebündelte Plugins nicht mehr ans Listenende. Ohne echte Änderung bleiben Reihenfolge und Datei unverändert.",
+    ],
+  },
+  {
     version: "0.27.9",
     date: "2026-12-02",
     highlights: [
