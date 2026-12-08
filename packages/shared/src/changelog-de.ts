@@ -2,6 +2,13 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const deEntries: ChangelogEntry[] = [
   {
+    version: "0.27.11",
+    date: "2026-12-08",
+    highlights: [
+      "Behebt eine Regression bei langen Sitzungen: Die Rückkehr in eine bereits geladene Unterhaltung verwirft den geladenen Verlauf nicht mehr, und die Obergrenze begrenzt nur, was das Nachladen anhäuft — nie die Seite selbst.",
+    ],
+  },
+  {
     version: "0.27.10",
     date: "2026-12-08",
     highlights: [

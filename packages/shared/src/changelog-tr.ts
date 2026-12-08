@@ -2,6 +2,13 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const trEntries: ChangelogEntry[] = [
   {
+    version: "0.27.11",
+    date: "2026-12-08",
+    highlights: [
+      "Uzun oturumlardaki bir gerilemeyi düzeltir: daha önce yüklenmiş bir sohbete dönüşte yüklenen geçmiş artık kaybolmuyor; boyut sınırı yalnızca yukarı doğru sayfalayarak biriken kısmı sınırlıyor, o anki sayfayı küçültmüyor.",
+    ],
+  },
+  {
     version: "0.27.10",
     date: "2026-12-08",
     highlights: [

@@ -2,6 +2,13 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const zhCNEntries: ChangelogEntry[] = [
   {
+    version: "0.27.11",
+    date: "2026-12-08",
+    highlights: [
+      "修复长历史会话的退化：切回一个已经加载过的会话，不会再丢掉已加载的历史；数量上限只约束继续向上翻页累积的部分，不会削减当前这一页。",
+    ],
+  },
+  {
     version: "0.27.10",
     date: "2026-12-08",
     highlights: [

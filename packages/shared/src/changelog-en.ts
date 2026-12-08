@@ -2,6 +2,13 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const enEntries: ChangelogEntry[] = [
   {
+    version: "0.27.11",
+    date: "2026-12-08",
+    highlights: [
+      "Fixes a regression with long sessions: returning to a conversation you had already loaded no longer drops the history you had loaded, and the size cap only limits what paging adds — never the page itself.",
+    ],
+  },
+  {
     version: "0.27.10",
     date: "2026-12-08",
     highlights: [

@@ -2,6 +2,13 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const koEntries: ChangelogEntry[] = [
   {
+    version: "0.27.11",
+    date: "2026-12-08",
+    highlights: [
+      "긴 세션의 회귀를 수정했습니다. 이미 불러온 대화로 돌아가도 불러온 기록이 사라지지 않으며, 개수 제한은 위로 더 불러오며 쌓이는 부분만 제한하고 현재 페이지는 줄이지 않습니다.",
+    ],
+  },
+  {
     version: "0.27.10",
     date: "2026-12-08",
     highlights: [
