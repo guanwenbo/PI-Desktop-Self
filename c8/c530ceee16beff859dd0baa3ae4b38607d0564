@@ -1,0 +1,20 @@
+apps/desktop/src/lib/session-transcript.ts
+  h_b98c004121ae66 201-213
+apps/desktop/src/lib/transcript-reading.ts
+  h_b98c004121ae66 2-7,15-16,186-191
+apps/desktop/src/stores/runtime/session-runtime.ts
+  h_b98c004121ae66 12,180
+apps/desktop/test/transcript-reading.test.mjs
+  h_b98c004121ae66 953-955,957-972,974-976,979-994,996-997
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c8c530ceee16beff859dd0baa3ae4b38607d0564",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
