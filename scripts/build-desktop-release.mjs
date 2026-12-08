@@ -47,11 +47,18 @@ function runBuilder(args) {
 }
 
 if (target === "win") {
-  // NSIS last, deliberately. Every update-capable target rewrites `latest.yml`,
-  // and electron-updater on Windows can only install the NSIS package: when the
-  // NSIS pass ran first, the ZIP pass left the feed naming a `.zip` and the
-  // release had to run NSIS a second time just to restore it. Packing the
-  // installer last makes the feed correct by construction and drops that pass.
+  // Two targets, and NSIS last.
+  //
+  // The self-extracting `portable` target is gone: D603 replaced it with the
+  // normal ZIP because the wrapper could trigger an administrator prompt, and
+  // the release runbook has only ever listed the installer and the ZIP. Old
+  // `PORTABLE_EXECUTABLE_FILE` installs are still recognised at runtime — that
+  // is update policy, not packaging.
+  //
+  // NSIS last because every update-capable target rewrites `latest.yml`, and
+  // electron-updater on Windows can only install the NSIS package: with NSIS
+  // first, the ZIP pass left the feed naming a `.zip` and the workflow had to
+  // pack NSIS a second time just to restore it.
   await runBuilder([
     "--win",
     "zip",
@@ -59,14 +66,6 @@ if (target === "win") {
     "never",
     ...forwardedArgs,
     "-c.extraMetadata.piDistribution=zip",
-  ]);
-  await runBuilder([
-    "--win",
-    "portable",
-    "--publish",
-    "never",
-    ...forwardedArgs,
-    "-c.extraMetadata.piDistribution=portable",
   ]);
   await runBuilder([
     "--win",

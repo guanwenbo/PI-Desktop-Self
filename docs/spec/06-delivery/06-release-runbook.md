@@ -620,7 +620,8 @@ The portable Windows ZIP target does not write `latest.yml`. The Windows
 release helper builds NSIS and ZIP separately and stamps the ZIP app metadata
 with `piDistribution = "zip"`; packaged ZIP runs use notify-and-link delivery.
 Legacy portable executables remain manual when `PORTABLE_EXECUTABLE_FILE` is
-present. NSIS keeps the in-app download and quit-and-install lane. Data stays
+present. Releases no longer build that self-extracting executable: D603
+replaced it with this ZIP, so only the installer and the ZIP are packaged. NSIS keeps the in-app download and quit-and-install lane. Data stays
 in the existing application data directory. Users extract the ZIP and launch
 `PI-Desktop.exe` directly, so the package does not run a self-extracting
 wrapper or request administrator execution.
