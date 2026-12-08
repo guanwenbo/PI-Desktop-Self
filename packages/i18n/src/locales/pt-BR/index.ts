@@ -1534,6 +1534,8 @@ export const ptBR = {
       fileSyncHint: "Arquivos do projeto e um resumo limitado das suas conversas, cifrados com o mesmo cofre da configuração.",
       fileSyncProject: "Projeto",
       fileSyncRoots: "Pastas sincronizadas",
+      fileSyncPickFolder: "Escolher pasta…",
+      fileSyncOutsideProject: "Essa pasta está fora do projeto, então não tem nome portável.",
       fileSyncAddRoot: "Sincronizar a raiz do projeto",
       fileSyncRootProject: "Raiz do projeto",
       fileSyncEnable: "Ativar",

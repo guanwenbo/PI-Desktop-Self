@@ -1564,8 +1564,8 @@ sklm: {
       categoryApplication: "Application preferences",
       categoryProviders: "User-owned providers and models",
       categoryMcp: "MCP definitions",
-      fileSyncPickFolder: "Choose a folder…"
-      fileSyncOutsideProject: "That folder is outside this project, so it has no portable name."
+      fileSyncPickFolder: "Choose a folder…",
+      fileSyncOutsideProject: "That folder is outside this project, so it has no portable name.",
       fileSyncTitle: "Project files and conversation snapshots",
       fileSyncHint: "Project files and a bounded summary of your conversations, encrypted with the same vault as configuration.",
       fileSyncProject: "Project",

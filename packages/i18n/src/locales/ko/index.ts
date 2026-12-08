@@ -1263,6 +1263,8 @@ sklm: {
       fileSyncHint: "프로젝트 파일과 대화의 요약본을 구성과 같은 보관함으로 암호화해 보관합니다.",
       fileSyncProject: "프로젝트",
       fileSyncRoots: "동기화할 폴더",
+      fileSyncPickFolder: "폴더 선택…",
+      fileSyncOutsideProject: "이 폴더는 프로젝트 밖에 있어 이식 가능한 이름이 없습니다.",
       fileSyncAddRoot: "프로젝트 루트 동기화",
       fileSyncRootProject: "프로젝트 루트",
       fileSyncEnable: "사용",

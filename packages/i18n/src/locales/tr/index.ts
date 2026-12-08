@@ -1261,6 +1261,8 @@ sklm: {
       fileSyncHint: "Proje dosyaları ve konuşmalarınızın sınırlı bir özeti, yapılandırmayla aynı kasada şifrelenir.",
       fileSyncProject: "Proje",
       fileSyncRoots: "Eşitlenen klasörler",
+      fileSyncPickFolder: "Klasör seç…",
+      fileSyncOutsideProject: "Bu klasör projenin dışında, taşınabilir bir adı yok.",
       fileSyncAddRoot: "Proje kökünü eşitle",
       fileSyncRootProject: "Proje kökü",
       fileSyncEnable: "Etkinleştir",

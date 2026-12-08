@@ -1248,8 +1248,8 @@ sklm: {
       categoryApplication: "应用偏好",
       categoryProviders: "用户提供商和模型",
       categoryMcp: "MCP 定义",
-      fileSyncPickFolder: "选择目录…"
-      fileSyncOutsideProject: "该目录不在当前项目内，没有可移植的相对路径。"
+      fileSyncPickFolder: "选择目录…",
+      fileSyncOutsideProject: "该目录不在当前项目内，没有可移植的相对路径。",
       fileSyncTitle: "项目文件与对话快照",
       fileSyncHint: "项目文件与会话的有限摘要，按与配置相同的保险库加密。",
       fileSyncProject: "项目",

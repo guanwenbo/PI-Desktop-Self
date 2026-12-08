@@ -1257,6 +1257,8 @@ sklm: {
       fileSyncHint: "Projektdateien und eine begrenzte Zusammenfassung deiner Gespräche, verschlüsselt mit demselben Tresor wie die Konfiguration.",
       fileSyncProject: "Projekt",
       fileSyncRoots: "Synchronisierte Ordner",
+      fileSyncPickFolder: "Ordner wählen…",
+      fileSyncOutsideProject: "Dieser Ordner liegt außerhalb des Projekts und hat keinen portablen Namen.",
       fileSyncAddRoot: "Projektstamm synchronisieren",
       fileSyncRootProject: "Projektstamm",
       fileSyncEnable: "Aktivieren",

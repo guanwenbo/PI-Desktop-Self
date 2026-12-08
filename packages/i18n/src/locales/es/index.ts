@@ -1257,6 +1257,8 @@ sklm: {
       fileSyncHint: "Archivos del proyecto y un resumen acotado de tus conversaciones, cifrados con la misma bóveda que la configuración.",
       fileSyncProject: "Proyecto",
       fileSyncRoots: "Carpetas sincronizadas",
+      fileSyncPickFolder: "Elegir carpeta…",
+      fileSyncOutsideProject: "Esa carpeta está fuera del proyecto, así que no tiene un nombre portable.",
       fileSyncAddRoot: "Sincronizar la raíz del proyecto",
       fileSyncRootProject: "Raíz del proyecto",
       fileSyncEnable: "Activar",

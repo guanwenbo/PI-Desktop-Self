@@ -1252,6 +1252,8 @@ sklm: {
       fileSyncHint: "專案檔案與會話的有限摘要，以與設定相同的保險庫加密。",
       fileSyncProject: "專案",
       fileSyncRoots: "已勾選的目錄",
+      fileSyncPickFolder: "選擇目錄…",
+      fileSyncOutsideProject: "該目錄不在目前專案內，沒有可移植的相對路徑。",
       fileSyncAddRoot: "同步專案根目錄",
       fileSyncRootProject: "專案根目錄",
       fileSyncEnable: "啟用",
