@@ -2,6 +2,14 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const enEntries: ChangelogEntry[] = [
   {
+    version: "0.27.10",
+    date: "2026-12-08",
+    highlights: [
+      "A plugin that updates itself now reports the version that is actually on disk: the Plugins page, doctor and pickers stop showing the version it was installed at, so an update no longer looks like it failed and gets reinstalled.",
+      "Starting the app no longer rewrites the plugin registry, and no longer pushes bundled plugins to the end of the list. When nothing changed, both the order and the file stay as they were.",
+    ],
+  },
+  {
     version: "0.27.9",
     date: "2026-12-02",
     highlights: [

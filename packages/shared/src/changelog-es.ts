@@ -2,6 +2,14 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const esEntries: ChangelogEntry[] = [
   {
+    version: "0.27.10",
+    date: "2026-12-08",
+    highlights: [
+      "Un plugin que se actualiza a sí mismo ya informa la versión que realmente está en disco: la página de plugins, el diagnóstico y los selectores dejan de mostrar la versión con la que se instaló, así que una actualización no parece fallida ni se reinstala.",
+      "Iniciar la aplicación ya no reescribe el registro de plugins ni empuja los plugins incluidos al final de la lista. Cuando nada cambia, el orden y el archivo se mantienen igual.",
+    ],
+  },
+  {
     version: "0.27.9",
     date: "2026-12-02",
     highlights: [

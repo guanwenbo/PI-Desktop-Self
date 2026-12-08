@@ -2,6 +2,14 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const koEntries: ChangelogEntry[] = [
   {
+    version: "0.27.10",
+    date: "2026-12-08",
+    highlights: [
+      "스스로 업데이트하는 플러그인이 이제 디스크에 실제로 있는 버전을 표시합니다. 플러그인 페이지와 진단, 선택 목록이 설치 당시 버전에 머물지 않으므로 업데이트가 실패한 것처럼 보여 다시 설치하는 일이 없어집니다.",
+      "앱을 시작할 때 플러그인 등록 파일을 다시 쓰지 않고, 기본 제공 플러그인을 목록 끝으로 밀어내지도 않습니다. 실제로 바뀐 것이 없으면 순서와 파일 내용이 그대로 유지됩니다.",
+    ],
+  },
+  {
     version: "0.27.9",
     date: "2026-12-02",
     highlights: [

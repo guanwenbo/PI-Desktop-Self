@@ -2,6 +2,14 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const trEntries: ChangelogEntry[] = [
   {
+    version: "0.27.10",
+    date: "2026-12-08",
+    highlights: [
+      "Kendini güncelleyen bir eklenti artık diskte gerçekten duran sürümü bildiriyor: eklentiler sayfası, tanılama ve seçiciler kurulumdaki sürümde kalmıyor; böylece güncelleme başarısız görünüp yeniden kurulmuyor.",
+      "Uygulama açılışı eklenti kaydını artık yeniden yazmıyor ve paketle gelen eklentileri listenin sonuna taşımıyor. Gerçek bir değişiklik yoksa sıra ve dosya olduğu gibi kalıyor.",
+    ],
+  },
+  {
     version: "0.27.9",
     date: "2026-12-02",
     highlights: [

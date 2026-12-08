@@ -2,6 +2,14 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const zhCNEntries: ChangelogEntry[] = [
   {
+    version: "0.27.10",
+    date: "2026-12-08",
+    highlights: [
+      "自己完成更新的插件，现在会显示磁盘上实际的版本号：插件页面、诊断与选择器不再停留在安装时的旧版本，也不会再让人以为更新没生效而重复安装。",
+      "启动不再重写插件登记文件，也不会再把内置插件排到列表末尾；没有实际变化时，列表顺序和文件内容都保持不变。",
+    ],
+  },
+  {
     version: "0.27.9",
     date: "2026-12-02",
     highlights: [

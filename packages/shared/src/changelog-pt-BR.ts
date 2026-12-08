@@ -2,6 +2,14 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const ptBREntries: ChangelogEntry[] = [
   {
+    version: "0.27.10",
+    date: "2026-12-08",
+    highlights: [
+      "Um plugin que se atualiza sozinho agora informa a versão que está de fato no disco: a página de plugins, o diagnóstico e os seletores deixam de mostrar a versão da instalação, então uma atualização não parece mais ter falhado nem é reinstalada.",
+      "Iniciar o aplicativo não reescreve mais o registro de plugins nem empurra os plugins incluídos para o fim da lista. Quando nada mudou, a ordem e o arquivo permanecem como estavam.",
+    ],
+  },
+  {
     version: "0.27.9",
     date: "2026-12-02",
     highlights: [
