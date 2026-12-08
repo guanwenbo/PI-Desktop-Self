@@ -1,11 +1,18 @@
 import type { SessionDetail, UiMessage } from "@pi-desktop/shared";
-import { dedupeSessionMessages, mergeLiveSessionMessages, upsertLiveSessionMessage } from "./session-transcript";
+import {
+  TRANSCRIPT_MAX_LOADED,
+  dedupeSessionMessages,
+  mergeLiveSessionMessages,
+  upsertLiveSessionMessage,
+} from "./session-transcript";
 import {
   getSessionMessageSnapshot,
   registerSessionMessageReplacement,
   registerSessionMessageReplacements,
   type SessionMessageSnapshot,
 } from "./session-transcript-updates";
+
+export { TRANSCRIPT_MAX_LOADED };
 
 export type TranscriptSearchTarget = {
   sessionId: string;
@@ -32,18 +39,6 @@ export const EMPTY_TRANSCRIPT: UiMessage[] = [];
 export const TRANSCRIPT_PAGE_SIZE = 100;
 export const TRANSCRIPT_SEARCH_PAGE_SIZE = 60;
 export const TRANSCRIPT_CONTENT_LIMIT = 64 * 1024;
-// Rows one reading view keeps loaded.
-//
-// Paging older history merged pages forever: a session with tens of thousands
-// of messages accumulated every page the reader had scrolled through, and each
-// row carries up to TRANSCRIPT_CONTENT_LIMIT of content. On a 329 MB session
-// that put ~2.5 GB of retained strings and objects inside one renderer.
-//
-// The mounted DOM was never the problem — TRANSCRIPT_WINDOW_MIN bounds that.
-// This bounds the data behind it. Scrollback beyond the cap is not lost: the
-// host still holds every message, and reaching the top asks it for the next
-// page again.
-export const TRANSCRIPT_MAX_LOADED = 2000;
 
 /** Reading ownership is independent of whether its range reaches live output. */
 export function isTranscriptAtLiveTail(
@@ -188,10 +183,12 @@ export function extendTranscriptView(
   // the tail is the mirror image. A search-navigation view is left alone: its
   // window is one page around the hit, and trimming under a jump target would
   // break the navigation it exists for.
-  const overflow =
-    view.focus || messages.length <= TRANSCRIPT_MAX_LOADED
-      ? 0
-      : messages.length - TRANSCRIPT_MAX_LOADED;
+  // The cap bounds accumulation, never the page just read: discarding rows the
+  // authoritative read produced would drop canonical history the view is
+  // anchored to (the long-history E2E pins exactly that), and a real read is
+  // already a bounded page. Only what paging stacked on top of it is at stake.
+  const retained = Math.max(TRANSCRIPT_MAX_LOADED, session.messages.length);
+  const overflow = view.focus || messages.length <= retained ? 0 : messages.length - retained;
   const keepingHistory = direction === "before";
   const dropped = overflow > 0 ? overflow : 0;
   return {

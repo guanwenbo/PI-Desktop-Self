@@ -198,34 +198,19 @@ export function removeLiveSessionMessage(
  * the page would move the newest turn out of D261's trailing mounted window,
  * which is what made a just-sent prompt vanish on switch (D317).
  */
-/**
- * The part of a cached live transcript a fresh page cannot already contain:
- * the rows appended after the page's last durable message.
- *
- * Reopening a running session merges the page with whatever the renderer had
- * cached, so in-flight rows the host has not written yet are not lost. Merging
- * the whole cache also merged every page the reader had loaded before, and that
- * union went straight back into the cache — each switch back to a running
- * session showed more history than the one before, and the transcript it built
- * was the thing that made the pane slow. The live rows worth keeping are only
- * the ones past the page; everything at or before it is history the page reader
- * already bounds.
- */
-export function liveTailAfterPage(
-  page: UiMessage[],
-  cachedLive: UiMessage[],
-): UiMessage[] {
-  if (cachedLive.length === 0) return page;
-  // Nothing durable yet (a first row still streaming): the cache is the only
-  // copy of it.
-  if (page.length === 0) return dedupeSessionMessages(cachedLive);
-  const lastId = page.at(-1)?.id;
-  const index = lastId ? cachedLive.findIndex((message) => message.id === lastId) : -1;
-  // The cache does not reach the page, so it holds no live row newer than it.
-  if (index === -1) return page;
-  const tail = cachedLive.slice(index + 1);
-  return tail.length === 0 ? page : mergeLiveSessionMessages(page, tail);
-}
+// Rows one reading view keeps loaded.
+//
+// Paging older history merged pages forever: a session with tens of thousands
+// of messages accumulated every page the reader had scrolled through, and each
+// row carries up to TRANSCRIPT_CONTENT_LIMIT of content. On a 329 MB session
+// that put ~2.5 GB of retained strings and objects inside one renderer.
+//
+// The mounted DOM was never the problem — TRANSCRIPT_WINDOW_MIN bounds that.
+// This bounds the data behind it. Scrollback beyond the cap is not lost: the
+// host still holds every message, and reaching the top asks it for the next
+// page again.
+export const TRANSCRIPT_MAX_LOADED = 2000;
+
 export function mergeLiveSessionMessages(
   durableMessages: UiMessage[],
   liveMessages: UiMessage[],
