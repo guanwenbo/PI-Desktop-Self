@@ -136,7 +136,7 @@ gh workflow run release-windows.yml -f tag=v0.27.5
 ```
 
 It builds on `windows-latest` because the Rust sidecar has to be a real win32
-binary, runs `dist:win` (NSIS installer, ZIP, portable EXE), asserts that
+binary, runs `dist:win` (NSIS installer, then the ZIP), asserts that
 `latest.yml` exists and names an installer, then attaches every artifact to the
 same release. The macOS script stays macOS-only on purpose: it cannot produce a
 Windows sidecar.

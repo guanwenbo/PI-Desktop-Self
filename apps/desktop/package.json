@@ -248,9 +248,6 @@
       "shortcutName": "PI-Desktop",
       "artifactName": "PI-Desktop-Setup-${version}.${ext}"
     },
-    "portable": {
-      "artifactName": "PI-Desktop-Portable-${version}.${ext}"
-    },
     "deb": {
       "packageName": "pi-desktop",
       "artifactName": "pi-desktop_${version}_${arch}.${ext}"
