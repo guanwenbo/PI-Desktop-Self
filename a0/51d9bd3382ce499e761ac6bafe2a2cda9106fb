@@ -1,0 +1,16 @@
+docs/spec/06-delivery/06-release-runbook.md
+  h_b98c004121ae66 623-624
+scripts/build-desktop-release.mjs
+  h_b98c004121ae66 50-61
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a051d9bd3382ce499e761ac6bafe2a2cda9106fb",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
