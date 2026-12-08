@@ -1,0 +1,16 @@
+crates/host-core/src/plugins/registry.rs
+  h_b98c004121ae66 149-150,153,163-171,175-187,196-198,202-222,334-339,353-355
+crates/host-core/src/plugins/tests.rs
+  h_b98c004121ae66 2610-2648
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5ee0ca68c89c2c6d5ecdfef978cc1d66a8bbce6c",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
