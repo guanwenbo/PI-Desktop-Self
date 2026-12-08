@@ -2608,6 +2608,45 @@ fn local_install(source: &str) -> InstallOptions {
 }
 
 #[test]
+fn a_self_updated_plugin_reports_the_version_on_disk_after_restart() {
+    let dir = tempdir().unwrap();
+    let mut mgr = PluginManager::new(dir.path(), MarketChannel::Official, None);
+    let src = dir.path().join("src-self-update");
+    write_id_plugin(&src, "e2e.self", "selfer");
+    mgr.install_from_path(src.to_str().unwrap(), local_install("installed"))
+        .unwrap();
+    assert_eq!(mgr.get("e2e.self").unwrap().version, "1.0.0");
+
+    // The plugin's own updater replaces its directory while the host is running,
+    // so the row we persisted keeps saying 1.0.0.
+    let manifest_path = mgr.installed_dir("e2e.self").join("manifest.json");
+    fs::write(
+        &manifest_path,
+        json!({
+            "schemaVersion": 1,
+            "id": "e2e.self",
+            "name": "selfer",
+            "version": "2.0.0",
+            "main": "main.js"
+        })
+        .to_string(),
+    )
+    .unwrap();
+
+    // Restart: the row follows the manifest on disk instead of rendering 1.0.0.
+    let mut mgr = PluginManager::new(dir.path(), MarketChannel::Official, None);
+    assert_eq!(mgr.get("e2e.self").unwrap().version, "2.0.0");
+
+    // Loading stays write-free; the next real action carries the corrected row.
+    mgr.set_enabled("e2e.self", true).unwrap();
+    let raw = fs::read_to_string(dir.path().join("plugins/registry.json")).unwrap();
+    assert!(
+        raw.contains("\"version\": \"2.0.0\""),
+        "the corrected version must reach disk on the next save, got {raw}"
+    );
+}
+
+#[test]
 fn an_id_differing_only_in_case_cannot_take_over_an_installed_plugin() {
     let dir = tempdir().unwrap();
     let mut mgr = PluginManager::new(dir.path(), MarketChannel::Official, None);
