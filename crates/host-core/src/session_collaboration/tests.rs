@@ -568,7 +568,6 @@ fn a_restart_reports_an_interrupted_delivery_to_its_sender_once() {
     assert_eq!(turn_count(&db, &child), 1);
 }
 
-
 #[test]
 fn worker_concurrency_backstop_defaults_and_follows_settings() {
     let dir = tempfile::tempdir().unwrap();
