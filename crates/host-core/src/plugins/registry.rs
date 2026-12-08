@@ -146,8 +146,11 @@ impl PluginManager {
             }
         }
 
+        // read_dir order is not guaranteed; the registry's row order is.
+        shipped.sort_by(|left, right| left.id.cmp(&right.id));
         self.bundled_ids = shipped.iter().map(|p| p.id.clone()).collect();
         self.drop_missing_builtin(&shipped)?;
+        let before = serde_json::to_string(&self.runtime)?;
         for summary in shipped {
             // An install the user made over a bundled plugin is theirs to keep:
             // it stays registered unless this build ships something newer.
@@ -157,14 +160,31 @@ impl PluginManager {
                 .find(|p| p.id == summary.id && p.source != "builtin")
                 .filter(|p| compare_plugin_versions(&p.version, &summary.version) != Ordering::Less)
                 .cloned();
-            self.runtime.retain(|p| p.id != summary.id);
-            self.runtime.push(match user_copy {
-                Some(existing) => PluginSummary {
+            // Replace in place. `retain` + `push` moved every builtin row to
+            // the tail on each launch, so the Plugins page reordered itself on
+            // every restart for no reason the user could see.
+            let position = self.runtime.iter().position(|p| p.id == summary.id);
+            let keep_stored = user_copy.is_some()
+                || position
+                    .is_some_and(|index| Self::same_builtin_row(&self.runtime[index], &summary));
+            let next = match (user_copy, keep_stored, position) {
+                (Some(existing), _, _) => PluginSummary {
                     bundled: true,
                     ..existing
                 },
-                None => summary,
-            });
+                // Nothing this build ships would change the row, so keep it as
+                // stored — including its timestamps. Rewriting them turned every
+                // launch into a registry write.
+                (None, true, Some(index)) => PluginSummary {
+                    bundled: true,
+                    ..self.runtime[index].clone()
+                },
+                (None, _, _) => summary,
+            };
+            match position {
+                Some(index) => self.runtime[index] = next,
+                None => self.runtime.push(next),
+            }
         }
         // What this build ships decides the flag, not what the row says: a
         // plugin dropped from a newer build stops being bundled on the same
@@ -173,7 +193,31 @@ impl PluginManager {
         for plugin in &mut self.runtime {
             plugin.bundled = bundled_ids.contains(&plugin.id);
         }
+        if serde_json::to_string(&self.runtime)? == before {
+            return Ok(());
+        }
         self.save()
+    }
+
+    /// True when rewriting `stored` from `shipped` would change nothing a reader
+    /// can see. Timestamps are ignored on purpose: the row is rebuilt from the
+    /// manifest on every launch, and refreshing `updatedAt` merely because the app
+    /// started would rewrite the user's registry every time.
+    fn same_builtin_row(stored: &PluginSummary, shipped: &PluginSummary) -> bool {
+        let normalize = |row: &PluginSummary| {
+            let mut row = row.clone();
+            row.bundled = false;
+            row.installed_at = None;
+            row.updated_at = None;
+            row
+        };
+        match (
+            serde_json::to_string(&normalize(stored)),
+            serde_json::to_string(&normalize(shipped)),
+        ) {
+            (Ok(left), Ok(right)) => left == right,
+            _ => false,
+        }
     }
 
     /// Forget bundled rows this build no longer ships.
@@ -287,6 +331,12 @@ impl PluginManager {
         }
         let raw = fs::read_to_string(path)?;
         self.runtime = serde_json::from_str(&raw).unwrap_or_default();
+        // The installed files are the truth. A plugin that self-updates replaces
+        // its own directory behind our back, so the row we persisted still says
+        // the version it was installed at — and every reader (Plugins page,
+        // doctor, pickers) renders that stale value. Correct it in memory on
+        // every load; the row is rewritten by whichever action persists next,
+        // so loading stays write-free (no churn on someone else's file).
         for plugin in &mut self.runtime {
             let Some(plugin_path) = plugin.path.as_deref() else {
                 continue;
@@ -300,6 +350,9 @@ impl PluginManager {
             };
             plugin.settings = derive_settings(&manifest);
             plugin.i18n = manifest.i18n.clone();
+            if plugin.version != manifest.version {
+                plugin.version = manifest.version.clone();
+            }
         }
         Ok(())
     }
