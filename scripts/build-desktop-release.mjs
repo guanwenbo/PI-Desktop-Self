@@ -47,14 +47,11 @@ function runBuilder(args) {
 }
 
 if (target === "win") {
-  await runBuilder([
-    "--win",
-    "nsis",
-    "--publish",
-    "never",
-    ...forwardedArgs,
-    "-c.extraMetadata.piDistribution=installed",
-  ]);
+  // NSIS last, deliberately. Every update-capable target rewrites `latest.yml`,
+  // and electron-updater on Windows can only install the NSIS package: when the
+  // NSIS pass ran first, the ZIP pass left the feed naming a `.zip` and the
+  // release had to run NSIS a second time just to restore it. Packing the
+  // installer last makes the feed correct by construction and drops that pass.
   await runBuilder([
     "--win",
     "zip",
@@ -70,6 +67,14 @@ if (target === "win") {
     "never",
     ...forwardedArgs,
     "-c.extraMetadata.piDistribution=portable",
+  ]);
+  await runBuilder([
+    "--win",
+    "nsis",
+    "--publish",
+    "never",
+    ...forwardedArgs,
+    "-c.extraMetadata.piDistribution=installed",
   ]);
 } else {
   await runBuilder([
