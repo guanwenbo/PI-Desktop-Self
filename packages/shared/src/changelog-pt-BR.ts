@@ -2,6 +2,13 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const ptBREntries: ChangelogEntry[] = [
   {
+    version: "0.27.11",
+    date: "2026-12-08",
+    highlights: [
+      "Corrige uma regressão em sessões longas: voltar a uma conversa já carregada não descarta mais o histórico carregado, e o limite de tamanho só restringe o que a paginação acumula — nunca a página atual.",
+    ],
+  },
+  {
     version: "0.27.10",
     date: "2026-12-08",
     highlights: [

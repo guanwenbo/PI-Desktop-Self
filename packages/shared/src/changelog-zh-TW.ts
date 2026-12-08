@@ -2,6 +2,13 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const zhTWEntries: ChangelogEntry[] = [
   {
+    version: "0.27.11",
+    date: "2026-12-08",
+    highlights: [
+      "修正長歷史會話的退化：切回一個已載入過的會話，不會再丟掉已載入的歷史；數量上限只約束繼續向上翻頁累積的部分，不會削減目前這一頁。",
+    ],
+  },
+  {
     version: "0.27.10",
     date: "2026-12-08",
     highlights: [
