@@ -1,0 +1,16 @@
+apps/desktop/test/auto-update.test.mjs
+  h_b98c004121ae66 326,335-337
+docs/release-self-signed-macos.md
+  h_b98c004121ae66 139
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ddaab18f5e4c47ea23a42bc67611b3f3bcbae72d",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
