@@ -1,0 +1,14 @@
+crates/host-core/src/config_sync/transport.rs
+  h_b98c004121ae66 418-419,428-436,441-445,448
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "261313274a4d18c82082e8788336819824982548",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
