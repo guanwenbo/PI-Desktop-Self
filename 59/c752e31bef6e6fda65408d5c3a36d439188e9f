@@ -1,0 +1,16 @@
+docs/adr/workspace-files-and-session-snapshots-in-the-vault.md
+  h_b98c004121ae66 49-56
+docs/spec/03-runtime/22-config-sync.md
+  h_b98c004121ae66 322-328
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "59c752e31bef6e6fda65408d5c3a36d439188e9f",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
