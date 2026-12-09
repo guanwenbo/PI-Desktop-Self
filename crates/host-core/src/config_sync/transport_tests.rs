@@ -11,6 +11,9 @@ struct FixtureState {
     objects: HashMap<String, (Vec<u8>, String)>,
     weak_etag: bool,
     ignore_preconditions: bool,
+    /// Aliyun OSS answers a conditional PUT with 400 NotImplemented and names
+    /// the header, instead of honoring or ignoring it.
+    reject_conditional_headers: bool,
     read_status: Option<u16>,
     fail_next_read: bool,
     fail_delete: bool,
@@ -97,7 +100,11 @@ fn authorized(method: &Method, path: &str, headers: &HeaderMap, body: &[u8]) -> 
         .ok_or_else(|| anyhow!("missing date"))?
         .to_str()?;
     let mut expected = HeaderMap::new();
-    for name in [IF_MATCH, IF_NONE_MATCH] {
+    for name in [
+        IF_MATCH,
+        IF_NONE_MATCH,
+        HeaderName::from_static("x-oss-forbid-overwrite"),
+    ] {
         if let Some(value) = headers.get(&name) {
             expected.insert(name, value.clone());
         }
@@ -155,17 +162,38 @@ async fn handle(mut stream: TcpStream, state: Arc<Mutex<FixtureState>>) {
                     }
                 }
                 Method::PUT => {
-                    let existing = state.objects.get(&path);
-                    let conflict = (headers.contains_key(IF_NONE_MATCH) && existing.is_some())
-                        || headers.get(IF_MATCH).is_some_and(|value| {
-                            existing.is_none_or(|(_, tag)| value != tag.as_str())
-                        });
-                    if conflict && !state.ignore_preconditions {
-                        (412, Vec::new(), None)
+                    let conditional_refused = state.reject_conditional_headers
+                        && (headers.contains_key(IF_NONE_MATCH) || headers.contains_key(IF_MATCH));
+                    let oss_header = HeaderName::from_static("x-oss-forbid-overwrite");
+                    let oss_refused =
+                        headers.contains_key(oss_header) && state.objects.contains_key(&path);
+                    if conditional_refused {
+                        let header = if headers.contains_key(IF_NONE_MATCH) {
+                            "If-None-Match"
+                        } else {
+                            "If-Match"
+                        };
+                        let body = format!(
+                            "<?xml version=\"1.0\" encoding=\"UTF-8\"?><Error><Code>NotImplemented</Code><Message>A header you provided implies functionality that is not implemented.</Message><Header>{header}</Header></Error>"
+                        )
+                        .into_bytes();
+                        (400, body, None)
+                    } else if oss_refused {
+                        // OSS create-only: refuse to replace an existing object.
+                        (409, Vec::new(), None)
                     } else {
-                        let etag = format!("\"{}\"", hex::encode(Sha256::digest(&body)));
-                        state.objects.insert(path, (body, etag));
-                        (200, Vec::new(), None)
+                        let existing = state.objects.get(&path);
+                        let conflict = (headers.contains_key(IF_NONE_MATCH) && existing.is_some())
+                            || headers.get(IF_MATCH).is_some_and(|value| {
+                                existing.is_none_or(|(_, tag)| value != tag.as_str())
+                            });
+                        if conflict && !state.ignore_preconditions {
+                            (412, Vec::new(), None)
+                        } else {
+                            let etag = format!("\"{}\"", hex::encode(Sha256::digest(&body)));
+                            state.objects.insert(path, (body, etag));
+                            (200, Vec::new(), None)
+                        }
                     }
                 }
                 Method::DELETE if state.fail_delete => (403, Vec::new(), None),
@@ -236,6 +264,14 @@ fn config(endpoint: &str) -> S3Config {
         prefix: "nested/test prefix".into(),
         path_style: true,
         allow_insecure_http: true,
+        write_compat: WriteCompat::ConditionalHeaders,
+    }
+}
+
+fn config_with_compat(endpoint: &str, write_compat: WriteCompat) -> S3Config {
+    S3Config {
+        write_compat,
+        ..config(endpoint)
     }
 }
 
@@ -352,15 +388,27 @@ async fn signed_probe_proves_cas_and_cleans_only_its_objects() -> Result<()> {
 
 #[tokio::test]
 async fn unsupported_servers_and_failed_probe_are_cleaned() -> Result<()> {
-    for weak_etag in [false, true] {
-        let fixture = fixture(weak_etag).await;
-        fixture.state.lock().unwrap().ignore_preconditions = !weak_etag;
+    // A weak ETag cannot identify a version, so neither path can prove itself.
+    {
+        let fixture = fixture(true).await;
         assert!(
             !S3Transport::new(&config(&fixture.endpoint))?
                 .probe()
                 .await?
                 .conditional_writes
         );
+        assert!(fixture.state.lock().unwrap().objects.is_empty());
+    }
+    // A backend that ignores conditional headers still offers create-only, and
+    // the lease path built on it proves itself — that is a supported backend,
+    // reached without ever trusting an ignored precondition.
+    {
+        let fixture = fixture_ignoring_preconditions().await;
+        let probe = S3Transport::new(&config(&fixture.endpoint))?
+            .probe()
+            .await?;
+        assert!(probe.conditional_writes);
+        assert_eq!(probe.write_compat, WriteCompat::OssExclusiveCreate);
         assert!(fixture.state.lock().unwrap().objects.is_empty());
     }
     let fixture = fixture(false).await;
@@ -419,4 +467,69 @@ fn service_error_details_never_echo_untrusted_text() {
         None
     );
     assert_eq!(service_error_code(&[0xff]), None);
+}
+
+#[tokio::test]
+async fn probe_falls_back_to_the_oss_publication_path() -> Result<()> {
+    let fixture = fixture(false).await;
+    fixture.state.lock().unwrap().reject_conditional_headers = true;
+
+    let probe = S3Transport::new(&config(&fixture.endpoint))?
+        .probe()
+        .await?;
+    assert!(probe.conditional_writes, "the lease path must prove itself");
+    assert_eq!(probe.write_compat, WriteCompat::OssExclusiveCreate);
+
+    let objects = fixture.state.lock().unwrap().objects.clone();
+    assert!(objects.is_empty(), "the probe must clean up: {objects:?}");
+    fixture.task.abort();
+    Ok(())
+}
+
+#[tokio::test]
+async fn oss_mode_creates_once_and_refuses_a_stale_update() -> Result<()> {
+    let fixture = fixture(false).await;
+    fixture.state.lock().unwrap().reject_conditional_headers = true;
+    let transport = S3Transport::new(&config_with_compat(
+        &fixture.endpoint,
+        WriteCompat::OssExclusiveCreate,
+    ))?;
+
+    assert!(transport.put_if_none("vault/head", b"one".to_vec()).await?);
+    assert!(
+        !transport.put_if_none("vault/head", b"two".to_vec()).await?,
+        "create-only must refuse to replace an existing object"
+    );
+    let (bytes, etag) = transport.get("vault/head").await?.expect("object");
+    assert_eq!(bytes, b"one");
+    let etag = etag.expect("etag");
+
+    assert!(
+        transport
+            .put_if_match("vault/head", &etag, b"two".to_vec())
+            .await?
+    );
+    assert!(
+        !transport
+            .put_if_match("vault/head", &etag, b"three".to_vec())
+            .await?,
+        "a stale ETag must be refused"
+    );
+    let (bytes, _) = transport.get("vault/head").await?.expect("object");
+    assert_eq!(bytes, b"two");
+
+    let leftover = fixture
+        .state
+        .lock()
+        .unwrap()
+        .objects
+        .keys()
+        .cloned()
+        .collect::<Vec<_>>();
+    assert!(
+        leftover.iter().all(|key| !key.ends_with(".lock")),
+        "leases must be released: {leftover:?}"
+    );
+    fixture.task.abort();
+    Ok(())
 }

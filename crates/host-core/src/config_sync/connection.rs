@@ -1,4 +1,5 @@
 use super::*;
+use crate::config_sync::WriteCompat;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -9,6 +10,10 @@ pub(crate) struct S3Connection {
     pub prefix: String,
     pub access_key_id: String,
     pub path_style: bool,
+    /// Publication mode this backend proved. Absent in configurations written
+    /// before the field existed, which were all proven-conditional.
+    #[serde(default)]
+    pub write_compat: WriteCompat,
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -55,6 +60,7 @@ impl S3Connection {
                 existing.map_or("", |v| &v.access_key_id),
             )?,
             path_style: input_bool(input, "pathStyle", existing.is_none_or(|v| v.path_style))?,
+            write_compat: existing.map_or(WriteCompat::ConditionalHeaders, |v| v.write_compat),
         };
         if value.endpoint.is_empty()
             || value.region.is_empty()
@@ -136,6 +142,7 @@ pub(super) fn transport_with_credentials(
         secret_access_key: credentials.secret_access_key,
         session_token: credentials.session_token,
         path_style: connection.path_style,
+        write_compat: connection.write_compat,
         allow_insecure_http: crate::network_policy::relaxed(),
     })
 }

@@ -1082,21 +1082,24 @@ mod tests {
         Ok(true)
     }
 
+    /// A backend that ignores conditional headers is no longer an unsupported
+    /// server: it proves the create-only lease path instead, and configuration
+    /// records that mode so later runs never trust an ignored precondition.
     #[tokio::test]
-    async fn unsupported_conditional_writes_are_rejected() -> Result<()> {
+    async fn precondition_ignoring_servers_are_configured_through_the_lease_path() -> Result<()> {
         if run_in_isolated_process(
-            "config_sync::engine::tests::unsupported_conditional_writes_are_rejected",
+            "config_sync::engine::tests::precondition_ignoring_servers_are_configured_through_the_lease_path",
         )? {
             return Ok(());
         }
         let fixture = crate::config_sync::transport::tests::fixture_ignoring_preconditions().await;
         let device_dir = tempfile::tempdir()?;
         let result = configure_test_device(device_dir.path(), &fixture.endpoint).await;
-        assert!(result
-            .err()
-            .expect("unsupported server")
-            .to_string()
-            .starts_with("CONFIG_SYNC_UNSUPPORTED:"));
+        assert!(
+            result.is_ok(),
+            "a create-only backend must configure through the lease path: {:?}",
+            result.err().map(|error| error.to_string())
+        );
         Ok(())
     }
 
