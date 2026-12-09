@@ -1,0 +1,80 @@
+packages/shared/src/changelog-de.ts
+  h_b98c004121ae66 4
+  h_b98c004121ae66 5-13
+packages/shared/src/changelog-fr.ts
+  h_b98c004121ae66 4
+  h_b98c004121ae66 5-13
+packages/shared/src/changelog-pt-BR.ts
+  h_b98c004121ae66 4
+  h_b98c004121ae66 5-13
+packages/shared/src/changelog-zh-TW.ts
+  h_b98c004121ae66 4
+  h_b98c004121ae66 5-13
+packages/plugin-sdk/package.json
+  h_b98c004121ae66 3
+packages/shared/src/changelog-en.ts
+  h_b98c004121ae66 4
+  h_b98c004121ae66 5-13
+packages/shared/src/protocol.ts
+  h_b98c004121ae66 5
+packages/host-runtime/package.json
+  h_b98c004121ae66 3
+package.json
+  h_b98c004121ae66 4
+packages/plugin-devkit/package.json
+  h_b98c004121ae66 3
+Cargo.lock
+  h_b98c004121ae66 592
+packages/shared/src/changelog.test.ts
+  h_b98c004121ae66 37
+  h_b98c004121ae66 45
+README.md
+  h_b98c004121ae66 40
+packages/shared/src/changelog-es.ts
+  h_b98c004121ae66 4
+  h_b98c004121ae66 5-13
+packages/voice-runtime/package.json
+  h_b98c004121ae66 3
+packages/i18n/package.json
+  h_b98c004121ae66 3
+apps/desktop/package.json
+  h_b98c004121ae66 3
+docs/package.json
+  h_b98c004121ae66 3
+packages/shared/src/changelog-tr.ts
+  h_b98c004121ae66 4
+  h_b98c004121ae66 5-13
+packages/agent-host/package.json
+  h_b98c004121ae66 3
+apps/pi-host/package.json
+  h_b98c004121ae66 3
+packages/racp/package.json
+  h_b98c004121ae66 3
+packages/shared/src/changelog-ko.ts
+  h_b98c004121ae66 4
+  h_b98c004121ae66 5-13
+Cargo.toml
+  h_b98c004121ae66 8
+packages/shared/src/changelog-zh-CN.ts
+  h_b98c004121ae66 4
+  h_b98c004121ae66 5-13
+packages/computer-use/package.json
+  h_b98c004121ae66 3
+packages/shared/package.json
+  h_b98c004121ae66 3
+README.zh-CN.md
+  h_b98c004121ae66 105
+packages/agent-runtime/package.json
+  h_b98c004121ae66 3
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "00c567473686dfd02896202a74672c6c639083ae",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
