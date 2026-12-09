@@ -1,0 +1,24 @@
+crates/host-core/src/config_sync/connection.rs
+  h_b98c004121ae66 2,13-16,63,145
+crates/host-core/src/config_sync/engine.rs
+  h_b98c004121ae66 1085-1087,1089,1091,1098-1102
+crates/host-core/src/config_sync/handlers.rs
+  h_b98c004121ae66 81-82,85-87
+crates/host-core/src/config_sync/mod.rs
+  h_b98c004121ae66 11
+crates/host-core/src/config_sync/transport.rs
+  h_b98c004121ae66 2,16-36,48,54-56,65,205,313-322,324-334,339-349,353-426,442-475,477-484,486-491,493,505,511,524,532,541-547
+crates/host-core/src/config_sync/transport_tests.rs
+  h_b98c004121ae66 14-16,103-107,165-183,185-196,267-274,391-393,402-413,471-535
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2e5f3070e209886408b01dce782b0188e01681bd",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
