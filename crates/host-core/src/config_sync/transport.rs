@@ -415,7 +415,8 @@ fn service_error_code(bytes: &[u8]) -> Option<&'static str> {
 }
 
 async fn response_error(operation: &str, mut response: reqwest::Response) -> anyhow::Error {
-    let error = status_error(operation, response.status());
+    let response_status = response.status();
+    let error = status_error(operation, response_status);
     let mut bytes = Vec::new();
     while let Ok(Some(chunk)) = response.chunk().await {
         if bytes.len() + chunk.len() > 8192 {
@@ -424,21 +425,27 @@ async fn response_error(operation: &str, mut response: reqwest::Response) -> any
         bytes.extend_from_slice(&chunk);
     }
     if let Some(code) = service_error_code(&bytes) {
-        anyhow!("{error} ({code})")
-    } else {
-        // Some S3-compatible services answer with a plain body, or none at all.
-        // Carrying a bounded, single-line snippet is the difference between a
-        // user (and a maintainer) seeing "HTTP 400" and seeing why.
+        return anyhow!("{error} ({code})");
+    }
+    // Only a refused request carries a safe, actionable explanation ("this
+    // backend does not implement that header"). Auth, quota, and server
+    // responses are never echoed: their bodies can quote credential material.
+    if matches!(
+        response_status,
+        StatusCode::BAD_REQUEST | StatusCode::CONFLICT | StatusCode::PRECONDITION_FAILED
+    ) {
         let snippet = String::from_utf8_lossy(&bytes)
             .replace(['\n', '\r', '\t'], " ")
             .trim()
             .to_string();
-        if snippet.is_empty() {
-            error
-        } else {
-            anyhow!("{error}; remote said: {}", snippet.chars().take(300).collect::<String>())
+        if !snippet.is_empty() {
+            return anyhow!(
+                "{error}; remote said: {}",
+                snippet.chars().take(300).collect::<String>()
+            );
         }
     }
+    error
 }
 
 fn status_error(operation: &str, status: StatusCode) -> anyhow::Error {
