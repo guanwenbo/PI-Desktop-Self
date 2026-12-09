@@ -1,0 +1,16 @@
+crates/host-core/src/config_sync/transport.rs
+  h_b98c004121ae66 429-440
+scripts/probe-s3-connection.mjs
+  h_b98c004121ae66 1-79
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ea5fb00e6b8f0a5b1d335eb84fcd012e76b7d209",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
