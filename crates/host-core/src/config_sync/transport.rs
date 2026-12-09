@@ -426,7 +426,18 @@ async fn response_error(operation: &str, mut response: reqwest::Response) -> any
     if let Some(code) = service_error_code(&bytes) {
         anyhow!("{error} ({code})")
     } else {
-        error
+        // Some S3-compatible services answer with a plain body, or none at all.
+        // Carrying a bounded, single-line snippet is the difference between a
+        // user (and a maintainer) seeing "HTTP 400" and seeing why.
+        let snippet = String::from_utf8_lossy(&bytes)
+            .replace(['\n', '\r', '\t'], " ")
+            .trim()
+            .to_string();
+        if snippet.is_empty() {
+            error
+        } else {
+            anyhow!("{error}; remote said: {}", snippet.chars().take(300).collect::<String>())
+        }
     }
 }
 
