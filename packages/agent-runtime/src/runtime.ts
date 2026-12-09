@@ -141,6 +141,7 @@ import {
   normalizeAskToolOption,
   normalizeSubagentName,
   proposalKindForMode,
+  SUBAGENT_THINKING_LEVELS,
   resolveSubagentToolNames,
   splitInlineContent,
   subagentModelKey,
@@ -5205,7 +5206,7 @@ Do not invent objections or turn speculative risks into blockers. Stop when the 
         "`task` is the delegate's only instruction. It cannot see this conversation, and you cannot correct it while it runs, so state the goal, the paths and facts it cannot infer, and exactly what to report back.",
         "To run delegates concurrently, emit several Task calls in one assistant message. A message that mixes Task with any other tool runs one call at a time. You may keep working or talk to the user while they run; the runtime delivers their reports when they finish. Call TaskStop only to cancel.",
         "The orchestration vocabulary: agent = one Task; parallel = several Task calls in one message; pipeline = TaskWait for a stage's report, then start the next stage with that report quoted in its brief (or pass `resume` to continue the same agent). Fan out early and converge at the latest point where you actually need each report.",
-        "To continue a previous subagent, pass its `resume` id (the `delegationId` returned by Task). Saying \"reuse\" in prose is not enough. Do not pass `model` when resuming; start a new delegation to change models.",
+        "To continue a previous subagent, pass its `resume` id (the `delegationId` returned by Task). Saying \"reuse\" in prose is not enough. Do not pass `model` or `thinkingLevel` when resuming; start a new delegation to change them.",
         `Available subagents:\n${catalog}`,
       ].join("\n\n"),
       parameters: Type.Object({
@@ -5226,6 +5227,12 @@ Do not invent objections or turn speculative risks into blockers. Stop when the 
           Type.String({
             description:
               "Override the delegate's model for this run, e.g. 'anthropic/claude-sonnet-4-20250514'. Omit to use the subagent's default. Repeating the definition's own Default model key is the same as omitting this parameter. Only choose a different override from the available delegation model catalog. Forbidden when `resume` is set.",
+          }),
+        ),
+        thinkingLevel: Type.Optional(
+          Type.Union([...SUBAGENT_THINKING_LEVELS.map((level) => Type.Literal(level))], {
+            description:
+              "Override the delegate's thinking level for this run, e.g. 'high'; use 'omit' to leave the provider default untouched. Omit to inherit from the subagent definition or parent session. Forbidden when `resume` is set.",
           }),
         ),
         resume: Type.Optional(
@@ -5267,6 +5274,28 @@ Do not invent objections or turn speculative risks into blockers. Stop when the 
           return this.subagentToolError(
             toolCallId,
             `Resuming a subagent cannot change its model. Omit \`model\` to continue ${resume}, or start a new delegation to pick a different model.`,
+          );
+        }
+        // Thinking-level override: Task.thinkingLevel > definition > session.
+        const thinkingOverride =
+          isRecord(params) && typeof params.thinkingLevel === "string"
+            ? params.thinkingLevel
+            : undefined;
+        if (
+          isRecord(params) &&
+          params.thinkingLevel !== undefined &&
+          (thinkingOverride === undefined ||
+            !(SUBAGENT_THINKING_LEVELS as readonly string[]).includes(thinkingOverride))
+        ) {
+          return this.subagentToolError(
+            toolCallId,
+            `Unknown thinking level "${String(params.thinkingLevel)}". Use one of: ${SUBAGENT_THINKING_LEVELS.join(", ")}.`,
+          );
+        }
+        if (resume && thinkingOverride !== undefined) {
+          return this.subagentToolError(
+            toolCallId,
+            `Resuming a subagent cannot change its thinking level. Omit \`thinkingLevel\` to continue ${resume}, or start a new delegation to pick a different level.`,
           );
         }
         if (!task) {
@@ -5417,11 +5446,13 @@ Do not invent objections or turn speculative risks into blockers. Stop when the 
         }
         const controller = new AbortController();
         const thinkingLevel: SubagentThinkingLevel =
-          definition.thinkingLevel === "omit"
+          thinkingOverride === "omit" || (thinkingOverride === undefined && definition.thinkingLevel === "omit")
             ? "omit"
             : clampThinkingLevel(
                 provider,
-                definition.thinkingLevel ?? this.thinkingLevel,
+                (thinkingOverride as SubagentThinkingLevel | undefined) ??
+                  definition.thinkingLevel ??
+                  this.thinkingLevel,
               );
         // Only TaskStop, user Stop, dispose, and a parent fatal error abort a
         // delegate (D328 / D352). The Task tool call returns immediately; tying
@@ -5504,6 +5535,7 @@ Do not invent objections or turn speculative risks into blockers. Stop when the 
             provider,
             infiniteProviderRetry: this.infiniteProviderRetry,
             thinkingLevel,
+            ...(thinkingOverride !== undefined ? { thinkingOverride: thinkingOverride as SubagentThinkingLevel } : {}),
             fallbackModels: (definition.fallbackModels ?? []).map((pin) => ({
               key: subagentModelKey(pin),
               provider: this.subagentProviders[subagentModelKey(pin)],

@@ -1048,7 +1048,7 @@ intentional override.
 job controls are always declared and belong to the Agent core set rather than
 the on-demand catalog of §7.1. Execution of all four is restricted to Agent mode:
 
-- `Task(agent, task, description?, model?, resume?)` — validates its arguments (an
+- `Task(agent, task, description?, model?, thinkingLevel?, resume?)` — validates its arguments (an
   unknown `agent`, an empty `task`, an unresolvable model pin and a definition
   whose tools are all unavailable each return a tool error explaining the
   failure rather than throwing), starts the delegate **in the background**, and
@@ -1082,6 +1082,11 @@ the on-demand catalog of §7.1. Execution of all four is restricted to Agent mod
   The Task definition catalog displays each default model and treats omitting
   or repeating that key as keeping the default. See
   [ADR subagent-model-opt-in](../../adr/subagent-model-opt-in.md).
+  `Task.thinkingLevel` accepts the canonical levels and `omit`. Resolution is
+  `Task.thinkingLevel` → definition level → parent session level, followed by
+  clamping against the resolved model. `omit` sends no provider override and
+  stays in force across fallback models. A resume cannot change the thinking
+  level.
   When a model key is not pre-resolved, the runtime asks Electron main to resolve it
   on-demand via the `provider.resolveSubagentModel` RPC. The started `Task`
   result details record the effective `modelId` and resolved `thinkingLevel`

@@ -425,3 +425,4 @@ git history.
 | workspace-files-and-session-snapshots-in-the-vault | [Workspace files and session snapshots ride the configuration vault](workspace-files-and-session-snapshots-in-the-vault.md) | Accepted; extends ADR 0300 |
 | 0347 | [A workspace root has a remote identity both devices share](0347-workspace-root-remote-identity.md) | Accepted; supersedes the per-device layout of ADR 0300's workspace extension |
 | project-instruction-updates | [Deliver mid-session project instructions with tool results](project-instruction-updates.md) | Accepted (#2795; amends 0037) |
+| task-thinking-override | [Per-delegation thinking override on Task](task-thinking-override.md) | Accepted |
