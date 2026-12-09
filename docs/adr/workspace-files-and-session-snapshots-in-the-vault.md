@@ -46,9 +46,14 @@ password would add a second failure mode and a second thing to configure.
   file contents nor a plaintext content hash (object ids are keyed).
 - A full transcript never leaves the device, so "restore my machine" is not a
   supported use; the copy on the other device is a readable digest.
-- Bucket permissions must allow `GetObject`, `PutObject`, and conditional writes.
-  A backend that ignores `If-Match` is refused rather than trusted, which is why
-  the connection probe runs before the category is enabled.
+- Bucket permissions must allow `GetObject`, `PutObject`, and `DeleteObject`.
+  The probe settles publication safety empirically before a category is enabled,
+  and two paths can satisfy it: conditional headers (`If-Match` /
+  `If-None-Match`, as AWS S3, MinIO, and R2 implement them) or, on a backend
+  that answers `NotImplemented` for those headers — Aliyun OSS does — a lease
+  built on the one atomic primitive it does offer, create-only
+  (`x-oss-forbid-overwrite`). A backend that proves neither is refused; the
+  proven mode is recorded so later runs never trust an ignored precondition.
 - Because the manifest is the only publication point, a partially uploaded push
   leaves unreferenced objects behind. They are content-addressed, so a retry
   reuses them; a bucket lifecycle rule may expire them safely.

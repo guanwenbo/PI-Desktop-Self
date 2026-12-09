@@ -319,8 +319,10 @@ three differences that matter here:
   returned and echoes it in `If-Match` — so the casing is harmless, but any new
   code that derives an ETag locally must compare case-insensitively.
 
-Whether OSS honors `If-Match` and `If-None-Match` on `PutObject` is not
-documented, and a backend that ignores a precondition would let two devices
-overwrite each other silently. The connection test therefore runs the
-conditional-write probe before any category is enabled and refuses an OSS bucket
-that fails it — the failure is a refusal, never a downgrade to last-writer-wins.
+OSS does not implement those headers: a conditional `PutObject` is answered
+with `400 NotImplemented` and `<Header>If-None-Match</Header>`. Rather than
+refuse the bucket, the transport takes the second publication path the probe
+also verifies: create-only via `x-oss-forbid-overwrite` (which OSS does honor
+atomically) plus a two-minute lease on `<path>.lock` held across a re-read, the
+write, and a read-back. The mode the probe proved is stored with the connection,
+so a later run never re-guesses and never trusts an ignored precondition.
