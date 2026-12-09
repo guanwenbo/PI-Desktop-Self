@@ -9,6 +9,7 @@ import type {
 } from "@pi-desktop/shared";
 import { api } from "../../lib/api";
 import { Badge, Button, PasswordInput, SettingsToggle } from "../ui";
+import { SyncFileTransferPanel } from "./SyncFileTransferPanel";
 import { IconCloudDown, IconRefresh, IconShield } from "../icons";
 import { SettingsCard, SettingsRow } from "../../features/settings/primitives";
 import { configSyncProgressView } from "../../features/settings/config-sync-progress";
@@ -707,6 +708,8 @@ export function ConfigSyncPage() {
             )}
             </SettingsDisclosure>
           </SettingsCard>
+
+          <SyncFileTransferPanel />
 
           <ConfigSyncVaultSettings form={form} locked={locked} disabled={controlsBusy}
             onChange={updateForm} onChangePassword={() => void changePassword()}

@@ -66,4 +66,25 @@ export function registerConfigSyncIpc({
   handle(IPC.invoke.configSyncDisconnect, () =>
     callHost("configSync.disconnect"),
   );
+
+  // Workspace file sync and session snapshots ride the same host connection but
+  // publish their own state, so they register raw channels instead of the
+  // config-sync wrapper (which also broadcasts a config state event).
+  registrar.handle(IPC.invoke.syncWorkspaceRootsGet, (input: unknown) =>
+    callHost("syncWorkspace.roots.get", input),
+  );
+  registrar.handle(IPC.invoke.syncWorkspaceRootsSet, (input: unknown) =>
+    callHost("syncWorkspace.roots.set", input),
+  );
+  registrar.handle(IPC.invoke.syncWorkspaceChanges, (input: unknown) =>
+    callHost("syncWorkspace.changes", input),
+  );
+  registrar.handle(IPC.invoke.syncWorkspaceRun, (input: unknown) =>
+    callHost("syncWorkspace.run", input),
+  );
+  registrar.handle(IPC.invoke.syncSessionsPublish, () => callHost("syncSessions.publish"));
+  registrar.handle(IPC.invoke.syncSessionsList, () => callHost("syncSessions.list"));
+  registrar.handle(IPC.invoke.syncSessionsImport, (input: unknown) =>
+    callHost("syncSessions.import", input),
+  );
 }

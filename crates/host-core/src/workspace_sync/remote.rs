@@ -1,0 +1,276 @@
+//! The remote side of workspace file sync.
+//!
+//! Layout under the configured bucket prefix:
+//!
+//! ```text
+//! workspace/<vaultId>/<rootId>/manifest
+//! workspace/<vaultId>/<rootId>/objects/<objectId>
+//! ```
+//!
+//! One manifest per root, one immutable object per file content. The manifest is
+//! the single point of publication, so a push is atomic: prepare objects, then
+//! replace the manifest with a compare-and-swap. A lost race is a refused write
+//! (`false`), never a clobbered history — the same publication rule configuration
+//! sync already uses.
+//!
+//! Everything crosses the wire encrypted with the configuration vault's key, so
+//! project files inherit the encryption, password, and unlock state the user
+//! already set up; there is no second secret to manage. Object ids are keyed
+//! content identifiers, so the remote never learns a plaintext hash.
+
+use std::collections::BTreeMap;
+
+use anyhow::{bail, Result};
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+
+use crate::config_sync::{self, VaultAccess, VaultKey};
+
+pub(crate) const MANIFEST_FORMAT: &str = "pi-desktop-workspace-manifest";
+const MANIFEST_VERSION: u32 = 1;
+const MANIFEST_PURPOSE: &str = "workspace-manifest";
+const OBJECT_PURPOSE: &str = "workspace-object";
+
+/// One file as the remote remembers it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct ManifestEntry {
+    pub size: i64,
+    /// Plaintext SHA-256, hex. Used to verify a download and to decide whether
+    /// two sides really hold the same bytes.
+    pub digest: String,
+    /// Keyed content id of the stored ciphertext.
+    pub object: String,
+}
+
+/// The whole remote state of one root.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct WorkspaceManifest {
+    pub format: String,
+    pub version: u32,
+    pub revision: u64,
+    pub device_id: String,
+    pub updated_at: String,
+    #[serde(default)]
+    pub files: BTreeMap<String, ManifestEntry>,
+}
+
+impl WorkspaceManifest {
+    pub(crate) fn new(device_id: &str) -> Self {
+        Self {
+            format: MANIFEST_FORMAT.to_string(),
+            version: MANIFEST_VERSION,
+            revision: 0,
+            device_id: device_id.to_string(),
+            updated_at: config_sync::now_ts(),
+            files: BTreeMap::new(),
+        }
+    }
+
+    /// Validate a manifest that came off the wire before trusting its paths.
+    pub(crate) fn validate(&self) -> Result<()> {
+        if self.format != MANIFEST_FORMAT || self.version != MANIFEST_VERSION {
+            bail!("SYNC_WORKSPACE_UNSUPPORTED: unrecognized remote manifest");
+        }
+        for (path, entry) in &self.files {
+            if path.is_empty()
+                || path.starts_with('/')
+                || path.contains('\0')
+                || path
+                    .split('/')
+                    .any(|segment| segment == ".." || segment.is_empty())
+            {
+                bail!("SYNC_WORKSPACE_UNSUPPORTED: remote manifest holds an unsafe path");
+            }
+            if entry.object.is_empty() || entry.size < 0 || entry.digest.is_empty() {
+                bail!("SYNC_WORKSPACE_UNSUPPORTED: remote manifest holds an invalid entry");
+            }
+        }
+        Ok(())
+    }
+}
+
+/// How a root is stored. The vault implementation is the real one; the memory
+/// implementation exists so push, pull, and conflict handling can be tested
+/// end-to-end without a network or a bucket.
+pub(crate) enum Store<'a> {
+    Vault(&'a VaultAccess),
+    #[cfg(test)]
+    Memory(&'a MemoryStore),
+}
+
+impl Store<'_> {
+    async fn read(&self, relative: &str) -> Result<Option<(Vec<u8>, Option<String>)>> {
+        match self {
+            Self::Vault(access) => access.transport.get(relative).await,
+            #[cfg(test)]
+            Self::Memory(memory) => Ok(memory.read(relative).await),
+        }
+    }
+
+    async fn create(&self, relative: &str, body: Vec<u8>) -> Result<bool> {
+        match self {
+            Self::Vault(access) => access.transport.put_if_none(relative, body).await,
+            #[cfg(test)]
+            Self::Memory(memory) => Ok(memory.create(relative, body).await),
+        }
+    }
+
+    async fn replace(&self, relative: &str, etag: &str, body: Vec<u8>) -> Result<bool> {
+        match self {
+            Self::Vault(access) => access.transport.put_if_match(relative, etag, body).await,
+            #[cfg(test)]
+            Self::Memory(memory) => Ok(memory.replace(relative, etag, body).await),
+        }
+    }
+
+    /// Load a root's manifest with the ETag the next publication must match.
+    pub(crate) async fn load_manifest(
+        &self,
+        key: &VaultKey,
+        vault_id: &str,
+        root_id: &str,
+    ) -> Result<Option<(WorkspaceManifest, Option<String>)>> {
+        let path = manifest_path(vault_id, root_id);
+        let Some((bytes, etag)) = self.read(&path).await? else {
+            return Ok(None);
+        };
+        let plain = config_sync::decrypt_object(key, MANIFEST_PURPOSE, vault_id, &bytes)?;
+        let manifest: WorkspaceManifest = serde_json::from_slice(&plain).map_err(|_| {
+            anyhow::anyhow!("SYNC_WORKSPACE_UNSUPPORTED: malformed remote manifest")
+        })?;
+        manifest.validate()?;
+        Ok(Some((manifest, etag)))
+    }
+
+    /// Publish a manifest. `etag` is `None` for the first publication of a root,
+    /// which must then not already exist. `false` means another device won the
+    /// race and the caller has to re-plan instead of overwriting.
+    pub(crate) async fn save_manifest(
+        &self,
+        key: &VaultKey,
+        vault_id: &str,
+        root_id: &str,
+        manifest: &WorkspaceManifest,
+        etag: Option<&str>,
+    ) -> Result<bool> {
+        let plain = serde_json::to_vec(manifest)?;
+        let body = config_sync::encrypt_object(key, MANIFEST_PURPOSE, vault_id, &plain)?;
+        let path = manifest_path(vault_id, root_id);
+        match etag {
+            Some(etag) => self.replace(&path, etag, body).await,
+            None => self.create(&path, body).await,
+        }
+    }
+
+    /// Store one file's bytes. Returns the id, digest, and ciphertext length.
+    /// Uploading an object that already exists is a no-op, so a retried push
+    /// costs a request and nothing else.
+    pub(crate) async fn put_object(
+        &self,
+        key: &VaultKey,
+        vault_id: &str,
+        root_id: &str,
+        plaintext: &[u8],
+    ) -> Result<ManifestEntry> {
+        let object = config_sync::object_id(key, plaintext);
+        let body = config_sync::encrypt_object(key, OBJECT_PURPOSE, vault_id, plaintext)?;
+        let path = object_path(vault_id, root_id, &object);
+        if self.read(&path).await?.is_none() {
+            self.create(&path, body).await?;
+        }
+        Ok(ManifestEntry {
+            size: plaintext.len() as i64,
+            digest: digest_hex(plaintext),
+            object,
+        })
+    }
+
+    /// Fetch one object and prove it holds the bytes the manifest promised.
+    pub(crate) async fn get_object(
+        &self,
+        key: &VaultKey,
+        vault_id: &str,
+        root_id: &str,
+        entry: &ManifestEntry,
+    ) -> Result<Vec<u8>> {
+        let path = object_path(vault_id, root_id, &entry.object);
+        let Some((bytes, _)) = self.read(&path).await? else {
+            bail!("SYNC_WORKSPACE_REMOTE: remote object is missing");
+        };
+        let plain = config_sync::decrypt_object(key, OBJECT_PURPOSE, vault_id, &bytes)?;
+        if digest_hex(&plain) != entry.digest || plain.len() as i64 != entry.size {
+            bail!("SYNC_WORKSPACE_REMOTE: remote object failed verification");
+        }
+        Ok(plain)
+    }
+}
+
+pub(crate) fn manifest_path(vault_id: &str, root_id: &str) -> String {
+    format!("workspace/{vault_id}/{root_id}/manifest")
+}
+
+pub(crate) fn object_path(vault_id: &str, root_id: &str, object: &str) -> String {
+    format!("workspace/{vault_id}/{root_id}/objects/{object}")
+}
+
+pub(crate) fn digest_hex(bytes: &[u8]) -> String {
+    let mut hasher = Sha256::new();
+    hasher.update(bytes);
+    hex::encode(hasher.finalize())
+}
+
+/// In-memory stand-in for a bucket: opaque ciphertext plus a per-path version
+/// counter that plays the role of a strong ETag and, like a real bucket, refuses
+/// a conditional write whose version has moved.
+#[cfg(test)]
+#[derive(Default)]
+pub(crate) struct MemoryStore {
+    entries: tokio::sync::Mutex<BTreeMap<String, (Vec<u8>, u64)>>,
+}
+
+#[cfg(test)]
+impl MemoryStore {
+    pub(crate) fn new() -> Self {
+        Self::default()
+    }
+
+    async fn read(&self, path: &str) -> Option<(Vec<u8>, Option<String>)> {
+        let guard = self.entries.lock().await;
+        guard
+            .get(path)
+            .map(|(body, version)| (body.clone(), Some(format!("v{version}"))))
+    }
+
+    async fn create(&self, path: &str, body: Vec<u8>) -> bool {
+        let mut guard = self.entries.lock().await;
+        if guard.contains_key(path) {
+            return false;
+        }
+        guard.insert(path.to_string(), (body, 1));
+        true
+    }
+
+    async fn replace(&self, path: &str, etag: &str, body: Vec<u8>) -> bool {
+        let mut guard = self.entries.lock().await;
+        let Some((_, version)) = guard.get_mut(path) else {
+            return false;
+        };
+        if format!("v{version}") != etag {
+            return false;
+        }
+        *version += 1;
+        let next = *version;
+        guard.insert(path.to_string(), (body, next));
+        true
+    }
+
+    /// Simulate another device publishing between a read and a write.
+    pub(crate) async fn bump_elsewhere(&self, path: &str) {
+        let mut guard = self.entries.lock().await;
+        if let Some((_, version)) = guard.get_mut(path) {
+            *version += 1;
+        }
+    }
+}

@@ -78,9 +78,13 @@ pub(crate) async fn configure(state: Arc<Mutex<AppState>>, params: Value) -> Res
         (config, key, credentials, existing)
     };
     let transport = transport_with_credentials(&config.connection, credentials.clone())?;
-    if !transport.probe().await?.conditional_writes {
+    let probe = transport.probe().await?;
+    if !probe.conditional_writes {
         bail!("CONFIG_SYNC_UNSUPPORTED: S3 storage did not prove reliable conditional writes");
     }
+    // Remember which publication path this backend proved, so later runs do not
+    // have to rediscover it (or guess) on every sync.
+    config.connection.write_compat = probe.write_compat;
     if let Some((bytes, _)) = transport.get("header").await? {
         let remote: VaultHeader =
             serde_json::from_slice(&bytes).context("decode remote vault header")?;

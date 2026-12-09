@@ -28,6 +28,7 @@ mod scratch;
 mod secrets;
 mod session_collaboration;
 mod session_search;
+mod session_snapshot;
 mod session_worktrees;
 mod sessions;
 mod state;
@@ -41,6 +42,7 @@ mod user_subagents;
 mod visualizations;
 mod workspace;
 
+mod workspace_sync;
 use std::sync::Arc;
 use tokio::sync::Mutex;
 use tracing_subscriber::EnvFilter;

@@ -1,5 +1,5 @@
 use anyhow::{anyhow, bail, Result};
-use reqwest::header::{HeaderMap, HeaderValue, ETAG, IF_MATCH, IF_NONE_MATCH};
+use reqwest::header::{HeaderMap, HeaderName, HeaderValue, ETAG, IF_MATCH, IF_NONE_MATCH};
 use reqwest::{Client, Method, StatusCode, Url};
 use std::net::IpAddr;
 use std::time::Duration;
@@ -13,6 +13,27 @@ pub(crate) mod tests;
 
 const MAX_REMOTE_OBJECT_BYTES: usize = 64 * 1024 * 1024;
 
+/// How a backend lets us publish without losing another device's write.
+///
+/// AWS S3 honors `If-Match` / `If-None-Match` on `PutObject`. Aliyun OSS answers
+/// such a request with `400 NotImplemented` and names the offending header, so a
+/// bucket that is otherwise perfectly compatible cannot publish safely through
+/// conditional headers. It does offer one atomic primitive — create-only via
+/// `x-oss-forbid-overwrite` — and that is enough to build a lease around.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum WriteCompat {
+    /// `If-Match` / `If-None-Match` on `PutObject` (AWS S3, MinIO, R2).
+    #[default]
+    ConditionalHeaders,
+    /// Create-only plus a time-boxed lease (Aliyun OSS).
+    OssExclusiveCreate,
+}
+
+/// Lease lifetime for `OssExclusiveCreate`. Long enough to cover one upload,
+/// short enough that a crashed device cannot wedge a prefix for minutes.
+const OSS_LEASE_MS: i64 = 120_000;
+
 // Deliberately not Debug: connection credentials must never enter logs.
 pub struct S3Config {
     pub endpoint: String,
@@ -24,11 +45,15 @@ pub struct S3Config {
     pub prefix: String,
     pub path_style: bool,
     pub allow_insecure_http: bool,
+    pub write_compat: WriteCompat,
 }
 
 #[derive(Debug, Clone)]
 pub struct ProbeResult {
     pub conditional_writes: bool,
+    /// The mode the backend actually proved, which configuration persists so a
+    /// later run does not have to guess or re-probe.
+    pub write_compat: WriteCompat,
 }
 
 pub struct S3Transport {
@@ -37,6 +62,7 @@ pub struct S3Transport {
     key_prefix: String,
     region: String,
     credentials: signing::Credentials,
+    write_compat: WriteCompat,
 }
 
 fn safe_path(value: &str, allow_empty: bool) -> Result<()> {
@@ -176,6 +202,7 @@ impl S3Transport {
             base,
             key_prefix,
             region: config.region.clone(),
+            write_compat: config.write_compat,
             credentials: signing::Credentials {
                 access_key_id: config.access_key_id.clone(),
                 secret_access_key: config.secret_access_key.clone(),
@@ -283,22 +310,120 @@ impl S3Transport {
     }
 
     pub async fn put_if_none(&self, relative: &str, body: Vec<u8>) -> Result<bool> {
+        self.put_if_none_mode(self.write_compat, relative, body)
+            .await
+    }
+
+    async fn put_if_none_mode(
+        &self,
+        compat: WriteCompat,
+        relative: &str,
+        body: Vec<u8>,
+    ) -> Result<bool> {
         let mut headers = HeaderMap::new();
-        headers.insert(IF_NONE_MATCH, HeaderValue::from_static("*"));
+        match compat {
+            WriteCompat::ConditionalHeaders => {
+                headers.insert(IF_NONE_MATCH, HeaderValue::from_static("*"));
+            }
+            WriteCompat::OssExclusiveCreate => {
+                headers.insert(
+                    HeaderName::from_static("x-oss-forbid-overwrite"),
+                    HeaderValue::from_static("true"),
+                );
+            }
+        }
         self.conditional_put(relative, body, headers).await
     }
 
     pub async fn put_if_match(&self, relative: &str, etag: &str, body: Vec<u8>) -> Result<bool> {
+        self.put_if_match_mode(self.write_compat, relative, etag, body)
+            .await
+    }
+
+    async fn put_if_match_mode(
+        &self,
+        compat: WriteCompat,
+        relative: &str,
+        etag: &str,
+        body: Vec<u8>,
+    ) -> Result<bool> {
         if !valid_etag(etag) {
             bail!("CONFIG_SYNC_INVALID: a strong S3 ETag is required");
         }
-        let mut headers = HeaderMap::new();
-        headers.insert(
-            IF_MATCH,
-            HeaderValue::from_str(etag)
-                .map_err(|_| anyhow!("CONFIG_SYNC_INVALID: invalid S3 ETag"))?,
-        );
-        self.conditional_put(relative, body, headers).await
+        match compat {
+            WriteCompat::ConditionalHeaders => {
+                let mut headers = HeaderMap::new();
+                headers.insert(
+                    IF_MATCH,
+                    HeaderValue::from_str(etag)
+                        .map_err(|_| anyhow!("CONFIG_SYNC_INVALID: invalid S3 ETag"))?,
+                );
+                self.conditional_put(relative, body, headers).await
+            }
+            WriteCompat::OssExclusiveCreate => self.put_if_match_lease(relative, etag, body).await,
+        }
+    }
+
+    /// Replace an object on a backend that cannot check a precondition, using
+    /// the one atomic primitive it does offer.
+    ///
+    /// `<path>.lock` is created with `x-oss-forbid-overwrite`, so exactly one
+    /// writer can hold it. The holder re-reads the target, refuses to write when
+    /// the ETag moved, writes, and reads the result back before releasing. A
+    /// lease older than `OSS_LEASE_MS` is taken over, so a device that died
+    /// mid-publish cannot wedge the prefix forever.
+    async fn put_if_match_lease(&self, relative: &str, etag: &str, body: Vec<u8>) -> Result<bool> {
+        let lock = format!("{relative}.lock");
+        let stamp = crate::db::now_ms();
+        let held = stamp.to_string().into_bytes();
+        if !self
+            .put_if_none_mode(WriteCompat::OssExclusiveCreate, &lock, held.clone())
+            .await?
+        {
+            let stale = match self.get(&lock).await? {
+                Some((bytes, _)) => std::str::from_utf8(&bytes)
+                    .ok()
+                    .and_then(|text| text.trim().parse::<i64>().ok())
+                    .is_some_and(|owner| stamp.saturating_sub(owner) > OSS_LEASE_MS),
+                // A vanished lock is free to take.
+                None => true,
+            };
+            if !stale {
+                return Ok(false);
+            }
+            self.delete(&lock).await?;
+            if !self
+                .put_if_none_mode(WriteCompat::OssExclusiveCreate, &lock, held)
+                .await?
+            {
+                return Ok(false);
+            }
+        }
+        let result = self.write_under_lease(relative, etag, body).await;
+        let _ = self.delete(&lock).await;
+        result
+    }
+
+    async fn write_under_lease(&self, relative: &str, etag: &str, body: Vec<u8>) -> Result<bool> {
+        let Some((_, current)) = self.get(relative).await? else {
+            return Ok(false);
+        };
+        if current.as_deref() != Some(etag) {
+            return Ok(false);
+        }
+        let expected = body.clone();
+        let response = self
+            .send(Method::PUT, relative, body, HeaderMap::new())
+            .await?;
+        if !response.status().is_success() {
+            return Err(response_error("write", response).await);
+        }
+        // Read back: the lease keeps competing writers out, but a backend that
+        // rewrote the object under us must not be reported as our success.
+        match self.get(relative).await? {
+            Some((bytes, _)) => Ok(bytes == expected),
+            None => Ok(false),
+        }
     }
 
     pub async fn delete(&self, relative: &str) -> Result<()> {
@@ -314,18 +439,58 @@ impl S3Transport {
     /// Only this random key is owned by the capability probe. Never enumerate,
     /// create a bucket, change its ACL, or remove any configured vault object.
     pub async fn probe(&self) -> Result<ProbeResult> {
-        let path = format!("probe/{}", Uuid::new_v4());
-        let first = self.put_if_none(&path, b"probe-one".to_vec()).await;
-        if matches!(first, Ok(false)) {
-            // A collision did not create an object owned by this probe.
-            return Ok(ProbeResult {
-                conditional_writes: false,
-            });
+        match self.probe_mode(WriteCompat::ConditionalHeaders).await {
+            Ok(true) => Ok(ProbeResult {
+                conditional_writes: true,
+                write_compat: WriteCompat::ConditionalHeaders,
+            }),
+            // A backend that refuses the header itself is not broken: it is a
+            // backend that needs the other publication path. Any other failure
+            // stays a failure — a transient error must not be reported as an
+            // unsupported backend.
+            Ok(false) => match self.probe_mode(WriteCompat::OssExclusiveCreate).await {
+                Ok(true) => Ok(ProbeResult {
+                    conditional_writes: true,
+                    write_compat: WriteCompat::OssExclusiveCreate,
+                }),
+                Ok(false) => Ok(ProbeResult {
+                    conditional_writes: false,
+                    write_compat: WriteCompat::ConditionalHeaders,
+                }),
+                Err(error) => Err(error),
+            },
+            Err(error) if conditional_header_unsupported(&error) => {
+                match self.probe_mode(WriteCompat::OssExclusiveCreate).await {
+                    Ok(true) => Ok(ProbeResult {
+                        conditional_writes: true,
+                        write_compat: WriteCompat::OssExclusiveCreate,
+                    }),
+                    Ok(false) => Ok(ProbeResult {
+                        conditional_writes: false,
+                        write_compat: WriteCompat::ConditionalHeaders,
+                    }),
+                    Err(error) => Err(error),
+                }
+            }
+            Err(error) => Err(error),
         }
+    }
+
+    /// The six-step probe, parameterized by publication mode so the same
+    /// guarantees are checked whichever path the backend supports:
+    /// create-only, a second create that must fail, a matching update, a stale
+    /// update that must fail, and a read-back that proves the last write landed.
+    async fn probe_mode(&self, compat: WriteCompat) -> Result<bool> {
+        let path = format!("probe/{}", Uuid::new_v4());
         let result = async {
-            first?;
+            if !self
+                .put_if_none_mode(compat, &path, b"probe-one".to_vec())
+                .await?
+            {
+                return Ok(false);
+            }
             if self
-                .put_if_none(&path, b"must-not-replace".to_vec())
+                .put_if_none_mode(compat, &path, b"must-not-replace".to_vec())
                 .await?
             {
                 return Ok(false);
@@ -337,13 +502,13 @@ impl S3Transport {
                 return Ok(false);
             }
             if !self
-                .put_if_match(&path, &etag, b"probe-two".to_vec())
+                .put_if_match_mode(compat, &path, &etag, b"probe-two".to_vec())
                 .await?
             {
                 return Ok(false);
             }
             if self
-                .put_if_match(&path, &etag, b"must-not-replace".to_vec())
+                .put_if_match_mode(compat, &path, &etag, b"must-not-replace".to_vec())
                 .await?
             {
                 return Ok(false);
@@ -356,6 +521,7 @@ impl S3Transport {
         .await;
         let cleanup = async {
             self.delete(&path).await?;
+            let _ = self.delete(&format!("{path}.lock")).await;
             if self.get(&path).await?.is_some() {
                 bail!("CONFIG_SYNC_REMOTE: S3 probe cleanup could not be verified");
             }
@@ -363,13 +529,20 @@ impl S3Transport {
         }
         .await;
         match (result, cleanup) {
-            (Ok(conditional_writes), Ok(())) => Ok(ProbeResult { conditional_writes }),
+            (Ok(conditional_writes), Ok(())) => Ok(conditional_writes),
             (Err(error), Ok(())) | (Ok(_), Err(error)) => Err(error),
             (Err(error), Err(cleanup)) => {
                 Err(anyhow!("{error}; probe cleanup also failed: {cleanup}"))
             }
         }
     }
+}
+
+/// Whether a failure means "this backend does not implement conditional PUT",
+/// which is the one case worth retrying on the other publication path.
+fn conditional_header_unsupported(error: &anyhow::Error) -> bool {
+    let text = error.to_string();
+    text.contains("NotImplemented") || text.contains("If-None-Match") || text.contains("If-Match")
 }
 
 fn valid_etag(value: &str) -> bool {
@@ -415,7 +588,8 @@ fn service_error_code(bytes: &[u8]) -> Option<&'static str> {
 }
 
 async fn response_error(operation: &str, mut response: reqwest::Response) -> anyhow::Error {
-    let error = status_error(operation, response.status());
+    let response_status = response.status();
+    let error = status_error(operation, response_status);
     let mut bytes = Vec::new();
     while let Ok(Some(chunk)) = response.chunk().await {
         if bytes.len() + chunk.len() > 8192 {
@@ -424,10 +598,27 @@ async fn response_error(operation: &str, mut response: reqwest::Response) -> any
         bytes.extend_from_slice(&chunk);
     }
     if let Some(code) = service_error_code(&bytes) {
-        anyhow!("{error} ({code})")
-    } else {
-        error
+        return anyhow!("{error} ({code})");
     }
+    // Only a refused request carries a safe, actionable explanation ("this
+    // backend does not implement that header"). Auth, quota, and server
+    // responses are never echoed: their bodies can quote credential material.
+    if matches!(
+        response_status,
+        StatusCode::BAD_REQUEST | StatusCode::CONFLICT | StatusCode::PRECONDITION_FAILED
+    ) {
+        let snippet = String::from_utf8_lossy(&bytes)
+            .replace(['\n', '\r', '\t'], " ")
+            .trim()
+            .to_string();
+        if !snippet.is_empty() {
+            return anyhow!(
+                "{error}; remote said: {}",
+                snippet.chars().take(300).collect::<String>()
+            );
+        }
+    }
+    error
 }
 
 fn status_error(operation: &str, status: StatusCode) -> anyhow::Error {
