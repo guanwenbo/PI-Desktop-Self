@@ -2,6 +2,16 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const koEntries: ChangelogEntry[] = [
   {
+    version: "0.28.1",
+    date: "2026-12-09",
+    highlights: [
+      "클라우드 동기화가 이제 프로젝트 파일을 옮길 수 있습니다. 프로젝트 안의 폴더를 고르고, 무엇이 올라가고 내려올지 확인한 뒤 충돌을 직접 결정하세요.",
+      "다른 기기에서 삭제한 파일은 이 기기에서 파괴되지 않습니다. workspace-sync-trash로 옮겨지고 경로가 보고됩니다.",
+      "대화는 요약과 최근 20개 메시지로 이루어진 스냅샷으로 이동해 다른 기기에서 새 세션으로 가져올 수 있습니다.",
+      "Aliyun OSS는 조건부 PUT을 거부하지만 사용할 수 있습니다. 생성 전용 임차가 이를 대신하고, 연결 테스트가 어떤 경로를 쓰는지 증명합니다.",
+    ],
+  },
+  {
     version: "0.27.11",
     date: "2026-12-08",
     highlights: [

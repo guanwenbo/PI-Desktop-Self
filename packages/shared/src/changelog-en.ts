@@ -2,6 +2,16 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const enEntries: ChangelogEntry[] = [
   {
+    version: "0.28.1",
+    date: "2026-12-09",
+    highlights: [
+      "Cloud sync can now carry project files: pick a folder inside a project, see exactly what would push or pull, and resolve each conflict yourself.",
+      "A file the other device deleted is never destroyed here — it is parked under workspace-sync-trash and reported by path.",
+      "Conversations can travel as bounded snapshots — the existing summary plus the newest 20 messages — and import on the other device as a new session.",
+      "Aliyun OSS works even though it rejects conditional PUT: a create-only lease replaces it, and the connection test proves which path a bucket supports.",
+    ],
+  },
+  {
     version: "0.27.11",
     date: "2026-12-08",
     highlights: [

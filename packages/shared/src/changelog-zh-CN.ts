@@ -2,6 +2,16 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const zhCNEntries: ChangelogEntry[] = [
   {
+    version: "0.28.1",
+    date: "2026-12-09",
+    highlights: [
+      "云同步现在可以携带项目文件：在项目里选定目录，先看清哪些会推送、哪些会拉取，冲突由你逐条裁决。",
+      "被另一台设备删除的文件不再在本机被销毁——它会移到 workspace-sync-trash 并按路径列出来。",
+      "对话可以作为有限快照跨设备：沿用已有的摘要加上最近 20 条消息，在另一台设备上导入为一个新会话。",
+      "阿里云 OSS 即使不支持条件写也能用：改用原子创建加租约，连接测试会证明这个桶走的是哪条路径。",
+    ],
+  },
+  {
     version: "0.27.11",
     date: "2026-12-08",
     highlights: [

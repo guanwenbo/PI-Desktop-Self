@@ -2,6 +2,16 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const ptBREntries: ChangelogEntry[] = [
   {
+    version: "0.28.1",
+    date: "2026-12-09",
+    highlights: [
+      "A sincronização na nuvem agora pode levar arquivos do projeto: escolha uma pasta, veja exatamente o que seria enviado ou baixado e resolva cada conflito você mesmo.",
+      "Um arquivo que o outro dispositivo apagou nunca é destruído aqui: ele vai para workspace-sync-trash e é informado pelo caminho.",
+      "Conversas podem viajar como resumos limitados — o resumo existente mais as 20 mensagens mais recentes — e ser importadas no outro dispositivo como nova sessão.",
+      "O Aliyun OSS funciona mesmo recusando PUT condicional: uma concessão de criação exclusiva o substitui, e o teste de conexão prova qual caminho o bucket aceita.",
+    ],
+  },
+  {
     version: "0.27.11",
     date: "2026-12-08",
     highlights: [

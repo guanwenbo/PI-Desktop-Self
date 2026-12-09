@@ -2,6 +2,16 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const trEntries: ChangelogEntry[] = [
   {
+    version: "0.28.1",
+    date: "2026-12-09",
+    highlights: [
+      "Bulut eşitleme artık proje dosyalarını taşıyabilir: proje içinde bir klasör seçin, neyin gönderileceğini veya çekileceğini görün ve her çakışmayı kendiniz karara bağlayın.",
+      "Diğer cihazın sildiği dosya burada asla yok edilmez: workspace-sync-trash altına alınır ve yoluyla bildirilir.",
+      "Konuşmalar sınırlı anlık görüntüler olarak taşınabilir — mevcut özet ve en yeni 20 mesaj — ve diğer cihazda yeni oturum olarak içe aktarılabilir.",
+      "Aliyun OSS koşullu PUT'u reddetse de çalışır: yalnızca oluşturma kiralaması onun yerini alır ve bağlantı testi hangi yolun desteklendiğini kanıtlar.",
+    ],
+  },
+  {
     version: "0.27.11",
     date: "2026-12-08",
     highlights: [

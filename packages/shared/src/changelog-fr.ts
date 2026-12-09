@@ -2,6 +2,16 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const frEntries: ChangelogEntry[] = [
   {
+    version: "0.28.1",
+    date: "2026-12-09",
+    highlights: [
+      "La synchronisation cloud peut désormais transporter les fichiers du projet : choisissez un dossier, voyez exactement ce qui serait poussé ou tiré, et tranchez chaque conflit vous-même.",
+      "Un fichier supprimé par l'autre appareil n'est jamais détruit ici : il est garé sous workspace-sync-trash et signalé par son chemin.",
+      "Les conversations peuvent circuler sous forme de résumés bornés — le résumé existant plus les 20 derniers messages — et s'importer sur l'autre appareil comme nouvelle session.",
+      "Aliyun OSS fonctionne malgré son refus du PUT conditionnel : un bail en création seule le remplace, et le test de connexion prouve le chemin retenu.",
+    ],
+  },
+  {
     version: "0.27.11",
     date: "2026-12-08",
     highlights: [

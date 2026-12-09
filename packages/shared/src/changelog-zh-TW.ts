@@ -2,6 +2,16 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const zhTWEntries: ChangelogEntry[] = [
   {
+    version: "0.28.1",
+    date: "2026-12-09",
+    highlights: [
+      "雲端同步現在可以攜帶專案檔案：在專案裡選定目錄，先看清哪些會推送、哪些會拉取，衝突由你逐條裁決。",
+      "被另一台裝置刪除的檔案不再於本機被銷毀——它會移到 workspace-sync-trash 並依路徑列出。",
+      "對話可以作為有限快照跨裝置：沿用既有的摘要加上最近 20 則訊息，在另一台裝置上匯入為新的工作階段。",
+      "阿里雲 OSS 即使不支援條件寫也能用：改用原子建立加租約，連線測試會證明這個桶走的是哪條路徑。",
+    ],
+  },
+  {
     version: "0.27.11",
     date: "2026-12-08",
     highlights: [

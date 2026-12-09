@@ -2,6 +2,16 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const deEntries: ChangelogEntry[] = [
   {
+    version: "0.28.1",
+    date: "2026-12-09",
+    highlights: [
+      "Cloud-Sync kann jetzt Projektdateien mitnehmen: Ordner im Projekt auswählen, genau sehen, was gepusht oder gepullt würde, und jeden Konflikt selbst entscheiden.",
+      "Eine Datei, die das andere Gerät gelöscht hat, wird hier nie zerstört — sie landet unter workspace-sync-trash und wird mit Pfad gemeldet.",
+      "Gespräche können als begrenzte Momentaufnahmen reisen — vorhandene Zusammenfassung plus die neuesten 20 Nachrichten — und auf dem anderen Gerät als neue Sitzung importiert werden.",
+      "Aliyun OSS funktioniert, obwohl es bedingtes PUT ablehnt: ein Nur-Anlegen-Lease ersetzt es, und der Verbindungstest zeigt, welchen Weg ein Bucket unterstützt.",
+    ],
+  },
+  {
     version: "0.27.11",
     date: "2026-12-08",
     highlights: [

@@ -2,6 +2,16 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const esEntries: ChangelogEntry[] = [
   {
+    version: "0.28.1",
+    date: "2026-12-09",
+    highlights: [
+      "La sincronización en la nube ya puede llevar archivos del proyecto: elige una carpeta, mira exactamente qué se subiría o bajaría y resuelve cada conflicto tú mismo.",
+      "Un archivo que el otro dispositivo borró nunca se destruye aquí: se aparca en workspace-sync-trash y se informa por ruta.",
+      "Las conversaciones pueden viajar como resúmenes acotados —el resumen existente más los 20 mensajes más recientes— e importarse en el otro dispositivo como sesión nueva.",
+      "Aliyun OSS funciona aunque rechace el PUT condicional: una concesión de solo creación lo sustituye, y la prueba de conexión demuestra qué camino admite cada depósito.",
+    ],
+  },
+  {
     version: "0.27.11",
     date: "2026-12-08",
     highlights: [
