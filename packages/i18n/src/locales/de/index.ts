@@ -1158,7 +1158,7 @@ sklm: {
       title: "Cloud sync",
       experimental: "Experimentell",
       connectionTitle: "Verbindungseinstellungen",
-      connectionDescription: "App-Einstellungen zwischen Geräten synchronisieren oder im privaten S3-Speicher sichern. Chats und Projektdateien bleiben lokal.",
+      connectionDescription: "Synchronisiere die Anwendungskonfiguration zwischen Geräten oder sichere sie in deinem privaten S3-Speicher. Projektdateien und Gesprächsmomentaufnahmen haben unten einen eigenen Abschnitt.",
       advancedTitle: "Erweiterte Einstellungen",
       maintenanceTitle: "Sicherheit und Verbindung",
       errorTitle: "Sync needs attention",

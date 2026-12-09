@@ -1155,7 +1155,7 @@ sklm: {
       title: "雲端同步",
       experimental: "實驗性",
       connectionTitle: "連線設定",
-      connectionDescription: "在裝置間同步應用程式設定，或備份到你的私有 S3 儲存空間。不包含聊天記錄和專案檔案。",
+      connectionDescription: "在裝置間同步應用設定，或備份到你的私有 S3 儲存。專案檔案與對話快照在下方獨立一節管理。",
       advancedTitle: "進階設定",
       maintenanceTitle: "安全與連線管理",
       errorTitle: "同步需要處理",

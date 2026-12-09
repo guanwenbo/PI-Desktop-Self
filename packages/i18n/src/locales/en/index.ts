@@ -1469,7 +1469,7 @@ sklm: {
       title: "Cloud sync",
       experimental: "Experimental",
       connectionTitle: "Connection settings",
-      connectionDescription: "Sync app settings across devices or back them up to your private S3 storage. Chats and project files stay local.",
+      connectionDescription: "Sync application configuration between devices, or back up to your private S3 storage. Project files and conversation snapshots are handled by their own section below.",
       advancedTitle: "Advanced settings",
       maintenanceTitle: "Security and connection",
       errorTitle: "Sync needs attention",

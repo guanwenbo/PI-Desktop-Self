@@ -1164,7 +1164,7 @@ sklm: {
       title: "Cloud sync",
       experimental: "실험적",
       connectionTitle: "연결 설정",
-      connectionDescription: "기기 간 앱 설정을 동기화하거나 비공개 S3 저장소에 백업합니다. 대화와 프로젝트 파일은 로컬에 유지됩니다.",
+      connectionDescription: "기기 간에 앱 설정을 동기화하거나 사설 S3 스토리지에 백업합니다. 프로젝트 파일과 대화 스냅샷은 아래 별도 섹션에서 관리합니다.",
       advancedTitle: "고급 설정",
       maintenanceTitle: "보안 및 연결",
       errorTitle: "Sync needs attention",

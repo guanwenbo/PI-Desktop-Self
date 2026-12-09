@@ -1158,7 +1158,7 @@ sklm: {
       title: "Cloud sync",
       experimental: "Expérimental",
       connectionTitle: "Paramètres de connexion",
-      connectionDescription: "Synchronisez les paramètres entre appareils ou sauvegardez-les dans votre stockage S3 privé. Les conversations et fichiers de projet restent locaux.",
+      connectionDescription: "Synchronisez la configuration entre appareils ou sauvegardez-la dans votre stockage S3 privé. Les fichiers du projet et les résumés de conversation ont leur propre section plus bas.",
       advancedTitle: "Paramètres avancés",
       maintenanceTitle: "Sécurité et connexion",
       errorTitle: "Sync needs attention",

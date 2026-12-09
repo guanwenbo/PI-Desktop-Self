@@ -1437,7 +1437,7 @@ export const ptBR = {
       title: "Sincronização na nuvem",
       experimental: "Experimental",
       connectionTitle: "Configurações de conexão",
-      connectionDescription: "Sincronize as configurações entre dispositivos ou faça backup no seu armazenamento S3 privado. Conversas e arquivos do projeto ficam locais.",
+      connectionDescription: "Sincronize a configuração entre dispositivos ou faça backup no seu armazenamento S3 privado. Arquivos do projeto e resumos de conversa têm uma seção própria abaixo.",
       advancedTitle: "Configurações avançadas",
       maintenanceTitle: "Segurança e conexão",
       errorTitle: "A sincronização requer atenção",

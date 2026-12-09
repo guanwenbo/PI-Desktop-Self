@@ -1158,7 +1158,7 @@ sklm: {
       title: "Cloud sync",
       experimental: "Experimental",
       connectionTitle: "Configuración de conexión",
-      connectionDescription: "Sincroniza los ajustes entre dispositivos o guárdalos en tu almacenamiento S3 privado. Los chats y archivos del proyecto permanecen locales.",
+      connectionDescription: "Sincroniza la configuración entre dispositivos o haz copia en tu almacenamiento S3 privado. Los archivos del proyecto y los resúmenes de conversación tienen su propia sección más abajo.",
       advancedTitle: "Configuración avanzada",
       maintenanceTitle: "Seguridad y conexión",
       errorTitle: "Sync needs attention",

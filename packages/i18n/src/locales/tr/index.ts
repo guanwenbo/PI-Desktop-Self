@@ -1164,7 +1164,7 @@ sklm: {
       title: "Bulut senkronizasyonu",
       experimental: "Deneysel",
       connectionTitle: "Bağlantı ayarları",
-      connectionDescription: "Uygulama ayarlarını cihazlar arasında eşitleyin veya özel S3 depolamanıza yedekleyin. Sohbetler ve proje dosyaları yerel kalır.",
+      connectionDescription: "Uygulama yapılandırmasını cihazlar arasında eşitleyin veya özel S3 depolama alanınıza yedekleyin. Proje dosyaları ve konuşma anlık görüntüleri aşağıda ayrı bir bölümde yönetilir.",
       advancedTitle: "Gelişmiş ayarlar",
       maintenanceTitle: "Güvenlik ve bağlantı",
       errorTitle: "Senkronizasyon dikkat gerektiriyor",
