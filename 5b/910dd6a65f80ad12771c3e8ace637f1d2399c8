@@ -1,0 +1,26 @@
+crates/host-core/src/main.rs
+  h_b98c004121ae66 31
+crates/host-core/src/rpc/mod.rs
+  h_b98c004121ae66 16,1991-1994
+crates/host-core/src/rpc/session_snapshot_rpc.rs
+  h_b98c004121ae66 1-112
+crates/host-core/src/session_snapshot/mod.rs
+  h_b98c004121ae66 1-471
+crates/host-core/src/session_snapshot/tests.rs
+  h_b98c004121ae66 1-164
+docs/adr/workspace-files-and-session-snapshots-in-the-vault.md
+  h_b98c004121ae66 1-54
+docs/spec/03-runtime/22-config-sync.md
+  h_b98c004121ae66 285-305
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5b910dd6a65f80ad12771c3e8ace637f1d2399c8",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}

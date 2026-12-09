@@ -1,0 +1,14 @@
+docs/spec/03-runtime/22-config-sync.md
+  h_b98c004121ae66 306-326
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ba034369e20731ad1a6cef5298f28b8215d4daba",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}

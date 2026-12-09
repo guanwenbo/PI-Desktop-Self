@@ -1,0 +1,32 @@
+apps/desktop/src/components/settings/SyncFileTransferPanel.tsx
+  h_b98c004121ae66 122,136,251-287,374-381
+packages/i18n/src/locales/de/index.ts
+  h_b98c004121ae66 1256-1269,1272-1287
+packages/i18n/src/locales/en/index.ts
+  h_b98c004121ae66 1567-1568
+packages/i18n/src/locales/es/index.ts
+  h_b98c004121ae66 1256-1287
+packages/i18n/src/locales/fr/index.ts
+  h_b98c004121ae66 1256-1287
+packages/i18n/src/locales/ko/index.ts
+  h_b98c004121ae66 1262-1293
+packages/i18n/src/locales/pt-BR/index.ts
+  h_b98c004121ae66 1533-1564
+packages/i18n/src/locales/tr/index.ts
+  h_b98c004121ae66 1260-1291
+packages/i18n/src/locales/zh-CN/index.ts
+  h_b98c004121ae66 1251-1252
+packages/i18n/src/locales/zh-TW/index.ts
+  h_b98c004121ae66 1251-1282
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "26a1582edc19b319aaf39f63d52f150366b93229",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}

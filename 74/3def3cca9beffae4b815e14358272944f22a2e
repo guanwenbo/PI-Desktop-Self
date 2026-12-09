@@ -1,0 +1,38 @@
+crates/host-core/src/config_sync/access.rs
+  h_b98c004121ae66 1-35
+crates/host-core/src/config_sync/connection.rs
+  h_b98c004121ae66 143
+crates/host-core/src/config_sync/engine.rs
+  h_b98c004121ae66 32,34-35,359,383
+crates/host-core/src/config_sync/mod.rs
+  h_b98c004121ae66 12-20
+crates/host-core/src/rpc/workspace_sync_rpc.rs
+  h_b98c004121ae66 15,26,147-228
+crates/host-core/src/workspace_sync/apply.rs
+  h_b98c004121ae66 1-412
+crates/host-core/src/workspace_sync/mod.rs
+  h_b98c004121ae66 21,23,27-30,34,36-37
+crates/host-core/src/workspace_sync/plan.rs
+  h_b98c004121ae66 189
+crates/host-core/src/workspace_sync/remote.rs
+  h_b98c004121ae66 1-276
+crates/host-core/src/workspace_sync/roots.rs
+  h_b98c004121ae66 32-34,153,178-222
+crates/host-core/src/workspace_sync/run_tests.rs
+  h_b98c004121ae66 1-338
+crates/host-core/src/workspace_sync/tests.rs
+  h_b98c004121ae66 146,249,349
+docs/spec/03-runtime/04-data-storage.md
+  h_b98c004121ae66 1591-1622
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "743def3cca9beffae4b815e14358272944f22a2e",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
