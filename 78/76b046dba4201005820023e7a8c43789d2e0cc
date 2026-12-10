@@ -1,0 +1,26 @@
+apps/desktop/src/styles/settings.css
+  h_b98c004121ae66 4392,4394,4419,4434,4482,4490,4498,4509,4512,4547,4576-4577,4591,4614,4619,4631,4635,4643,4652,4667,4681,4697,4712
+crates/host-core/src/db/mode_runs_migration.rs
+  h_b98c004121ae66 160
+crates/host-core/src/db/sync_workspace_migration.rs
+  h_b98c004121ae66 96
+crates/host-core/src/db/workspace_remote_migration.rs
+  h_b98c004121ae66 79-154
+crates/host-core/src/mode_runs/elapsed_tests.rs
+  h_b98c004121ae66 310
+crates/host-core/src/rpc/session_mode_migration_tests.rs
+  h_b98c004121ae66 343,430
+crates/host-core/src/workspace_sync/mod.rs
+  h_b98c004121ae66 37
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7876b046dba4201005820023e7a8c43789d2e0cc",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
