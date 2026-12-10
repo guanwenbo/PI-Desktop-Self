@@ -460,6 +460,16 @@ replayed by a retry budget. The gate applies only to adapters that accept a
 custom `fetch`; `google-generative-ai` and `google-vertex` build their own
 requests and are not gated.
 
+Images get their own share of that ceiling rather than the whole of it:
+`REQUEST_IMAGE_BUDGET_BYTES` (6 MiB of raw image bytes) expands to ~8 MiB of
+base64 body, leaving ~2 MiB for text, tool schemas and the envelope. A fresh
+prompt charges the budget in the user's own order, re-encoding an overshooting
+image with Electron's `nativeImage` under the bytes that remain; restored
+history charges the same budget newest-first and gives an overshooting image its
+`@path` reference instead, because history hydration runs in the Node sidecar,
+which has no decoder. Per-image limits alone are not enough: 89 pasted images of
+~150 KB each pass every one of them and still author a ~14 MB body.
+
 An exact `terminated` provider message and equivalent premature stream-close
 messages map to `STREAM_FAILED`. A message is `TURN_ABORTED` only for a
 structured abort or the fixed phrases `Request aborted`, `The operation was

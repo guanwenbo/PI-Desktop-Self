@@ -31,6 +31,7 @@ import {
   sniffImageMimeType,
   SVG_MIME_TYPE,
   MAX_INLINE_IMAGE_BYTES,
+  REQUEST_IMAGE_BUDGET_BYTES,
   type AgentPromptAttachment,
   type MessageAttachment,
 } from "@pi-desktop/shared";
@@ -229,6 +230,54 @@ async function fallbackPathForStoredAttachment(
   return target;
 }
 
+export type PromptAttachmentImage = { bytes: Buffer; mimeType?: string };
+
+/**
+ * Re-encode one image so it fits `maxBytes`, or `undefined` to keep the `@path`
+ * fallback. Injected so the budget arithmetic stays testable without Electron.
+ */
+export type ImageDownscaler = (
+  bytes: Buffer,
+  maxBytes: number,
+) =>
+  | Promise<PromptAttachmentImage | undefined>
+  | PromptAttachmentImage
+  | undefined;
+
+export type PromptAttachmentOptions = {
+  /** Aggregate raw image bytes this prompt may inline. */
+  imageBudgetBytes?: number;
+  downscaleImage?: ImageDownscaler;
+};
+
+/**
+ * The production downscaler. Imported on demand because `image-downscale.ts`
+ * pulls in Electron, which a plain Node test process cannot load.
+ */
+const nativeImageDownscaler: ImageDownscaler = async (bytes, maxBytes) => {
+  const module = await import("./image-downscale.ts");
+  return module.downscaleImageWithNativeImage(bytes, maxBytes);
+};
+
+/**
+ * Fit one admissible image into what is left of this prompt's image budget.
+ *
+ * The per-image limits are not enough on their own: 89 pasted images of ~150 KB
+ * each pass every one of them and still author a ~14 MB body (spec
+ * `03-runtime/08-error-codes.md` §4). Images are charged in the user's own
+ * order, so the images just attached keep their bytes and it is the overshoot
+ * that gets re-encoded or replaced by its path.
+ */
+async function fitImageToBudget(
+  bytes: Buffer | undefined,
+  remainingBytes: number,
+  downscaleImage: ImageDownscaler,
+): Promise<PromptAttachmentImage | undefined> {
+  if (!bytes || remainingBytes <= 0) return undefined;
+  if (bytes.byteLength <= remainingBytes) return { bytes };
+  return (await downscaleImage(bytes, remainingBytes)) ?? undefined;
+}
+
 export async function preparePromptAttachments(
   dataRoot: string,
   sessionId: string,
@@ -241,8 +290,12 @@ export async function preparePromptAttachments(
    * in the prompt, instead of being appended after the body.
    */
   promptContent: string,
+  options: PromptAttachmentOptions = {},
 ): Promise<PreparedPromptAttachment[]> {
   const prepared: PreparedPromptAttachment[] = [];
+  const downscaleImage = options.downscaleImage ?? nativeImageDownscaler;
+  let remainingImageBytes =
+    options.imageBudgetBytes ?? REQUEST_IMAGE_BUDGET_BYTES;
   // Reference order is the user's order, so each entry takes the next matching
   // `@path` text the prompt holds.
   const inlineSpans = locateInlinePromptPaths(
@@ -300,11 +353,21 @@ export async function preparePromptAttachments(
     const bytes = read && dimensions && !imageExceedsInlineDimensions(dimensions)
       ? read
       : undefined;
-    const inline = bytes !== undefined;
+    // Charge the aggregate image budget before inlining anything. The budget is
+    // the byte-side meter the token budget cannot see, and it is charged in the
+    // user's own order (spec `03-runtime/08-error-codes.md` §4).
+    const sent = await fitImageToBudget(bytes, remainingImageBytes, downscaleImage);
+    if (sent) remainingImageBytes -= sent.bytes.byteLength;
+    const inline = sent !== undefined;
     // The bytes, not the file name or declared type, decide the media type:
     // a JPEG saved as `.png` sent as `image/png` is a provider 400 that every
-    // later turn replays from history.
-    const imageMimeType = (read ? sniffImageMimeType(read) : undefined) ?? mimeType;
+    // later turn replays from history — and a re-encoded image is JPEG even
+    // when its source was PNG.
+    const travellingBytes = sent?.bytes ?? read;
+    const imageMimeType =
+      (travellingBytes ? sniffImageMimeType(travellingBytes) : undefined) ??
+      sent?.mimeType ??
+      mimeType;
     const ref =
       source.root === "attachment" && attachment.path.trim().startsWith("attachments/")
         ? attachment.path.trim()
@@ -335,8 +398,8 @@ export async function preparePromptAttachments(
         ...(inlinePath ? { inlinePath } : {}),
       },
       fallbackPath,
-      ...(bytes
-        ? { inlineData: bytes.toString("base64") }
+      ...(sent
+        ? { inlineData: sent.bytes.toString("base64") }
         : {}),
     });
   }

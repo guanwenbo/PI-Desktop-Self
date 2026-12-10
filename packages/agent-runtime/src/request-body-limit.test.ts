@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { REQUEST_IMAGE_BUDGET_BYTES } from "@pi-desktop/shared";
 import { captureProviderResponse } from "./provider-retry.js";
 import {
   MAX_PROVIDER_REQUEST_BYTES,
@@ -96,5 +97,18 @@ describe("withRequestBodyLimit", () => {
       RequestBodyTooLargeError,
     );
     expect(captured).toEqual([]);
+  });
+});
+
+describe("request byte budgets", () => {
+  it("keeps the image budget inside the request ceiling after base64 expansion", () => {
+    // Base64 grows raw bytes by 4/3, and the rest of the body — text, tool
+    // schemas, envelope — has to fit in what the image budget leaves. Raising
+    // either constant without the other breaks this contract.
+    const base64ImageBytes = Math.ceil(REQUEST_IMAGE_BUDGET_BYTES / 3) * 4;
+    const textAndSchemaAllowance = 2 * 1024 * 1024;
+    expect(base64ImageBytes + textAndSchemaAllowance).toBeLessThanOrEqual(
+      MAX_PROVIDER_REQUEST_BYTES,
+    );
   });
 });
