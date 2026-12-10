@@ -2,6 +2,16 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const trEntries: ChangelogEntry[] = [
   {
+    version: "0.28.4",
+    date: "2026-12-10",
+    highlights: [
+      "Sağlayıcının istek boyutu sınırını aşacak bir mesaj artık gönderilmeden durduruluyor; anlaşılmaz bir ağ geçidi hatası olarak geri dönmüyor.",
+      "Çok sayıda görsel yapıştırılmış uzun sohbetler istek boyutunu korur: geçmiş görselleri tek bir bütçeyi paylaşır ve bu hatadan sonra yeniden deneme, aynı dev isteği değil daha az görseli gönderir.",
+      "Bütçeye sığmayan bir görsel gönderilirken yeniden kodlanır; geçmişten geliyorsa dosya yolu olarak katılır.",
+      "Bağlam sıkıştırma artık sohbeti kendisini başlatan eşiğin altına gerçekten indirip indirmediğini kaydediyor.",
+    ],
+  },
+  {
     version: "0.28.3",
     date: "2026-12-10",
     highlights: [

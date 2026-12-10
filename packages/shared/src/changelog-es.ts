@@ -2,6 +2,16 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const esEntries: ChangelogEntry[] = [
   {
+    version: "0.28.4",
+    date: "2026-12-10",
+    highlights: [
+      "Un mensaje que superaría el límite de tamaño del proveedor ahora se detiene antes de enviarse, en lugar de volver como un error de pasarela ilegible.",
+      "Las conversaciones largas con muchas imágenes pegadas mantienen a raya el tamaño: las imágenes del historial comparten un presupuesto y, tras ese fallo, un reintento envía menos en vez de la misma petición sobredimensionada.",
+      "Una imagen que no cabe en el presupuesto se recodifica al enviarla y viaja como ruta de archivo cuando viene del historial.",
+      "La compactación de contexto ahora informa si de verdad devolvió la conversación por debajo del umbral que la activó.",
+    ],
+  },
+  {
     version: "0.28.3",
     date: "2026-12-10",
     highlights: [

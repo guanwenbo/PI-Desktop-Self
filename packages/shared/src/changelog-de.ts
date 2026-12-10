@@ -2,6 +2,16 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const deEntries: ChangelogEntry[] = [
   {
+    version: "0.28.4",
+    date: "2026-12-10",
+    highlights: [
+      "Eine Nachricht, die das Größenlimit des Anbieters überschreiten würde, wird jetzt vor dem Senden gestoppt, statt als unlesbarer Gateway-Fehler zurückzukommen.",
+      "Lange Unterhaltungen mit vielen eingefügten Bildern halten ihre Anfragegröße im Rahmen: Bilder aus dem Verlauf teilen sich ein Budget, und ein erneuter Versuch sendet danach weniger davon statt derselben übergroßen Anfrage.",
+      "Ein Bild, das nicht ins Budget passt, wird beim Senden passend neu kodiert und reist aus dem Verlauf als Dateipfad mit.",
+      "Die Kontextkompaktierung meldet jetzt, ob sie die Unterhaltung wirklich unter den Schwellwert gebracht hat, der sie ausgelöst hat.",
+    ],
+  },
+  {
     version: "0.28.3",
     date: "2026-12-10",
     highlights: [

@@ -2,6 +2,16 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const frEntries: ChangelogEntry[] = [
   {
+    version: "0.28.4",
+    date: "2026-12-10",
+    highlights: [
+      "Un message qui dépasserait la limite de taille du fournisseur est désormais arrêté avant l'envoi, au lieu de revenir sous forme d'erreur de passerelle illisible.",
+      "Les longues conversations truffées d'images collées gardent leur taille sous contrôle : les images de l'historique partagent un budget, et une nouvelle tentative après cet échec en envoie moins au lieu de renvoyer la même requête surdimensionnée.",
+      "Une image qui ne rentre pas dans le budget est ré-encodée à l'envoi ; venue de l'historique, elle voyage sous forme de chemin de fichier.",
+      "La compaction du contexte indique désormais si elle a réellement ramené la conversation sous le seuil qui l'a déclenchée.",
+    ],
+  },
+  {
     version: "0.28.3",
     date: "2026-12-10",
     highlights: [
