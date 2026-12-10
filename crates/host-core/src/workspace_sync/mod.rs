@@ -34,9 +34,7 @@ mod tests;
 pub(crate) use apply::{quarantine_root, run, Direction, Resolution, RunRequest};
 pub(crate) use plan::plan;
 pub(crate) use remote::{publish_index_entry, IndexEntry, Store};
-pub(crate) use roots::{
-    adopt_root, adopted_remote_ids, all_roots, apply_updates, logical_id_for, set_root,
-};
+pub(crate) use roots::{adopt_root, adopted_remote_ids, all_roots, apply_updates, set_root};
 pub(crate) use scan::{scan_root, ScanLimits};
 
 use roots::{BaselineFile, SyncRoot};

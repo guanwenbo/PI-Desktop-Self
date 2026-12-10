@@ -93,7 +93,7 @@ mod tests {
     fn fresh_schema_creates_the_ledger() {
         let dir = tempfile::tempdir().unwrap();
         let db = Database::open(&dir.path().join("pi.sqlite")).unwrap();
-        assert_eq!(SCHEMA_VERSION, 34);
+        assert_eq!(SCHEMA_VERSION, 35);
         let version: i64 = db
             .conn()
             .query_row("PRAGMA user_version", [], |row| row.get(0))
