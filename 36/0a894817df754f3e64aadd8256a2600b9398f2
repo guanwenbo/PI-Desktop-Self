@@ -1,0 +1,18 @@
+crates/host-core/src/config_sync/engine.rs
+  h_b98c004121ae66 920,1029,1036,1070
+crates/host-core/src/rpc/mod.rs
+  h_b98c004121ae66 24-27
+crates/host-core/src/rpc/workspace_sync_s3_tests.rs
+  h_b98c004121ae66 1-221
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "360a894817df754f3e64aadd8256a2600b9398f2",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
