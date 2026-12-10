@@ -152,3 +152,52 @@ mod tests {
         assert_eq!(remote.len(), 40);
     }
 }
+
+/// The chain, not the step: 0.28.4 stamped `user_version = 34`, and a
+/// database carrying that stamp must migrate instead of being turned away
+/// before the v34 step is ever reached.
+#[test]
+fn a_database_stamped_34_migrates_through_the_open_path() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("pi.sqlite");
+    let name;
+    {
+        let db = crate::db::Database::open(&path).unwrap();
+        let project = db.ensure_project("/tmp/stamped", false).unwrap();
+        name = db.get_project(project).unwrap().unwrap().name;
+        db.conn()
+            .execute(
+                "INSERT INTO sync_workspace_roots
+                       (id, project_id, rel_scope, enabled, remote_id, created_at, updated_at)
+                     VALUES ('root-stamped', ?1, '', 1, '', 0, 0)",
+                crate::db::params![project],
+            )
+            .unwrap();
+        db.conn()
+            .execute_batch("PRAGMA user_version = 34;")
+            .unwrap();
+    }
+
+    // Opening again is the upgrade a real user goes through.
+    let db = crate::db::Database::open(&path).unwrap();
+    let version: i64 = db
+        .conn()
+        .query_row("PRAGMA user_version", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(version, 35);
+    let remote: String = db
+        .conn()
+        .query_row(
+            "SELECT remote_id FROM sync_workspace_roots WHERE id = 'root-stamped'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(
+        remote,
+        crate::workspace_identity::remote_root_id(
+            &crate::workspace_identity::logical_project_id(&name),
+            ""
+        )
+    );
+}
