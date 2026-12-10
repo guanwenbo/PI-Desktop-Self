@@ -2,6 +2,13 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const zhTWEntries: ChangelogEntry[] = [
   {
+    version: "0.28.2",
+    date: "2026-12-10",
+    highlights: [
+      "啟用雲端同步不再在第一次寫入時失敗：設定連線時改用剛剛驗證通過的那條寫入路徑發佈，而不是阿里雲 OSS 直接拒絕的舊路徑。",
+    ],
+  },
+  {
     version: "0.28.1",
     date: "2026-12-09",
     highlights: [

@@ -2,6 +2,13 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const trEntries: ChangelogEntry[] = [
   {
+    version: "0.28.2",
+    date: "2026-12-10",
+    highlights: [
+      "Bulut eşitlemeyi etkinleştirmek artık ilk yazmada başarısız olmuyor: bağlantı, Aliyun OSS'un doğrudan reddettiği eski yol yerine kendi testinin az önce kanıtladığı yazma yoluyla yayımlıyor.",
+    ],
+  },
+  {
     version: "0.28.1",
     date: "2026-12-09",
     highlights: [

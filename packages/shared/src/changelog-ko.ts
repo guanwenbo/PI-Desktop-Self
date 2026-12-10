@@ -2,6 +2,13 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const koEntries: ChangelogEntry[] = [
   {
+    version: "0.28.2",
+    date: "2026-12-10",
+    highlights: [
+      "클라우드 동기화를 켤 때 첫 쓰기에서 실패하지 않습니다. 이제 연결을 설정하면 자체 테스트가 방금 확인한 쓰기 경로로 게시하며, Aliyun OSS가 단호히 거부하는 예전 경로를 쓰지 않습니다.",
+    ],
+  },
+  {
     version: "0.28.1",
     date: "2026-12-09",
     highlights: [

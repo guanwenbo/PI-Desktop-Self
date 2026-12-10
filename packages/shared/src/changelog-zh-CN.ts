@@ -2,6 +2,13 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const zhCNEntries: ChangelogEntry[] = [
   {
+    version: "0.28.2",
+    date: "2026-12-10",
+    highlights: [
+      "启用云同步不再在第一次写入时失败：配置连接时改用刚刚验证通过的那条写入路径发布，而不是阿里云 OSS 直接拒绝的旧路径。",
+    ],
+  },
+  {
     version: "0.28.1",
     date: "2026-12-09",
     highlights: [

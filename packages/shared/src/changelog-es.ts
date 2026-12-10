@@ -2,6 +2,13 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const esEntries: ChangelogEntry[] = [
   {
+    version: "0.28.2",
+    date: "2026-12-10",
+    highlights: [
+      "Activar la sincronización en la nube ya no falla en su primera escritura: la conexión publica ahora por la ruta que su propia prueba acaba de demostrar, y no por la anterior, que Aliyun OSS rechaza de plano.",
+    ],
+  },
+  {
     version: "0.28.1",
     date: "2026-12-09",
     highlights: [

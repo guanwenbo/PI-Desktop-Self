@@ -2,6 +2,13 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const deEntries: ChangelogEntry[] = [
   {
+    version: "0.28.2",
+    date: "2026-12-10",
+    highlights: [
+      "Das Aktivieren der Cloud-Synchronisierung scheitert nicht mehr beim ersten Schreiben: Beim Einrichten wird jetzt über den Schreibweg veröffentlicht, den der eigene Test gerade nachgewiesen hat, statt über den älteren, den Aliyun OSS rundheraus ablehnt.",
+    ],
+  },
+  {
     version: "0.28.1",
     date: "2026-12-09",
     highlights: [
