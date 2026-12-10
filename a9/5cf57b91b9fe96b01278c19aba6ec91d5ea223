@@ -1,0 +1,26 @@
+apps/desktop/electron/main/runtime/sidecar.ts
+  h_b98c004121ae66 292-298,304,306-308,310-322
+docs/spec/03-runtime/09-logging-and-observability.md
+  h_b98c004121ae66 156-166
+packages/agent-runtime/src/context-usage-compaction.test.ts
+  h_b98c004121ae66 4,81,99,102,118-123
+packages/agent-runtime/src/history-image-budget.test.ts
+  h_b98c004121ae66 1-40
+packages/agent-runtime/src/history-image-budget.ts
+  h_b98c004121ae66 1-29
+packages/agent-runtime/src/runtime.ts
+  h_b98c004121ae66 149,1123-1131,1155-1160,1949-1954,2216,2346,7147-7172,7179-7183,8392-8405
+packages/agent-runtime/src/sidecar.ts
+  h_b98c004121ae66 12-15,162-170,325-329,380-391,545-553
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a95cf57b91b9fe96b01278c19aba6ec91d5ea223",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
