@@ -1,0 +1,26 @@
+apps/desktop/electron/main/image-downscale.ts
+  h_b98c004121ae66 1-52
+apps/desktop/electron/main/prompt-attachments.ts
+  h_b98c004121ae66 34,233-280,293,296-298,356-361,364-370,401-402
+apps/desktop/test/prompt-image-budget.test.mjs
+  h_b98c004121ae66 1-121
+docs/spec/03-runtime/08-error-codes.md
+  h_b98c004121ae66 463-472
+packages/agent-runtime/src/attachment-history.ts
+  h_b98c004121ae66 13,34-36,104-110,113
+packages/agent-runtime/src/request-body-limit.test.ts
+  h_b98c004121ae66 2,101-113
+packages/shared/src/attachment-limits.ts
+  h_b98c004121ae66 10-21
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "48fea79591c6b1457a552d40921e7ebaac129576",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
