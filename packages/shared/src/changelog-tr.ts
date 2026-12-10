@@ -2,6 +2,13 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const trEntries: ChangelogEntry[] = [
   {
+    version: "0.28.3",
+    date: "2026-12-10",
+    highlights: [
+      "Bulut eşitleme artık tek bir büyük skill yüzünden tümüyle başarısız olmuyor: sürüm kontrolü meta verileri pakete girmiyor, bir kaynak 32 MiB, bir paket 128 MiB olabiliyor ve sınırı yine aşan skill yalnızca kendisi atlanıyor — durumda adıyla gösteriliyor ve diğer cihazlarda silme olarak okunmuyor.",
+    ],
+  },
+  {
     version: "0.28.2",
     date: "2026-12-10",
     highlights: [

@@ -2,6 +2,13 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const deEntries: ChangelogEntry[] = [
   {
+    version: "0.28.3",
+    date: "2026-12-10",
+    highlights: [
+      "Die Cloud-Synchronisierung scheitert nicht mehr als Ganzes an einem zu großen Skill: Versionsverwaltung bleibt außen vor, ein Ressourcenobjekt darf 32 MiB und ein Paket 128 MiB groß sein, und ein Skill, der ein Limit weiterhin überschreitet, wird nur selbst übersprungen – im Status benannt und auf anderen Geräten nie als Löschung gelesen.",
+    ],
+  },
+  {
     version: "0.28.2",
     date: "2026-12-10",
     highlights: [

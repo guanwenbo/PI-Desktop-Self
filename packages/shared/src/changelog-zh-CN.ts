@@ -2,6 +2,13 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const zhCNEntries: ChangelogEntry[] = [
   {
+    version: "0.28.3",
+    date: "2026-12-10",
+    highlights: [
+      "云同步不再因为一个体积超标的 skill 而整体失败：版本控制元数据不再进入 skill 包，单个资源上限提到 32 MiB、单包 128 MiB；仍然超标的 skill 只跳过自己，状态里点名，也不会在别的设备上被当成删除。",
+    ],
+  },
+  {
     version: "0.28.2",
     date: "2026-12-10",
     highlights: [

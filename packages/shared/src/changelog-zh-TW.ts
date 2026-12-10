@@ -2,6 +2,13 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const zhTWEntries: ChangelogEntry[] = [
   {
+    version: "0.28.3",
+    date: "2026-12-10",
+    highlights: [
+      "雲端同步不再因為一個體積超標的 skill 而整體失敗：版本控制中繼資料不再進入 skill 包，單一資源上限提高到 32 MiB、單包 128 MiB；仍然超標的 skill 只跳過自己，狀態裡點名，也不會在別的裝置上被當成刪除。",
+    ],
+  },
+  {
     version: "0.28.2",
     date: "2026-12-10",
     highlights: [

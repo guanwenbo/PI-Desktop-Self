@@ -2,6 +2,13 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const frEntries: ChangelogEntry[] = [
   {
+    version: "0.28.3",
+    date: "2026-12-10",
+    highlights: [
+      "La synchronisation cloud n'échoue plus en entier à cause d'un skill trop volumineux : les métadonnées de contrôle de version restent hors du paquet, une ressource peut faire 32 MiB et un paquet 128 MiB, et un skill qui dépasse encore une limite est ignoré pour lui seul — nommé dans l'état et jamais lu comme une suppression sur les autres appareils.",
+    ],
+  },
+  {
     version: "0.28.2",
     date: "2026-12-10",
     highlights: [
