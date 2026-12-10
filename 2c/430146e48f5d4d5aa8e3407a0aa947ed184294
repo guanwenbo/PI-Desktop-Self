@@ -1,0 +1,44 @@
+apps/desktop/src/components/settings/SyncFileTransferPanel.tsx
+  h_b98c004121ae66 2,4,10-11,17-25,28,47-53,62,73,127-153,156-159,161,165-180,182,185,190-208,211,213,215-223,235-236,238,241-252,257,259-262,264-265,268-270,274-284,286-291,299-304,306-334,342-344,346,351-364,402-428,444-476,487-515,517,519-524,526-701,703-771,773-797,799-813,815-816,819-823,826-827,829,833
+apps/desktop/src/styles/settings.css
+  h_b98c004121ae66 4378-4713
+crates/host-core/src/workspace_sync/roots.rs
+  h_b98c004121ae66 239-240
+crates/host-core/src/workspace_sync/run_tests.rs
+  h_b98c004121ae66 20,25-50,57,366-388
+docs/adr/0347-workspace-root-remote-identity.md
+  h_b98c004121ae66 1-64
+docs/adr/README.md
+  h_b98c004121ae66 426
+docs/spec/03-runtime/22-config-sync.md
+  h_b98c004121ae66 295,302-311
+packages/i18n/src/locales/de/index.ts
+  h_b98c004121ae66 1260-1281
+packages/i18n/src/locales/en/index.ts
+  h_b98c004121ae66 1573-1594
+packages/i18n/src/locales/es/index.ts
+  h_b98c004121ae66 1260-1281
+packages/i18n/src/locales/fr/index.ts
+  h_b98c004121ae66 1260-1281
+packages/i18n/src/locales/ko/index.ts
+  h_b98c004121ae66 1266-1287
+packages/i18n/src/locales/pt-BR/index.ts
+  h_b98c004121ae66 1537-1558
+packages/i18n/src/locales/tr/index.ts
+  h_b98c004121ae66 1264-1285
+packages/i18n/src/locales/zh-CN/index.ts
+  h_b98c004121ae66 1257-1278
+packages/i18n/src/locales/zh-TW/index.ts
+  h_b98c004121ae66 1255-1276
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2c430146e48f5d4d5aa8e3407a0aa947ed184294",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}

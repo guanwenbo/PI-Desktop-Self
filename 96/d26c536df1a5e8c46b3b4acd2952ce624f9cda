@@ -1,0 +1,18 @@
+apps/desktop/src/lib/project-cloud-sync-rules.ts
+  h_b98c004121ae66 1-45
+apps/desktop/src/lib/project-cloud-sync.ts
+  h_b98c004121ae66 2-5,18-19,47-54
+apps/desktop/test/project-cloud-sync-rules.test.mjs
+  h_b98c004121ae66 1-57
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "96d26c536df1a5e8c46b3b4acd2952ce624f9cda",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}

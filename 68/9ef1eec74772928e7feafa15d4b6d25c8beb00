@@ -1,0 +1,36 @@
+apps/desktop/src/components/settings/SyncFileTransferPanel.tsx
+  h_b98c004121ae66 34-35,41-42,95,103-104,451-458,645-649,673-675,687-689
+apps/desktop/src/styles/settings.css
+  h_b98c004121ae66 4623-4632
+crates/host-core/src/rpc/workspace_sync_rpc.rs
+  h_b98c004121ae66 100,112-115,133-164,173
+packages/i18n/src/locales/de/index.ts
+  h_b98c004121ae66 1271-1273
+packages/i18n/src/locales/en/index.ts
+  h_b98c004121ae66 1584-1586
+packages/i18n/src/locales/es/index.ts
+  h_b98c004121ae66 1271-1273
+packages/i18n/src/locales/fr/index.ts
+  h_b98c004121ae66 1271-1273
+packages/i18n/src/locales/ko/index.ts
+  h_b98c004121ae66 1277-1279
+packages/i18n/src/locales/pt-BR/index.ts
+  h_b98c004121ae66 1548-1550
+packages/i18n/src/locales/tr/index.ts
+  h_b98c004121ae66 1275-1277
+packages/i18n/src/locales/zh-CN/index.ts
+  h_b98c004121ae66 1268-1270
+packages/i18n/src/locales/zh-TW/index.ts
+  h_b98c004121ae66 1266-1268
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "689ef1eec74772928e7feafa15d4b6d25c8beb00",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}

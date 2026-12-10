@@ -1,0 +1,46 @@
+apps/desktop/electron/main/ipc/config-sync-ipc.ts
+  h_b98c004121ae66 85-90
+apps/desktop/src/lib/api.ts
+  h_b98c004121ae66 164,954-959
+crates/host-core/src/db.rs
+  h_b98c004121ae66 10,37
+crates/host-core/src/db/completion_report_migration_tests.rs
+  h_b98c004121ae66 77
+crates/host-core/src/db/repositories.rs
+  h_b98c004121ae66 321-324
+crates/host-core/src/db/sync_workspace_migration.rs
+  h_b98c004121ae66 32,39-40
+crates/host-core/src/db/workspace_remote_migration.rs
+  h_b98c004121ae66 1-78
+crates/host-core/src/main.rs
+  h_b98c004121ae66 44
+crates/host-core/src/rpc/workspace_sync_rpc.rs
+  h_b98c004121ae66 27-28,228-261,265-315
+crates/host-core/src/workspace_identity.rs
+  h_b98c004121ae66 1-83
+crates/host-core/src/workspace_sync/apply.rs
+  h_b98c004121ae66 113,136,225
+crates/host-core/src/workspace_sync/mod.rs
+  h_b98c004121ae66 36-39
+crates/host-core/src/workspace_sync/remote.rs
+  h_b98c004121ae66 277-391
+crates/host-core/src/workspace_sync/roots.rs
+  h_b98c004121ae66 23-25,82,89,114-115,117-119,122-125,132,136-185,187,194,223-240,243
+crates/host-core/src/workspace_sync/run_tests.rs
+  h_b98c004121ae66 38
+packages/shared/src/protocol.ts
+  h_b98c004121ae66 213-214
+packages/shared/src/types/config-sync.ts
+  h_b98c004121ae66 206-218
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b9df9492e79f4432c654132b47d20475a64614a7",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
