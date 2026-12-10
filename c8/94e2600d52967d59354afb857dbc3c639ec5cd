@@ -1,0 +1,24 @@
+crates/host-core/src/config_sync/mod.rs
+  h_b98c004121ae66 13-17
+crates/host-core/src/workspace_sync/http_tests.rs
+  h_b98c004121ae66 1-329
+crates/host-core/src/workspace_sync/mod.rs
+  h_b98c004121ae66 31-34
+crates/host-core/src/workspace_sync/remote.rs
+  h_b98c004121ae66 392-482
+crates/host-core/src/workspace_sync/run_tests.rs
+  h_b98c004121ae66 389-431
+crates/host-core/src/workspace_sync/tests.rs
+  h_b98c004121ae66 7,351-404
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c894e2600d52967d59354afb857dbc3c639ec5cd",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
