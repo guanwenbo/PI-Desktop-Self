@@ -1,6 +1,6 @@
 {
   "name": "@pi-desktop/agent-runtime",
-  "version": "0.28.3",
+  "version": "0.28.4",
   "private": true,
   "type": "module",
   "main": "./dist/index.js",

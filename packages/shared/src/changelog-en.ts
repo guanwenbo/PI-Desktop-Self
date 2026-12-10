@@ -2,6 +2,16 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const enEntries: ChangelogEntry[] = [
   {
+    version: "0.28.4",
+    date: "2026-12-10",
+    highlights: [
+      "A message that would exceed the provider's request size limit is stopped before it is sent, instead of coming back as an unreadable gateway error.",
+      "Long conversations with many pasted images keep their request size in check: history images share one budget, and a retry after such a failure sends fewer of them instead of the same oversized request.",
+      "An image that does not fit the budget is re-encoded to fit when you send it, and travels as a file path when it comes from history.",
+      "Context compaction now records whether it actually brought the conversation back under the threshold that started it.",
+    ],
+  },
+  {
     version: "0.28.3",
     date: "2026-12-10",
     highlights: [

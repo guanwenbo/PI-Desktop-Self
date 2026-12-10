@@ -2,6 +2,16 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const ptBREntries: ChangelogEntry[] = [
   {
+    version: "0.28.4",
+    date: "2026-12-10",
+    highlights: [
+      "Uma mensagem que ultrapassaria o limite de tamanho do provedor agora é barrada antes do envio, em vez de voltar como um erro de gateway ilegível.",
+      "Conversas longas com muitas imagens coladas mantêm o tamanho sob controle: as imagens do histórico dividem um orçamento e, após essa falha, uma nova tentativa envia menos em vez da mesma requisição gigante.",
+      "Uma imagem que não cabe no orçamento é recodificada no envio; vinda do histórico, ela viaja como caminho de arquivo.",
+      "A compactação de contexto agora informa se realmente trouxe a conversa abaixo do limite que a iniciou.",
+    ],
+  },
+  {
     version: "0.28.3",
     date: "2026-12-10",
     highlights: [
