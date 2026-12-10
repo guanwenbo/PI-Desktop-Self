@@ -1,4 +1,8 @@
 import { api } from "./api";
+import type { CloudSyncFailure, CloudSyncResult } from "./project-cloud-sync-rules";
+import { failureFor, reportedCount, scopesOf } from "./project-cloud-sync-rules";
+
+export type { CloudSyncFailure, CloudSyncResult } from "./project-cloud-sync-rules";
 
 /**
  * Push or pull one project from the place the project lives: the sidebar menu.
@@ -9,37 +13,10 @@ import { api } from "./api";
  * moment a decision would be needed instead of picking a winner.
  */
 
-export type CloudSyncFailure = "locked" | "notConfigured" | "conflict" | "notFound" | "error";
-
-export type CloudSyncResult =
-  | { ok: true; pushed: number; pulled: number }
-  | { ok: false; reason: CloudSyncFailure; message: string };
-
-function asRecord(value: unknown): Record<string, unknown> {
-  return typeof value === "object" && value !== null ? (value as Record<string, unknown>) : {};
-}
-
-function asArray(value: unknown): unknown[] {
-  return Array.isArray(value) ? value : [];
-}
-
-function scopesOf(value: unknown): string[] {
-  return asArray(asRecord(value).roots)
-    .map((entry) => asRecord(entry))
-    .filter((root) => root.enabled !== false)
-    .map((root) => String(root.relScope ?? ""));
-}
-
 function failure(cause: unknown): CloudSyncResult {
   const message = cause instanceof Error ? cause.message : String(cause);
-  if (message.includes("CONFIG_SYNC_LOCKED")) return { ok: false, reason: "locked", message };
-  if (message.includes("CONFIG_SYNC_INVALID")) {
-    return { ok: false, reason: "notConfigured", message };
-  }
-  if (message.includes("SYNC_WORKSPACE_CONFLICT")) {
-    return { ok: false, reason: "conflict", message };
-  }
-  return { ok: false, reason: "error", message };
+  const reason: CloudSyncFailure = failureFor(message) ?? "error";
+  return { ok: false, reason, message };
 }
 
 async function projectIdFor(path: string): Promise<number | null> {
@@ -67,11 +44,14 @@ export async function syncProjectCloud(
     let pushed = 0;
     let pulled = 0;
     for (const scope of scopes) {
-      const outcome = asRecord(
-        await api.syncWorkspaceRun({ projectId, scope, direction, resolutions: [] }),
-      );
-      pushed += asArray(outcome.pushed).length;
-      pulled += asArray(outcome.pulled).length;
+      const outcome = await api.syncWorkspaceRun({
+        projectId,
+        scope,
+        direction,
+        resolutions: [],
+      });
+      pushed += reportedCount(outcome, "pushed");
+      pulled += reportedCount(outcome, "pulled");
     }
     return { ok: true, pushed, pulled };
   } catch (cause) {
