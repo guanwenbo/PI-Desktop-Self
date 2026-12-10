@@ -911,10 +911,10 @@ fn send_state_notification(tx: &mpsc::UnboundedSender<String>, st: &mut AppState
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::config_sync::WriteCompat;
     use crate::config_sync::domains::{
         DOMAIN_APPLICATION, DOMAIN_MCP, DOMAIN_PROVIDERS, DOMAIN_SKILLS,
     };
+    use crate::config_sync::WriteCompat;
     use crate::mcp_servers::McpServerInput;
     use crate::user_skills::UserSkillInput;
     use std::sync::Arc;
