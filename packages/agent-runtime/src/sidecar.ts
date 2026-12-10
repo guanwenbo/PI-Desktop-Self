@@ -9,6 +9,10 @@ import type { ModelAuth } from "@earendil-works/pi-ai";
 import { ParentHostProxy } from "./parent-host-proxy.js";
 import { visionFromModelConfig } from "./model-capabilities.js";
 import { hydrateAttachmentHistory } from "./attachment-history.js";
+import {
+  defaultHistoryImageBudget,
+  nextHistoryImageBudget,
+} from "./history-image-budget.js";
 import { classifyAgentError, redactedCauseChainForLog } from "./agent-errors.js";
 import { readLocalRequestErrorDetails } from "./local-request-errors.js";
 import {
@@ -154,6 +158,15 @@ type RuntimeParams = {
   sessionMessage?: SessionMessageOrigin;
   attachments?: RuntimePromptAttachment[];
 };
+
+/**
+ * Sessions whose last provider request was refused for size. The next restore
+ * inlines fewer history images: a retry that rebuilt the identical body would
+ * fail the identical way.
+ */
+const historyImageBudgets = new Map<string, number>();
+/** Set while a turn holds a narrowed budget that must survive settlement. */
+const sizeRefusedSessions = new Set<string>();
 
 function write(msg: unknown) {
   process.stdout.write(JSON.stringify(msg) + "\n");
@@ -309,6 +322,11 @@ async function runtimeFor(
     projectPath: params.remoteWorkspace ? undefined : params.projectPath,
     attachmentsDir: params.attachmentsDir,
     supportsVision,
+    // A session that already had a request refused for size restores fewer
+    // image bytes; a retry must not rebuild the identical body.
+    ...(historyImageBudgets.has(sessionId)
+      ? { maxInlinedImageBytes: historyImageBudgets.get(sessionId) }
+      : {}),
   });
   const compaction = detail.session.compaction;
   // Older callers without a stable message id retain the previous content match.
@@ -359,6 +377,18 @@ async function runtimeFor(
         : undefined,
     onEvent: (envelope: AgentEventEnvelope) => notify("agent.event", envelope),
     onDiagnostic: (diagnostic) => notify("agent.diagnostic", diagnostic),
+    onRequestTooLarge: () => {
+      // Narrow this session's history-image budget for the next restore. The
+      // marker keeps it through settlement, so a retry does not rebuild the
+      // identical body.
+      sizeRefusedSessions.add(sessionId);
+      historyImageBudgets.set(
+        sessionId,
+        nextHistoryImageBudget(
+          historyImageBudgets.get(sessionId) ?? defaultHistoryImageBudget(),
+        ),
+      );
+    },
     // Plugin-facing delegation observations. The host filters them by the
     // delegations permission; nothing here is persisted or replayed.
     onDelegationEvent: (event) => notify("agent.delegation", event),
@@ -512,7 +542,15 @@ async function handle(method: string, params: any): Promise<unknown> {
         ...(params.sessionMessage ? { sessionMessage: params.sessionMessage as SessionMessageOrigin } : {}),
         ...(modeTurn ? { modeTurn } : {}),
       };
-      void runtime.prompt(prompt, userMessageId, turnId).catch((err) => {
+      void runtime
+        .prompt(prompt, userMessageId, turnId)
+        .then(() => {
+          // Settled without a size refusal: the narrowed budget did its job, so
+          // the session earns the full one back.
+          if (sizeRefusedSessions.delete(sessionId)) return;
+          historyImageBudgets.delete(sessionId);
+        })
+        .catch((err) => {
         // Rejected-prompt path (pre-flight/transport failures). Streamed
         // provider errors surface via stopReason "error" and are classified
         // and emitted by the runtime itself.

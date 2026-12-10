@@ -289,18 +289,37 @@ export function createSidecarRuntime({
         requestId?: unknown;
         data?: unknown;
       };
+      // A compaction that did not clear its own threshold is a warning, not
+      // routine info: the guarded request may still be refused for size.
+      const compactionBelowThreshold =
+        diagnostic.kind === "compaction_outcome" &&
+        diagnostic.data !== null &&
+        typeof diagnostic.data === "object" &&
+        (diagnostic.data as { belowThreshold?: unknown }).belowThreshold === false;
       const logged =
         diagnostic.kind === "compaction_failure"
           ? { level: "warn" as const, message: "context compaction failed", event: "session.compaction.failed" }
           : diagnostic.kind === "compaction_shape"
             ? { level: "info" as const, message: "context compaction request shape", event: "session.compaction.request_shape" }
-            : diagnostic.kind === "thinking_signature_repair"
+            : diagnostic.kind === "compaction_outcome"
               ? {
-                  level: "info" as const,
-                  message: "thinking signature rejected, history resent without thinking blocks",
-                  event: "session.thinking_signature.repaired",
+                  level: compactionBelowThreshold ? ("warn" as const) : ("info" as const),
+                  message: "context compaction outcome",
+                  event: "session.compaction.outcome",
                 }
-              : undefined;
+              : diagnostic.kind === "request_too_large"
+                ? {
+                    level: "warn" as const,
+                    message: "provider request body refused for size",
+                    event: "session.request.too_large",
+                  }
+                : diagnostic.kind === "thinking_signature_repair"
+                  ? {
+                      level: "info" as const,
+                      message: "thinking signature rejected, history resent without thinking blocks",
+                      event: "session.thinking_signature.repaired",
+                    }
+                  : undefined;
       if (
         logged &&
         typeof diagnostic.sessionId === "string" &&

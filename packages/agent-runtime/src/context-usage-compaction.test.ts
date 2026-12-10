@@ -1,7 +1,7 @@
 import { createServer, type ServerResponse } from "node:http";
 import { afterEach, describe, expect, it } from "vitest";
 import type { AgentEventEnvelope, UiMessage } from "@pi-desktop/shared";
-import { DesktopAgentRuntime } from "./runtime.js";
+import { DesktopAgentRuntime, type AgentRuntimeDiagnostic } from "./runtime.js";
 import type { RuntimeProviderConfig } from "./provider-binding.js";
 
 type WireRequest = { input: unknown[] };
@@ -78,6 +78,7 @@ async function fixture(history: UiMessage[] = [], usage: WireUsage = highUsage, 
       contextWindow: 100_000, maxTokens: 8_192,
     },
   };
+  const diagnostics: AgentRuntimeDiagnostic[] = [];
   const runtime = new DesktopAgentRuntime({
     sessionId: "usage-fixture", mode: "agent", provider, history, thinkingLevel: "off",
     compactionStrategy: "fresh_window",
@@ -95,9 +96,10 @@ async function fixture(history: UiMessage[] = [], usage: WireUsage = highUsage, 
       onNotification: () => () => {},
     },
     onEvent: (event) => events.push(event),
+    onDiagnostic: (diagnostic) => diagnostics.push(diagnostic),
   });
   cleanups.push(async () => { await runtime.dispose(); });
-  return { runtime, requests, timeline, events };
+  return { runtime, requests, timeline, events, diagnostics };
 }
 
 describe("reported context occupancy and compaction", () => {
@@ -113,6 +115,12 @@ describe("reported context occupancy and compaction", () => {
 
     expect(f.timeline).toEqual(["request:1", "checkpoint", "request:2"]);
     expect(f.events.some(({ event }) => event.type === "compaction_end" && event.ok)).toBe(true);
+    // The outcome is the byte/token recheck: a checkpoint that cleared its own
+    // threshold is still worth recording, because the guarded request may be
+    // refused for size independently.
+    const outcome = f.diagnostics.find((diagnostic) => diagnostic.kind === "compaction_outcome");
+    expect(outcome?.data).toMatchObject({ belowThreshold: true });
+    expect(Number(outcome?.data.tokensAfter)).toBeLessThan(Number(outcome?.data.tokensBefore));
     expect(JSON.stringify(f.requests[1].input)).toContain("Continue the task.");
   });
 
