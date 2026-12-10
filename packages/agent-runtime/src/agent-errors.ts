@@ -11,6 +11,10 @@
 import { isContextOverflow, type AssistantMessage } from "@earendil-works/pi-ai";
 import { ErrorCodes, isCertificateVerificationError } from "@pi-desktop/shared";
 import { readLocalRequestErrorDetails } from "./local-request-errors.js";
+import {
+  isRequestBodyTooLargeError,
+  REQUEST_BODY_TOO_LARGE_CODE,
+} from "./request-body-limit.js";
 
 export type ClassifiedAgentError = {
   code: string;
@@ -117,6 +121,61 @@ const TURN_ABORTED_MESSAGE_PATTERN =
 /** An adapter refusing a request option, e.g. "Custom fetch is not supported
  * by the Google Generative AI adapter" (issue #1072). */
 const UNSUPPORTED_ADAPTER_OPTION_PATTERN = /is not supported by the .{0,60}adapter/i;
+
+/**
+ * A gateway refusing to parse the serialized request body it received, e.g. JD
+ * gateway `4014` with "客户端请求反序列化失败". This runtime produces valid JSON,
+ * so an oversized body is the realistic cause; the classification is therefore
+ * the same one the local pre-dispatch gate raises. `details.providerCode` keeps
+ * the gateway code, so a genuine encoding bug stays distinguishable.
+ */
+const REQUEST_BODY_REJECTED_PATTERN =
+  /反序列化失败|请求体过大|request body (?:is )?too large|request body deseriali[sz]/i;
+
+/** Gateway business code for a body its own parser refused. */
+const REQUEST_BODY_REJECTED_CODE = 4014;
+
+/**
+ * Sizes carried by a body-size rejection: raised locally before dispatch, or
+ * stated by the gateway. `undefined` for every other failure, so a generic 400
+ * keeps its existing classification.
+ */
+function requestBodyTooLargeDetails(
+  err: unknown,
+  rawMessage: string,
+  providerCode: string | number | undefined,
+): Record<string, unknown> | undefined {
+  if (isRequestBodyTooLargeError(err)) {
+    return { requestBytes: err.requestBytes, limitBytes: err.limitBytes };
+  }
+  // pi-ai flattens a rejection into `errorMessage`, so the marker and its sizes
+  // travel as text; read them back instead of re-deriving the size.
+  if (rawMessage.includes(REQUEST_BODY_TOO_LARGE_CODE)) {
+    const sizes =
+      /request body (\d+) bytes exceeds the (\d+) byte limit/.exec(rawMessage);
+    return sizes
+      ? { requestBytes: Number(sizes[1]), limitBytes: Number(sizes[2]) }
+      : {};
+  }
+  const rejectedCode =
+    typeof providerCode === "number" ? providerCode : Number(providerCode);
+  if (
+    rejectedCode === REQUEST_BODY_REJECTED_CODE ||
+    REQUEST_BODY_REJECTED_PATTERN.test(rawMessage)
+  ) {
+    // The gateway states its business code in the JSON body, which pi-ai
+    // flattens into the message. Keep it so a genuine encoding bug remains
+    // distinguishable from a body this runtime simply refused to send.
+    const bodyCode = /"code"\s*:\s*(\d{1,6})/.exec(rawMessage);
+    const code = Number.isFinite(rejectedCode)
+      ? rejectedCode
+      : bodyCode
+        ? Number(bodyCode[1])
+        : undefined;
+    return code === undefined ? {} : { providerCode: code };
+  }
+  return undefined;
+}
 
 function redactSensitiveErrorText(message: string): string {
   return message
@@ -626,6 +685,11 @@ export function classifyAgentError(err: unknown): ClassifiedAgentError {
     ) {
       delete merged.providerCode;
     }
+    // A classifier branch drops a redundant key by setting it to `undefined`;
+    // an explicit `undefined` must never reach the details panel or a log line.
+    for (const [key, value] of Object.entries(merged)) {
+      if (value === undefined) delete merged[key];
+    }
     return {
       code,
       message,
@@ -645,6 +709,25 @@ export function classifyAgentError(err: unknown): ClassifiedAgentError {
   }
   if (/CONTEXT_COMPACTION_FAILED/i.test(rawMessage)) {
     return result("CONTEXT_COMPACTION_FAILED", false);
+  }
+  // The body never reached the model: this runtime refused to send it, or the
+  // gateway refused to parse it. Probed before the network and status tables
+  // because our own refusal can arrive wrapped in transport wording, and the
+  // gateway states its rejection as a plain 400 that is terminal either way.
+  const bodyTooLarge = requestBodyTooLargeDetails(err, rawMessage, providerCode);
+  if (bodyTooLarge) {
+    const local =
+      isRequestBodyTooLargeError(err) ||
+      rawMessage.includes(REQUEST_BODY_TOO_LARGE_CODE);
+    return result(ErrorCodes.REQUEST_TOO_LARGE, false, {
+      ...(local ? { origin: "local" } : {}),
+      ...bodyTooLarge,
+      // The marker is our own code, which `extractErrorCode` reads off the raw
+      // error; it is not a provider business code worth reporting twice.
+      ...(providerCode === REQUEST_BODY_TOO_LARGE_CODE
+        ? { providerCode: undefined }
+        : {}),
+    });
   }
   // Network failures never carry an HTTP status; probe before status logic so
   // "fetch failed" causes don't fall through to the generic bucket. The cause

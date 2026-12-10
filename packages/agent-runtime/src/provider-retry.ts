@@ -20,6 +20,7 @@ import {
   type ProviderFetchFailure,
   withProviderFetchFailure,
 } from "./provider-transport-recovery.js";
+import { serializedBodyBytes } from "./request-body-limit.js";
 import {
   isThinkingSignatureRejection,
   withoutThinking,
@@ -419,19 +420,6 @@ export function delayWithAbort(
   });
 }
 
-/**
- * Serialized request body size, without ever inspecting the body: only the byte
- * length is retained, never the content. Request size is the one correlation
- * signal from the reporter of issue #234 that is safe to keep on every attempt.
- */
-function requestBodyBytes(body: unknown): number | undefined {
-  if (typeof body === "string") return Buffer.byteLength(body, "utf8");
-  if (body instanceof ArrayBuffer) return body.byteLength;
-  if (ArrayBuffer.isView(body)) return body.byteLength;
-  if (typeof Blob !== "undefined" && body instanceof Blob) return body.size;
-  return undefined;
-}
-
 /** Capture HTTP status/headers, including failed 429 responses that pi-ai's
  * onResponse callback intentionally does not expose. The second argument is the
  * outgoing request size, reported even when the request dies before headers, and
@@ -450,7 +438,7 @@ export function captureProviderResponse(
     // Clear the previous response before a new fetch. If this request fails
     // before receiving headers, a prior 429 must not classify the new failure.
     onResponse();
-    const requestBytes = requestBodyBytes(init?.body);
+    const requestBytes = serializedBodyBytes(init?.body);
     try {
       const response = await baseFetch(input, init);
       const headers: Record<string, string> = {};

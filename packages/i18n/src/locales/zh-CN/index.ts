@@ -3319,6 +3319,7 @@ sklm: {
     MUTATION_RETRY_BUDGET_EXHAUSTED:
       "同一处修改连续失败三次，本轮已停止，不再盲目重试。再说一次即可继续。",
     CONTEXT_TOO_LARGE: "上下文恢复后对话仍然过长。请缩短消息内容或新开对话。",
+    REQUEST_TOO_LARGE: "这个请求的体积超过了服务端上限，通常是历史里的图片太多。请新开会话，或去掉部分附件后重试。",
     CONTEXT_COMPACTION_FAILED: "无法压缩当前对话的模型上下文。",
     SUBAGENT_CONTEXT_OVERFLOW:
       "子智能体的任务超出了其模型的上下文上限。请缩小任务范围、为它选择上下文窗口更大的模型，或让它一次读取更少的内容。",

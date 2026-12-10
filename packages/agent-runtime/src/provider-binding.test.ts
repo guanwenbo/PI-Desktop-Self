@@ -3,6 +3,10 @@ import { DEEPSEEK_REASONING_REPLAY_PLACEHOLDER } from "@pi-desktop/shared";
 import type { ModelAuth } from "@earendil-works/pi-ai";
 import { convertMessages } from "@earendil-works/pi-ai/api/openai-completions";
 import { genericModelConfig, modelConfigFromPi, modelConfigWithBinding } from "./model-capabilities.js";
+import {
+  MAX_PROVIDER_REQUEST_BYTES,
+  RequestBodyTooLargeError,
+} from "./request-body-limit.js";
 import { builtinProviders } from "@earendil-works/pi-ai/providers/all";
 import type { ModelConfig } from "./thinking-level.js";
 import {
@@ -107,13 +111,29 @@ describe("custom fetch injection", () => {
     expect(providerRequestFetch("google-vertex", wrapper)).toBeUndefined();
   });
 
-  it("passes the caller's fetch to every other adapter", () => {
+  it("passes the caller's fetch to every other adapter through the byte gate", async () => {
     expect(adapterAcceptsCustomFetch("openai-completions")).toBe(true);
     expect(adapterAcceptsCustomFetch("anthropic-messages")).toBe(true);
     expect(adapterAcceptsCustomFetch(undefined)).toBe(true);
-    expect(providerRequestFetch("openai-completions", wrapper)).toBe(wrapper);
-    expect(providerRequestFetch("anthropic-messages", wrapper)).toBe(wrapper);
-    expect(providerRequestFetch(undefined, wrapper)).toBe(wrapper);
+    for (const api of ["openai-completions", "anthropic-messages", undefined] as const) {
+      const seen: unknown[] = [];
+      const inner = async (_input: unknown, init?: { body?: unknown }) => {
+        seen.push(init?.body);
+        return new Response("ok");
+      };
+      const fetchFn = providerRequestFetch(api, inner as never);
+      expect(fetchFn).toBeDefined();
+      // An ordinary request still reaches the caller's own wrapper ...
+      await fetchFn!("https://provider.test/chat", { body: "{}" });
+      expect(seen).toEqual(["{}"]);
+      // ... while an oversized body is refused before it runs (spec 08 §4).
+      await expect(
+        fetchFn!("https://provider.test/chat", {
+          body: "x".repeat(MAX_PROVIDER_REQUEST_BYTES + 1),
+        }),
+      ).rejects.toBeInstanceOf(RequestBodyTooLargeError);
+      expect(seen).toEqual(["{}"]);
+    }
   });
 });
 

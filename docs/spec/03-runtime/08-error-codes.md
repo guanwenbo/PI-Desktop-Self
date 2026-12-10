@@ -113,6 +113,7 @@ and transient 5xx envelopes retain their existing classifications.
 | `PROVIDER_UNAUTHORIZED` | no | bad/missing provider credentials |
 | `PROVIDER_RATE_LIMITED` | yes | temporary provider throughput limit; runtime retries up to ten times across setup/stream. Explicit billing/account exhaustion remains terminal `PROVIDER_ERROR`, including when returned with HTTP 429 |
 | `CONTEXT_TOO_LARGE` | no | prompt/context still exceeds the safe model budget after recovery, the second provider overflow occurred, or automatic recovery is disabled |
+| `REQUEST_TOO_LARGE` | no | the outgoing request body exceeded the client ceiling and was never dispatched, or the gateway refused to parse the body it received (JD gateway `4014`); `details` keeps `requestBytes`, `limitBytes` and the gateway `providerCode` |
 | `CONTEXT_COMPACTION_FAILED` | no | automatic retained-tail recovery could not prepare, persist, or fit a checkpoint, or manual checkpoint summary generation / durable append failed; the guarded next provider request does not start |
 | `STREAM_FAILED` | yes | provider stream was terminated, closed prematurely, or otherwise ended before a complete response; up to ten same-turn retries may precede the terminal event |
 | `EMPTY_MODEL_RESPONSE` | yes | the model ended its turn with no tool call and no visible text twice: once as streamed, once after the automatic re-run; the first reply to a Host-ledger completion notice is exempt (spec 02-agent-runtime §5e, D446) |
@@ -406,6 +407,7 @@ Node sidecar maps provider SDK errors into:
 - `PROVIDER_UNAUTHORIZED`
 - `PROVIDER_RATE_LIMITED`
 - `CONTEXT_TOO_LARGE`
+- `REQUEST_TOO_LARGE`
 - `MODEL_NOT_CONFIGURED` (provider rejects the selected model with 404)
 - `PROVIDER_ERROR`
 - `NETWORK_ERROR`
@@ -443,6 +445,20 @@ Gemini's `API key not valid` body and OpenAI's statusless
 `Incorrect API key provided`) is terminal `PROVIDER_UNAUTHORIZED`;
 `permission denied` and a bare `unauthorized` on those statuses stay
 `PROVIDER_ERROR`.
+
+The request body has its own ceiling, independent of the token budget.
+`REQUEST_TOO_LARGE` means no body was sent, or the one that was sent was refused
+by the gateway's parser. The runtime measures the already-serialized body before
+dispatch (`withRequestBodyLimit`, 10 MiB) and refuses rather than paying a round
+trip that cannot succeed; the gate wraps outside the response capture so a
+policy refusal is never recorded as a transport failure. A gateway rejection
+stated as a plain HTTP 400 with business code `4014`
+(`客户端请求反序列化失败`) or equivalent body-parser wording classifies the same
+way, and `details.providerCode` keeps `4014`, so a genuine encoding bug stays
+distinguishable from a size overflow. Both forms are terminal and neither is
+replayed by a retry budget. The gate applies only to adapters that accept a
+custom `fetch`; `google-generative-ai` and `google-vertex` build their own
+requests and are not gated.
 
 An exact `terminated` provider message and equivalent premature stream-close
 messages map to `STREAM_FAILED`. A message is `TURN_ABORTED` only for a

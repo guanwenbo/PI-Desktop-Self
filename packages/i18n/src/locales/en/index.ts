@@ -3390,6 +3390,7 @@ importConfirm: "Imported extensions run inside the agent process with the same a
     MUTATION_RETRY_BUDGET_EXHAUSTED:
       "The same edit failed three times, so this turn stopped instead of retrying blind. Ask again to continue.",
     CONTEXT_TOO_LARGE: "This chat is still too long after context recovery. Shorten your message or start a new chat.",
+    REQUEST_TOO_LARGE: "This request is too large for the provider, usually because of too many images in the history. Start a new chat, or remove some attachments and try again.",
     CONTEXT_COMPACTION_FAILED: "Couldn't compact this conversation's model context.",
     SUBAGENT_CONTEXT_OVERFLOW:
       "A subagent's task grew past its model's context limit. Narrow the task, give the subagent a model with a larger context window, or have it read less at once.",
