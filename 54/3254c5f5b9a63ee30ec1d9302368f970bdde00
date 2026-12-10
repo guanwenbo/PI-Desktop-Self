@@ -1,0 +1,58 @@
+apps/desktop/src/components/settings/ConfigSyncPage.tsx
+  h_b98c004121ae66 437-443
+crates/host-core/src/config_sync/connection.rs
+  h_b98c004121ae66 263-265
+crates/host-core/src/config_sync/coordinator.rs
+  h_b98c004121ae66 68-70,96-102,212
+crates/host-core/src/config_sync/domains.rs
+  h_b98c004121ae66 300-341
+crates/host-core/src/config_sync/domains_capture.rs
+  h_b98c004121ae66 148-155,161,174-210,687,728-729
+crates/host-core/src/config_sync/engine.rs
+  h_b98c004121ae66 136-138,262-263,678,710,777
+crates/host-core/src/config_sync/engine_history.rs
+  h_b98c004121ae66 196
+crates/host-core/src/config_sync/engine_s3_tests.rs
+  h_b98c004121ae66 663-710
+crates/host-core/src/config_sync/merge.rs
+  h_b98c004121ae66 347-367,407,445
+crates/host-core/src/user_skills.rs
+  h_b98c004121ae66 22-25,27-34,539-559,578-580,587-589
+crates/host-core/src/user_skills/package_tests.rs
+  h_b98c004121ae66 49-74
+docs/adr/0303-skill-package-resource-limits.md
+  h_b98c004121ae66 3-4,27,29,32-40,47-49
+docs/spec/03-runtime/22-config-sync.md
+  h_b98c004121ae66 50-58
+packages/i18n/src/locales/de/index.ts
+  h_b98c004121ae66 1244
+packages/i18n/src/locales/en/index.ts
+  h_b98c004121ae66 1555
+packages/i18n/src/locales/es/index.ts
+  h_b98c004121ae66 1244
+packages/i18n/src/locales/fr/index.ts
+  h_b98c004121ae66 1244
+packages/i18n/src/locales/ko/index.ts
+  h_b98c004121ae66 1250
+packages/i18n/src/locales/pt-BR/index.ts
+  h_b98c004121ae66 1522
+packages/i18n/src/locales/tr/index.ts
+  h_b98c004121ae66 1249
+packages/i18n/src/locales/zh-CN/index.ts
+  h_b98c004121ae66 1240
+packages/i18n/src/locales/zh-TW/index.ts
+  h_b98c004121ae66 1240
+packages/shared/src/types/config-sync.ts
+  h_b98c004121ae66 156-157
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "543254c5f5b9a63ee30ec1d9302368f970bdde00",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
