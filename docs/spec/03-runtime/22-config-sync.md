@@ -47,9 +47,15 @@ uploads a revision and when it validates a remote one.
 Directory-shaped skills carry bounded sibling resources as authenticated
 objects. Package paths, symlinks, collisions, file counts, and total size are
 validated by Host before approved resources are written: at most 256 resources
-per package, 2 MiB per resource, and 16 MiB per package, while the skill
-document itself stays capped at 128 KiB because it can reach a prompt. Scripts
-are stored as bytes and are never executed by import.
+per package, 32 MiB per resource, and 128 MiB per package, while the skill
+document itself stays capped at 128 KiB because it can reach a prompt. Version
+control metadata (`.git`, `.hg`, `.svn`) and editor scratch (`.DS_Store`,
+`Thumbs.db`) are not package resources: a skill installed from a checkout does
+not publish its object store. A skill whose package still exceeds a bound is
+skipped for that run rather than failing every domain, it keeps its last
+acknowledged remote revision instead of being deleted on other devices, and the
+sync reports it by name. Scripts are stored as bytes and are never executed by
+import.
 
 Project and project-group lists are device-local. Their names, pinning, root
 lists, and ordering are not captured or applied by sync or backup, and there is

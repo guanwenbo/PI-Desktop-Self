@@ -46,6 +46,32 @@ fn directory_skill_package_accepts_resources_above_the_document_limit() {
     assert_eq!(files, vec![("data/fonts.csv".into(), big)]);
 }
 
+/// A skill installed from a checkout carries its own repository. That history is
+/// not part of the skill: publishing it copies an object store nobody reads, and
+/// a pack file can be larger than every resource the skill actually ships.
+#[test]
+fn directory_skill_package_skips_version_control_metadata() {
+    let app = tempdir().unwrap();
+    let (mut registry, id, root) = packaged_skill(&app);
+    let project = app.path().join("project");
+    let project_path = Some(project.to_str().unwrap());
+    let pack = root.join(".git/objects/pack");
+    fs::create_dir_all(&pack).unwrap();
+    fs::write(pack.join("pack-test.pack"), b"pack").unwrap();
+    fs::write(root.join(".git/HEAD"), b"ref: refs/heads/main").unwrap();
+    fs::write(root.join(".DS_Store"), b"junk").unwrap();
+    fs::write(root.join("script.py"), b"print(1)").unwrap();
+    let files = registry
+        .package_files(&id, CapabilityLevel::Project, project_path)
+        .unwrap();
+    assert_eq!(
+        files
+            .iter()
+            .map(|(path, _)| path.as_str())
+            .collect::<Vec<_>>(),
+        vec!["script.py"]
+    );
+}
 /// The package a real design-reference skill needs: 128 resources, about
 /// 3.8 MiB in total, and one 808 KiB data file. It is over every bound the
 /// packager used to carry — 64 resources, 512 KiB per package, 128 KiB per

@@ -1246,6 +1246,7 @@ sklm: {
       statusTitle: "Senkronizasyon durumu",
       statusLabel: "Geçerli durum",
       lastSuccess: "Son başarılı çalışma: {{date}}",
+      skippedSkills: "Paket boyut sınırını aştığı için eşitlenmedi: {{names}}",
       lastError: "Son hata",
       unlockTitle: "Kasayı aç",
       unlockDescription: "Verileri okumak veya yayınlamak için yerel kasanın kilidini açın.",

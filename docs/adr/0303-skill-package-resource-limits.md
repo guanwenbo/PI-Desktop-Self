@@ -1,6 +1,7 @@
 # ADR 0303: A skill package carries resources far above the document cap
 
-- Status: Accepted for implementation
+- Status: Accepted for implementation; amended 2026-12-10 (larger bounds, and a
+  bound is no longer all-or-nothing)
 - Date: 2026-09-22
 - Amends: ADR 0300 (the "bounded Skill package resources" of the configuration
   sync baseline now have concrete values, separate from the document cap, and a
@@ -23,21 +24,29 @@ domain with `SKILL_LIMIT_EXCEEDED`.
 ## Decision
 
 The document bound and the package bounds are separate: `MAX_SKILL_BYTES` stays
-the cap on a skill document, `MAX_SKILL_RESOURCE_BYTES` is 2 MiB for one package
+the cap on a skill document, `MAX_SKILL_RESOURCE_BYTES` is 32 MiB for one package
 resource, `MAX_SKILL_PACKAGE_FILES` is 256, and `MAX_SKILL_PACKAGE_BYTES` is
-16 MiB. Capture, apply, and `read_remote_revision` all compare against
+128 MiB. Capture, apply, and `read_remote_revision` all compare against
 `MAX_SKILL_RESOURCE_BYTES`, so an upload the packager accepted is always readable
 back, and capture compares a resource against its metadata length before reading
-it so an oversized file is refused without being loaded. Package paths, symlinks,
-collisions, the document cap, and the resource-per-object transport are unchanged.
+it so an oversized file is refused without being loaded. Version control
+metadata (`.git`, `.hg`, `.svn`) and editor scratch (`.DS_Store`, `Thumbs.db`)
+are not package resources at all. Package paths, symlinks, collisions, the
+document cap, and the resource-per-object transport are unchanged.
+
+A bound is no longer all-or-nothing. A skill whose package still exceeds one is
+skipped for that run: the capture records it, every other domain syncs, and the
+skipped skill keeps its last acknowledged base revision so no other device reads
+the skip as a deletion. The sync reports the skipped skills by name.
 
 ## Consequences
 
 - A package may be far larger and hold more files, while each resource is still one
   WebDAV object and shares the existing per-revision object ceiling, beyond which
   `CONFIG_SYNC_LIMIT_EXCEEDED` is reported.
-- A bound is still all-or-nothing: an oversized resource, too many resources, or
-  too much total resource data still fails the capture and every sync domain.
+- A bound is per skill. An oversized resource, too many resources, or too much
+  total resource data skips that skill and names it, and never fails the other
+  domains or deletes the skill elsewhere.
 - No migration is needed because bounds are checked at capture and apply rather
   than stored, the prompt-facing 128 KiB document limit and ADR 0243 stand, and a
   device on an older build still enforces its own per-resource bound on read.

@@ -1552,6 +1552,7 @@ sklm: {
       statusTitle: "Sync status",
       statusLabel: "Current state",
       lastSuccess: "Last successful run: {{date}}",
+      skippedSkills: "Not synced because a package exceeds the size limit: {{names}}",
       lastError: "Latest error",
       unlockTitle: "Unlock vault",
       unlockDescription: "Unlock the local vault before reading or publishing data.",

@@ -65,6 +65,9 @@ pub(super) async fn sync_once(
                 &config.plugin_intents,
                 &identity_overrides(&config),
             )?;
+            // A skill this device cannot package stays at its acknowledged base
+            // value instead of reading as a deletion on every other device.
+            domains::carry_forward_skipped(&mut local, base.as_ref());
             let local_digest = domains::snapshot_digest(&local);
             let local_before = local.manifest.clone();
             if config.mode == SyncMode::Sync {
@@ -90,6 +93,13 @@ pub(super) async fn sync_once(
             }
             merge::snapshot_with_tombstones(base.as_ref(), &mut local, &selection(&config));
             config.last_run_at = Some(Utc::now().to_rfc3339());
+            // Covering the same ground as the merge itself: what the capture
+            // skipped is reported, not published and not removed elsewhere.
+            config.skipped_skills = local
+                .skipped
+                .iter()
+                .map(|skipped| skipped.label.clone())
+                .collect();
             save_config(&st, &config)?;
             (config, key, base, local, local_before, local_digest)
         };
@@ -199,6 +209,7 @@ pub(super) async fn sync_once(
                 resource_ids: resources.keys().cloned().collect(),
             },
             resources,
+            skipped: Vec::new(),
         };
         upload_snapshot(&transport, &config, &key, &candidate, observer).await?;
         let head = next_head(

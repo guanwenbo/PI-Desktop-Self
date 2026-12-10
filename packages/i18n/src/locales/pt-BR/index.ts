@@ -1519,6 +1519,7 @@ export const ptBR = {
       statusTitle: "Estado da sincronização",
       statusLabel: "Estado atual",
       lastSuccess: "Última execução com sucesso: {{date}}",
+      skippedSkills: "Não sincronizado porque o pacote excede o limite de tamanho: {{names}}",
       lastError: "Erro mais recente",
       unlockTitle: "Desbloquear cofre",
       unlockDescription: "Desbloqueie o cofre local antes de ler ou publicar dados.",

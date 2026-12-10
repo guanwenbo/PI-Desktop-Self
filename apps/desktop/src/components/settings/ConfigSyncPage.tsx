@@ -434,6 +434,13 @@ export function ConfigSyncPage() {
       {error || state?.lastError ? (
         <ConfigSyncError message={error ?? state?.lastError ?? ""} />
       ) : null}
+      {state?.skippedSkills?.length ? (
+        <p className="settings-config-sync-intro" role="status">
+          {t("settings.configSync.skippedSkills", {
+            names: state.skippedSkills.join(", "),
+          })}
+        </p>
+      ) : null}
       {state?.configured && (
         <SettingsCard title={t("settings.configSync.statusTitle")}>
           <SettingsRow title={t("settings.configSync.statusLabel")}

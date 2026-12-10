@@ -153,6 +153,8 @@ export type ConfigSyncState = {
   lastError?: string;
   lastRevisionId?: string;
   pendingApprovals: ConfigSyncPendingApproval[];
+  /** Skills the last run had to leave out, by name. */
+  skippedSkills: string[];
   mappings: ConfigSyncProjectMapping[];
   preview?: ConfigSyncPreview;
 };

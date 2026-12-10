@@ -145,11 +145,20 @@ fn capture_mcp(
     Ok(result)
 }
 
+/// A packaging refusal that belongs to one skill rather than to the whole sync.
+fn is_package_skip(error: &anyhow::Error) -> bool {
+    let message = error.to_string();
+    message.starts_with("SKILL_LIMIT_EXCEEDED:")
+        || message.starts_with("SKILL_INVALID: skill package")
+        || message.starts_with("SKILL_INVALID: package path")
+}
+
 fn capture_skills(
     st: &mut AppState,
     key: &VaultKey,
     selection: &CategorySelection,
     identities: &ProjectIdentityOverrides,
+    skipped: &mut Vec<SkippedEntity>,
 ) -> Result<(Vec<PortableEntity>, ResourceMap)> {
     let mut result = Vec::new();
     let mut resources = BTreeMap::new();
@@ -162,6 +171,43 @@ fn capture_skills(
     );
     for (level, project_path) in targets {
         for record in st.user_skills.list(level, project_path.as_deref())? {
+            let project_scope = record
+                .project_path
+                .as_deref()
+                .map(|path| project_scope(st, path, identities))
+                .transpose()?;
+            let project_logical_id = project_scope.as_ref().map(|scope| scope.0.clone());
+            let id = format!(
+                "skill:{}",
+                stable_id(
+                    "skill",
+                    &format!(
+                        "{}:{}",
+                        project_logical_id.as_deref().unwrap_or("global"),
+                        record.id
+                    ),
+                )
+            );
+            // A package this device cannot represent must not fail every other
+            // domain, and must not look like a deletion. Leave the skill out and
+            // let the caller keep the acknowledged base value instead.
+            let package_files = match st.user_skills.package_files(
+                &record.id,
+                level,
+                record.project_path.as_deref(),
+            ) {
+                Ok(files) => files,
+                Err(error) if is_package_skip(&error) => {
+                    skipped.push(SkippedEntity {
+                        domain: DOMAIN_SKILLS.to_string(),
+                        entity_id: id,
+                        label: record.name.clone(),
+                        reason: error.to_string(),
+                    });
+                    continue;
+                }
+                Err(error) => return Err(error),
+            };
             let bytes = st
                 .user_skills
                 .read(&record.id, Some(level), record.project_path.as_deref())?
@@ -169,9 +215,6 @@ fn capture_skills(
                 .ok_or_else(|| anyhow::anyhow!("skill disappeared while capturing"))?;
             let resource_id = object_id(key, &bytes);
             resources.entry(resource_id.clone()).or_insert(bytes);
-            let package_files =
-                st.user_skills
-                    .package_files(&record.id, level, record.project_path.as_deref())?;
             let mut resource_ids = vec![resource_id.clone()];
             let mut package_descriptors = Vec::with_capacity(package_files.len());
             for (path, bytes) in package_files {
@@ -197,12 +240,6 @@ fn capture_skills(
                     "updatedAt",
                 ],
             );
-            let project_scope = record
-                .project_path
-                .as_deref()
-                .map(|path| project_scope(st, path, identities))
-                .transpose()?;
-            let project_logical_id = project_scope.as_ref().map(|scope| scope.0.clone());
             if let Some(object) = payload.as_object_mut() {
                 object.insert(
                     "bodyResourceId".to_string(),
@@ -230,17 +267,6 @@ fn capture_skills(
                     }
                 }
             }
-            let id = format!(
-                "skill:{}",
-                stable_id(
-                    "skill",
-                    &format!(
-                        "{}:{}",
-                        project_logical_id.as_deref().unwrap_or("global"),
-                        record.id
-                    ),
-                )
-            );
             result.push(entity(
                 DOMAIN_SKILLS,
                 id,
@@ -658,6 +684,7 @@ pub(crate) fn capture(
             resource_ids: Vec::new(),
         },
         resources: BTreeMap::new(),
+        skipped: Vec::new(),
     };
     if selection.is_selected(DOMAIN_APPLICATION) {
         snapshot.manifest.entities.push(capture_application(st)?);
@@ -698,7 +725,8 @@ pub(crate) fn capture(
             .extend(capture_mcp(st, selection, include_secrets, identities)?);
     }
     if selection.is_selected(DOMAIN_SKILLS) {
-        let (entities, resources) = capture_skills(st, key, selection, identities)?;
+        let (entities, resources) =
+            capture_skills(st, key, selection, identities, &mut snapshot.skipped)?;
         snapshot.manifest.entities.extend(entities);
         snapshot.resources.extend(resources);
     }

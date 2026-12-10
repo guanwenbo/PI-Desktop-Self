@@ -297,6 +297,48 @@ pub struct RevisionManifest {
 pub struct LocalSnapshot {
     pub manifest: RevisionManifest,
     pub resources: ResourceMap,
+    /// Entities this device could not represent, such as a skill whose package
+    /// exceeds a bound. They are not published and must never be read as a
+    /// deletion: the caller carries the acknowledged base value forward.
+    #[serde(default)]
+    pub skipped: Vec<SkippedEntity>,
+}
+
+/// One entity a capture had to leave out, and why, so a sync can say so.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SkippedEntity {
+    pub domain: String,
+    pub entity_id: String,
+    pub label: String,
+    pub reason: String,
+}
+
+/// Keep an entity the capture had to skip at its acknowledged base version.
+///
+/// A missing entity is a deletion to [`merge::snapshot_with_tombstones`], so a
+/// skill this device cannot package would otherwise be deleted on every other
+/// device. Carrying the base value forward makes the skip a skip: it is neither
+/// published nor removed.
+pub(crate) fn carry_forward_skipped(snapshot: &mut LocalSnapshot, base: Option<&RevisionManifest>) {
+    let Some(base) = base else {
+        return;
+    };
+    for skipped in snapshot.skipped.clone() {
+        let present =
+            snapshot.manifest.entities.iter().any(|entity| {
+                entity.domain == skipped.domain && entity.entity_id == skipped.entity_id
+            });
+        if present {
+            continue;
+        }
+        let known = base.entities.iter().find(|entity| {
+            entity.domain == skipped.domain && entity.entity_id == skipped.entity_id
+        });
+        if let Some(entity) = known {
+            snapshot.manifest.entities.push(entity.clone());
+        }
+    }
 }
 
 pub type ResourceMap = BTreeMap<String, Vec<u8>>;
