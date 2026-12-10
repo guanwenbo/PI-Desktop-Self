@@ -1,4 +1,5 @@
 import { transcriptCompat } from "./transcript-compat.js";
+import { withRequestBodyLimit } from "./request-body-limit.js";
 /**
  * Provider/model wiring shared by the session runtime and its subagents.
  *
@@ -142,8 +143,16 @@ function withoutNoAuthCredential(fetchFn: FetchFunction): FetchFunction {
  * The `fetch` one request may hand to `api`'s adapter: the caller's wrapper
  * where the adapter accepts one, otherwise nothing. Callers keep building the
  * wrapper (response capture, header override); this only decides whether it
- * reaches the adapter. No-auth requests also strip pi-ai's required placeholder
- * credential before the request leaves the runtime.
+ * reaches the adapter, and installs the pre-dispatch byte ceiling on top.
+ *
+ * The ceiling wraps *outside* the caller's wrapper so a body this runtime
+ * refuses is never mistaken for a transport failure. `google-generative-ai`
+ * and `google-vertex` adapters build their own requests and accept no custom
+ * `fetch`, so they are not gated here; they also serialize nowhere near the
+ * image-heavy OpenAI-compatible path this guards.
+ *
+ * No-auth requests also strip pi-ai's required placeholder credential before
+ * the request leaves the runtime.
  */
 export function providerRequestFetch(
   api: Api | undefined,
@@ -151,8 +160,12 @@ export function providerRequestFetch(
   authKind?: string,
 ): FetchFunction | undefined {
   if (!adapterAcceptsCustomFetch(api)) return undefined;
-  if (authKind !== "none") return fetchFn;
-  return withoutNoAuthCredential(fetchFn ?? globalThis.fetch.bind(globalThis));
+  if (authKind !== "none") {
+    return fetchFn ? withRequestBodyLimit(fetchFn) : undefined;
+  }
+  return withRequestBodyLimit(
+    withoutNoAuthCredential(fetchFn ?? globalThis.fetch.bind(globalThis)),
+  );
 }
 
 /** Map a stored provider apiStyle onto a pi-ai wire API. Unknown styles fall

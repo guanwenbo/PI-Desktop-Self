@@ -6,6 +6,7 @@ import {
   redactedCauseChainForLog,
 } from "./agent-errors.js";
 import { classifyProviderError } from "./provider-retry.js";
+import { RequestBodyTooLargeError } from "./request-body-limit.js";
 
 describe("classifyAgentError", () => {
   it.each(["context-validation", "context-estimation", "request-preparation"])(
@@ -1442,5 +1443,54 @@ describe("redactedCauseChainForLog", () => {
   it("never throws on non-error input", () => {
     expect(redactedCauseChainForLog(undefined)).toBe("unknown");
     expect(redactedCauseChainForLog("boom")).toBe("unknown");
+  });
+});
+
+describe("request body ceiling", () => {
+  it("classifies the pre-dispatch refusal as terminal and size-only", () => {
+    const error = new RequestBodyTooLargeError(14_680_064, 10_485_760);
+    const classified = classifyAgentError(error);
+    expect(classified).toMatchObject({
+      code: "REQUEST_TOO_LARGE",
+      retriable: false,
+      details: {
+        origin: "local",
+        requestBytes: 14_680_064,
+        limitBytes: 10_485_760,
+      },
+    });
+    // The marker is our own code, not a provider business code.
+    expect(classified.details).not.toHaveProperty("providerCode");
+  });
+
+  it("reads the sizes back after pi-ai flattens the rejection", () => {
+    const errorMessage = new RequestBodyTooLargeError(12_582_912, 10_485_760).message;
+    const classified = classifyAgentError({
+      role: "assistant",
+      stopReason: "error",
+      errorMessage,
+    });
+    expect(classified).toMatchObject({
+      code: "REQUEST_TOO_LARGE",
+      retriable: false,
+      details: { origin: "local", requestBytes: 12_582_912, limitBytes: 10_485_760 },
+    });
+  });
+
+  it("maps a gateway body-parser rejection to the same terminal code", () => {
+    const classified = classifyAgentError(
+      new Error('400: {"code":4014,"message":"客户端请求反序列化失败"}'),
+    );
+    expect(classified).toMatchObject({
+      code: "REQUEST_TOO_LARGE",
+      retriable: false,
+      details: { providerStatus: 400, providerCode: 4014 },
+    });
+  });
+
+  it("keeps a 400 that is not about the body as PROVIDER_ERROR", () => {
+    const classified = classifyAgentError(new Error("400: invalid parameter: temperature"));
+    expect(classified.code).toBe("PROVIDER_ERROR");
+    expect(classified.retriable).toBe(false);
   });
 });

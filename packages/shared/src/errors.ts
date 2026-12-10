@@ -135,6 +135,12 @@ export const ErrorCodes = {
   PROVIDER_SECRET_MISSING: "PROVIDER_SECRET_MISSING",
   MODEL_ALIAS_TOO_LONG: "MODEL_ALIAS_TOO_LONG",
   CONTEXT_TOO_LARGE: "CONTEXT_TOO_LARGE",
+  /**
+   * The outgoing provider request body was refused by size: either this runtime
+   * declined to dispatch it, or the gateway refused to parse it (JD gateway
+   * `4014`). Terminal — resending the identical body fails identically.
+   */
+  REQUEST_TOO_LARGE: "REQUEST_TOO_LARGE",
   CONTEXT_COMPACTION_FAILED: "CONTEXT_COMPACTION_FAILED",
   STREAM_FAILED: "STREAM_FAILED",
   EMPTY_MODEL_RESPONSE: "EMPTY_MODEL_RESPONSE",
