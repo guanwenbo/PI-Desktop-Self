@@ -26,6 +26,7 @@ import {
   ClipboardPaste,
   Clock,
   CloudDownload,
+  CloudUpload,
   Code2,
   Database,
   Download,
@@ -210,6 +211,7 @@ export const IconChevronRight = icon(ChevronRight);
 export const IconChevronUp = icon(ChevronUp);
 export const IconUndo2 = icon(Undo2);
 export const IconCloudDown = icon(CloudDownload);
+export const IconCloudUp = icon(CloudUpload);
 export const IconDownload = icon(Download);
 export const IconImage = icon(Image);
 export const IconCamera = icon(Camera);
