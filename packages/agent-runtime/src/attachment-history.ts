@@ -10,6 +10,7 @@ import {
   MAX_INLINE_IMAGE_BYTES,
   MAX_INLINED_IMAGE_HISTORY_BYTES,
   probeImageDimensions,
+  REQUEST_IMAGE_BUDGET_BYTES,
   SVG_MIME_TYPE,
   type MessageAttachment,
   type UiMessage,
@@ -30,8 +31,9 @@ export type AttachmentHistoryContext = {
   supportsVision: boolean;
   /**
    * Maximum aggregate raw image bytes inlined during history restoration
-   * (default: 30 MB, hard-capped by MAX_INLINED_IMAGE_HISTORY_BYTES).
-   * The newest attachments are considered first; older ones use the safe path fallback.
+   * (default: {@link REQUEST_IMAGE_BUDGET_BYTES}, hard-capped by
+   * MAX_INLINED_IMAGE_HISTORY_BYTES). The newest attachments are considered
+   * first; older ones use the safe path fallback.
    */
   maxInlinedImageBytes?: number;
 };
@@ -99,9 +101,16 @@ export async function hydrateAttachmentHistory(
 ): Promise<UiMessage[]> {
   const supportsVision = params.supportsVision;
   const requestedBudget = params.maxInlinedImageBytes;
+  // The default is the request's image budget, not the heap bound: history that
+  // still fits in memory can already overflow the transport (spec
+  // 03-runtime/08-error-codes.md §4).
+  const defaultInlinedImageBytes = Math.min(
+    REQUEST_IMAGE_BUDGET_BYTES,
+    MAX_INLINED_IMAGE_HISTORY_BYTES,
+  );
   const maxInlinedImageBytes =
     requestedBudget === undefined || !Number.isFinite(requestedBudget)
-      ? MAX_INLINED_IMAGE_HISTORY_BYTES
+      ? defaultInlinedImageBytes
       : Math.min(
           MAX_INLINED_IMAGE_HISTORY_BYTES,
           Math.max(0, Math.floor(requestedBudget)),
