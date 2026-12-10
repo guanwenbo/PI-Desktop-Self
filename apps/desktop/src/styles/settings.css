@@ -4620,6 +4620,16 @@
   padding: 4px 2px;
 }
 
+.settings-sync-file-size {
+  color: var(--ds-text-muted);
+  font-size: var(--text-xs);
+  white-space: nowrap;
+}
+
+.settings-sync-file-size.is-conflict {
+  color: var(--ds-error);
+}
+
 .settings-sync-decide {
   display: flex;
   gap: 5px;

@@ -97,7 +97,7 @@ async fn roots_set(state: Arc<Mutex<AppState>>, params: Value) -> Result<Value, 
 async fn changes(state: Arc<Mutex<AppState>>, params: Value) -> Result<Value, JsonRpcError> {
     let project_id = project_id_param(&params)?;
     let limits = ScanLimits::default();
-    let (project_path, roots, baselines) = {
+    let (project_path, roots, baselines, access) = {
         let st = state.lock().await;
         let project = st
             .db
@@ -109,7 +109,10 @@ async fn changes(state: Arc<Mutex<AppState>>, params: Value) -> Result<Value, Js
         for root in &roots {
             baselines.push(workspace_sync::baseline(&st.db, &root.id).map_err(mapped)?);
         }
-        (project.path, roots, baselines)
+        // Without an unlocked vault the listing still shows the local half: a
+        // locked vault must not hide what this machine changed.
+        let access = crate::config_sync::vault_access(&st).ok();
+        (project.path, roots, baselines, access)
     };
 
     let project_root = Path::new(&project_path);
@@ -127,7 +130,38 @@ async fn changes(state: Arc<Mutex<AppState>>, params: Value) -> Result<Value, Js
                 continue;
             }
         };
-        let report = workspace_sync::plan(&scan.files, baseline, &[]);
+        let remote = match access.as_ref() {
+            Some(access) => {
+                let store = workspace_sync::Store::Vault(access);
+                match store
+                    .load_manifest(&access.key, &access.vault_id, &root.remote_id)
+                    .await
+                {
+                    Ok(Some((manifest, _))) => manifest
+                        .files
+                        .iter()
+                        .map(|(rel_path, entry)| workspace_sync::RemoteFile {
+                            rel_path: rel_path.clone(),
+                            size: entry.size,
+                            etag: entry.object.clone(),
+                        })
+                        .collect(),
+                    Ok(None) => Vec::new(),
+                    Err(error) => {
+                        // A failed read is reported against this root only, so
+                        // one broken scope cannot hide the rest of the project.
+                        roots_json.push(json!({
+                            "root": root,
+                            "projectPath": project_path,
+                            "error": error.to_string(),
+                        }));
+                        continue;
+                    }
+                }
+            }
+            None => Vec::new(),
+        };
+        let report = workspace_sync::plan(&scan.files, baseline, &remote);
         let blocked = report.is_blocked();
         roots_json.push(json!({
             "root": root,
@@ -136,6 +170,7 @@ async fn changes(state: Arc<Mutex<AppState>>, params: Value) -> Result<Value, Js
             "blocked": blocked,
             "skipped": scan.skipped,
             "unreadableDirs": scan.unreadable_dirs,
+            "offline": access.is_none(),
         }));
     }
 

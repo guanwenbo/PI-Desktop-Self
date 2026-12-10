@@ -31,11 +31,15 @@ type ChangeRecord = {
   kind: string;
   direction: "push" | "pull" | "conflict" | string;
   relPath: string;
+  localSize?: number | null;
+  remoteSize?: number | null;
 };
 type SkippedRecord = { relPath: string; reason: string };
 type RootChanges = {
   root: RootRecord;
   error?: string;
+  /** The vault was locked, so this listing has no cloud half. */
+  offline?: boolean;
   report?: {
     changes: ChangeRecord[];
     pushCount: number;
@@ -88,6 +92,7 @@ function toRootChanges(value: unknown): RootChanges {
   return {
     root: toRoot(record.root),
     error: typeof record.error === "string" ? record.error : undefined,
+    offline: Boolean(record.offline),
     report: {
       changes: asArray(report.changes).map((entry) => {
         const change = asRecord(entry);
@@ -95,6 +100,8 @@ function toRootChanges(value: unknown): RootChanges {
           kind: String(change.kind ?? ""),
           direction: String(change.direction ?? ""),
           relPath: String(change.relPath ?? ""),
+          localSize: typeof change.localSize === "number" ? change.localSize : null,
+          remoteSize: typeof change.remoteSize === "number" ? change.remoteSize : null,
         };
       }),
       pushCount: Number(report.pushCount ?? 0),
@@ -441,6 +448,14 @@ export function SyncFileTransferPanel() {
     }
   };
 
+  const changeSize = (change: ChangeRecord) => {
+    if (change.direction === "conflict") {
+      return `${t("settings.configSync.fileSyncLocalSide")} ${formatBytes(change.localSize ?? 0)} · ${t("settings.configSync.fileSyncRemoteSide")} ${formatBytes(change.remoteSize ?? 0)}`;
+    }
+    const bytes = change.direction === "push" ? change.localSize : change.remoteSize;
+    return typeof bytes === "number" ? formatBytes(bytes) : "";
+  };
+
   const tagsFor = (entry: ProjectEntry) => {
     const totals = counted(entry);
     const tags: ReactNode[] = [];
@@ -627,6 +642,11 @@ export function SyncFileTransferPanel() {
                         </div>
 
                         <div className="settings-sync-files">
+                          {entry.changes.some((item) => item.offline) ? (
+                            <div className="settings-sync-file-empty">
+                              {t("settings.configSync.fileSyncOffline")}
+                            </div>
+                          ) : null}
                           {entry.changes.every(
                             (item) => (item.report?.changes ?? []).length === 0,
                           ) ? (
@@ -650,6 +670,9 @@ export function SyncFileTransferPanel() {
                                       <span className="settings-sync-file-path">
                                         {change.relPath}
                                       </span>
+                                      <span className="settings-sync-file-size">
+                                        {changeSize(change)}
+                                      </span>
                                     </div>
                                   );
                                 }
@@ -660,6 +683,9 @@ export function SyncFileTransferPanel() {
                                     </span>
                                     <span className="settings-sync-file-path">
                                       {change.relPath}
+                                    </span>
+                                    <span className="settings-sync-file-size is-conflict">
+                                      {changeSize(change)}
                                     </span>
                                     <span className="settings-sync-decide">
                                       {(
