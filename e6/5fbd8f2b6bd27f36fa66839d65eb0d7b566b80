@@ -1,0 +1,48 @@
+docs/spec/03-runtime/08-error-codes.md
+  h_b98c004121ae66 116,410,449-462
+packages/agent-runtime/src/agent-errors.test.ts
+  h_b98c004121ae66 9,1448-1496
+packages/agent-runtime/src/agent-errors.ts
+  h_b98c004121ae66 14-17,125-179,688-692,713-731
+packages/agent-runtime/src/provider-binding.test.ts
+  h_b98c004121ae66 6-9,114,118-136
+packages/agent-runtime/src/provider-binding.ts
+  h_b98c004121ae66 2,146-155,163-168
+packages/agent-runtime/src/provider-retry.ts
+  h_b98c004121ae66 23,441
+packages/agent-runtime/src/request-body-limit.test.ts
+  h_b98c004121ae66 1-100
+packages/agent-runtime/src/request-body-limit.ts
+  h_b98c004121ae66 1-91
+packages/i18n/src/locales/de/index.ts
+  h_b98c004121ae66 3251
+packages/i18n/src/locales/en/index.ts
+  h_b98c004121ae66 3393
+packages/i18n/src/locales/es/index.ts
+  h_b98c004121ae66 3249
+packages/i18n/src/locales/fr/index.ts
+  h_b98c004121ae66 3249
+packages/i18n/src/locales/ko/index.ts
+  h_b98c004121ae66 3291
+packages/i18n/src/locales/pt-BR/index.ts
+  h_b98c004121ae66 3220
+packages/i18n/src/locales/tr/index.ts
+  h_b98c004121ae66 3284
+packages/i18n/src/locales/zh-CN/index.ts
+  h_b98c004121ae66 3322
+packages/i18n/src/locales/zh-TW/index.ts
+  h_b98c004121ae66 3272
+packages/shared/src/errors.ts
+  h_b98c004121ae66 138-143
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e65fbd8f2b6bd27f36fa66839d65eb0d7b566b80",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
