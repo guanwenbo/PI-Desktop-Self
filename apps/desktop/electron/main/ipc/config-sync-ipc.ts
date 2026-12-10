@@ -82,6 +82,12 @@ export function registerConfigSyncIpc({
   registrar.handle(IPC.invoke.syncWorkspaceRun, (input: unknown) =>
     callHost("syncWorkspace.run", input),
   );
+  registrar.handle(IPC.invoke.syncWorkspaceRemoteList, () =>
+    callHost("syncWorkspace.remoteList"),
+  );
+  registrar.handle(IPC.invoke.syncWorkspaceAdopt, (input: unknown) =>
+    callHost("syncWorkspace.adopt", input),
+  );
   registrar.handle(IPC.invoke.syncSessionsPublish, () => callHost("syncSessions.publish"));
   registrar.handle(IPC.invoke.syncSessionsList, () => callHost("syncSessions.list"));
   registrar.handle(IPC.invoke.syncSessionsImport, (input: unknown) =>

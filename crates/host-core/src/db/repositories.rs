@@ -318,6 +318,10 @@ impl Database {
         if version == 33 {
             migrate_v33_to_v34(&conn, path)?;
         }
+        let version: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
+        if version == 34 {
+            super::workspace_remote_migration::migrate_v34_to_v35(&conn, path)?;
+        }
         let db = Self { conn, data_dir };
         db.boot_maintenance()?;
         crate::session_collaboration::recover(&db)?;

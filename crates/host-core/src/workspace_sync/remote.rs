@@ -274,3 +274,118 @@ impl MemoryStore {
         }
     }
 }
+
+/// The vault's own record of which projects it holds. Without it another device
+/// only sees opaque directories and cannot offer to restore one.
+pub(crate) const INDEX_FORMAT: &str = "pi-desktop-workspace-index";
+const INDEX_VERSION: u32 = 1;
+const INDEX_PURPOSE: &str = "workspace-index";
+
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct IndexEntry {
+    pub remote_id: String,
+    pub logical_id: String,
+    pub display_name: String,
+    pub scope: String,
+    pub files: i64,
+    pub bytes: i64,
+    pub updated_at: String,
+    pub device_id: String,
+}
+
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct WorkspaceIndex {
+    pub format: String,
+    pub version: u32,
+    #[serde(default)]
+    pub roots: Vec<IndexEntry>,
+}
+
+impl WorkspaceIndex {
+    fn new() -> Self {
+        Self {
+            format: INDEX_FORMAT.to_string(),
+            version: INDEX_VERSION,
+            roots: Vec::new(),
+        }
+    }
+
+    fn upsert(&mut self, entry: IndexEntry) {
+        self.roots.retain(|held| held.remote_id != entry.remote_id);
+        self.roots.push(entry);
+        self.roots.sort_by(|left, right| {
+            left.display_name
+                .cmp(&right.display_name)
+                .then(left.scope.cmp(&right.scope))
+        });
+    }
+}
+
+pub(crate) fn index_path(vault_id: &str) -> String {
+    format!("workspace/{vault_id}/index")
+}
+
+impl Store<'_> {
+    /// Read the vault index with the ETag its next publication must match.
+    pub(crate) async fn load_index(
+        &self,
+        key: &VaultKey,
+        vault_id: &str,
+    ) -> Result<Option<(WorkspaceIndex, Option<String>)>> {
+        let path = index_path(vault_id);
+        let Some((bytes, etag)) = self.read(&path).await? else {
+            return Ok(None);
+        };
+        let plain = config_sync::decrypt_object(key, INDEX_PURPOSE, vault_id, &bytes)?;
+        let index: WorkspaceIndex = serde_json::from_slice(&plain).map_err(|_| {
+            anyhow::anyhow!("SYNC_WORKSPACE_UNSUPPORTED: malformed workspace index")
+        })?;
+        if index.format != INDEX_FORMAT {
+            anyhow::bail!("SYNC_WORKSPACE_UNSUPPORTED: unexpected workspace index format");
+        }
+        Ok(Some((index, etag)))
+    }
+
+    async fn save_index(
+        &self,
+        key: &VaultKey,
+        vault_id: &str,
+        index: &WorkspaceIndex,
+        etag: Option<&str>,
+    ) -> Result<bool> {
+        let plain = serde_json::to_vec(index)?;
+        let body = config_sync::encrypt_object(key, INDEX_PURPOSE, vault_id, &plain)?;
+        let path = index_path(vault_id);
+        match etag {
+            Some(etag) => self.replace(&path, etag, body).await,
+            None => self.create(&path, body).await,
+        }
+    }
+}
+
+/// Record one published root in the vault index. The manifest is still the
+/// source of truth for the files, so a lost index race is retried and then
+/// reported rather than silently leaving the listing wrong.
+pub(crate) async fn publish_index_entry(
+    store: &Store<'_>,
+    key: &VaultKey,
+    vault_id: &str,
+    entry: IndexEntry,
+) -> Result<()> {
+    for _ in 0..3 {
+        let (mut index, etag) = match store.load_index(key, vault_id).await? {
+            Some((index, etag)) => (index, etag),
+            None => (WorkspaceIndex::new(), None),
+        };
+        index.upsert(entry.clone());
+        if store
+            .save_index(key, vault_id, &index, etag.as_deref())
+            .await?
+        {
+            return Ok(());
+        }
+    }
+    anyhow::bail!("SYNC_WORKSPACE_CAS_LOST: the workspace index kept changing")
+}

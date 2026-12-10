@@ -110,7 +110,7 @@ pub(crate) async fn run(request: RunRequest<'_>) -> Result<RunOutcome> {
     let project_root = request.project_root;
     let quarantine_root = request.quarantine_root;
 
-    let (mut manifest, etag) = match store.load_manifest(key, vault_id, &root.id).await? {
+    let (mut manifest, etag) = match store.load_manifest(key, vault_id, &root.remote_id).await? {
         Some((manifest, etag)) => (manifest, etag),
         None => (WorkspaceManifest::new(request.device_id), None),
     };
@@ -133,7 +133,7 @@ pub(crate) async fn run(request: RunRequest<'_>) -> Result<RunOutcome> {
         store,
         key,
         vault_id,
-        root_id: &root.id,
+        root_id: &root.remote_id,
         project_root,
         limits: request.limits,
     };
@@ -222,7 +222,7 @@ pub(crate) async fn run(request: RunRequest<'_>) -> Result<RunOutcome> {
         manifest.device_id = request.device_id.to_string();
         manifest.updated_at = ms_to_ts(now_ms());
         if !store
-            .save_manifest(key, vault_id, &root.id, &manifest, etag.as_deref())
+            .save_manifest(key, vault_id, &root.remote_id, &manifest, etag.as_deref())
             .await?
         {
             bail!("SYNC_WORKSPACE_CAS_LOST: another device published first; re-read and retry");

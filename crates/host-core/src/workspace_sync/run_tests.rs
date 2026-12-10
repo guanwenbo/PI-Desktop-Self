@@ -35,6 +35,7 @@ impl Fixture {
                 project_id: 1,
                 rel_scope: String::new(),
                 enabled: true,
+                remote_id: "root-1".into(),
             },
         }
     }

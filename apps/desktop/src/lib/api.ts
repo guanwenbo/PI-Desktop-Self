@@ -161,6 +161,7 @@ import type {
   ConfigSyncRestoreInput,
   ConfigSyncProgress,
   ConfigSyncState,
+  WorkspaceRemoteRoot,
   TrustedExtensionStatusEvent,
   TrustedExtensionUiPrompt,
   TrustedExtensionUiPromptResponse,
@@ -950,6 +951,12 @@ export const api = {
     direction: "push" | "pull";
     resolutions: Array<{ relPath: string; action: "useLocal" | "useRemote" | "keepBoth" }>;
   }) => invoke<unknown>(IPC.invoke.syncWorkspaceRun, input),
+  syncWorkspaceRemoteList: () =>
+    invoke<Array<{ root: WorkspaceRemoteRoot; projectId?: number }>>(
+      IPC.invoke.syncWorkspaceRemoteList,
+    ),
+  syncWorkspaceAdopt: (input: { path: string; remoteId: string; scope: string }) =>
+    invoke<{ projectId: number }>(IPC.invoke.syncWorkspaceAdopt, input),
   syncSessionsPublish: () => invoke<unknown>(IPC.invoke.syncSessionsPublish),
   syncSessionsList: () => invoke<unknown>(IPC.invoke.syncSessionsList),
   syncSessionsImport: (sessionId: string) =>
