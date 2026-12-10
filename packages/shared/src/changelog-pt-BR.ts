@@ -2,6 +2,13 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const ptBREntries: ChangelogEntry[] = [
   {
+    version: "0.28.2",
+    date: "2026-12-10",
+    highlights: [
+      "Ativar a sincronização na nuvem não falha mais na primeira gravação: a conexão agora publica pelo caminho que o próprio teste acabou de comprovar, e não pelo anterior, que o Aliyun OSS recusa de imediato.",
+    ],
+  },
+  {
     version: "0.28.1",
     date: "2026-12-09",
     highlights: [

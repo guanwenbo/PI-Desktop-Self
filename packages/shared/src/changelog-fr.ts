@@ -2,6 +2,13 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const frEntries: ChangelogEntry[] = [
   {
+    version: "0.28.2",
+    date: "2026-12-10",
+    highlights: [
+      "Activer la synchronisation cloud n'échoue plus à sa première écriture : la configuration publie désormais via le chemin que son propre test vient de valider, et non via l'ancien, qu'Aliyun OSS refuse catégoriquement.",
+    ],
+  },
+  {
     version: "0.28.1",
     date: "2026-12-09",
     highlights: [
