@@ -386,3 +386,46 @@ async fn another_device_pulls_what_this_one_published() {
     assert_eq!(device_b.read("src/main.rs"), "fn main() {}");
     assert!(!device_a.project.path().join("missing.rs").exists());
 }
+
+#[tokio::test]
+async fn a_local_deletion_reaches_the_vault_on_the_next_push() {
+    let fixture = Fixture::new();
+    fixture.write("keep.txt", "keep");
+    fixture.write("gone.txt", "gone");
+    let pushed = fixture.attempt(Direction::Push, &[], &[]).await.unwrap();
+    let baseline = Fixture::baseline_from(&pushed);
+
+    std::fs::remove_file(fixture.project.path().join("gone.txt")).unwrap();
+    let second = fixture
+        .attempt(Direction::Push, &baseline, &[])
+        .await
+        .unwrap();
+
+    assert_eq!(second.removed_remote, vec!["gone.txt"]);
+    let store = Store::Memory(&fixture.store);
+    let manifest = store
+        .load_manifest(&fixture.key, VAULT_ID, &fixture.root.id)
+        .await
+        .unwrap()
+        .unwrap()
+        .0;
+    assert!(!manifest.files.contains_key("gone.txt"));
+    assert!(manifest.files.contains_key("keep.txt"));
+}
+
+#[tokio::test]
+async fn pushing_an_unchanged_tree_does_not_republish() {
+    let fixture = Fixture::new();
+    fixture.write("a.txt", "alpha");
+    let first = fixture.attempt(Direction::Push, &[], &[]).await.unwrap();
+    let baseline = Fixture::baseline_from(&first);
+
+    let second = fixture
+        .attempt(Direction::Push, &baseline, &[])
+        .await
+        .unwrap();
+
+    assert!(second.pushed.is_empty(), "{:?}", second.pushed);
+    assert!(second.removed_remote.is_empty());
+    assert_eq!(second.revision, first.revision);
+}

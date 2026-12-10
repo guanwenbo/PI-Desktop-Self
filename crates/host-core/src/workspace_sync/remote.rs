@@ -389,3 +389,94 @@ pub(crate) async fn publish_index_entry(
     }
     anyhow::bail!("SYNC_WORKSPACE_CAS_LOST: the workspace index kept changing")
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::config_sync::create_vault;
+
+    const VAULT_ID: &str = "vault-index";
+
+    fn entry(remote_id: &str, name: &str, files: i64) -> IndexEntry {
+        IndexEntry {
+            remote_id: remote_id.into(),
+            logical_id: crate::workspace_identity::logical_project_id(name),
+            display_name: name.into(),
+            scope: String::new(),
+            files,
+            bytes: files * 10,
+            updated_at: config_sync::now_ts(),
+            device_id: "device-aaaa-bbbb".into(),
+        }
+    }
+
+    #[tokio::test]
+    async fn the_index_lists_every_root_sorted_by_name() {
+        let (_, key) = create_vault("password", VAULT_ID).unwrap();
+        let memory = MemoryStore::new();
+        let store = Store::Memory(&memory);
+
+        publish_index_entry(&store, &key, VAULT_ID, entry("r-zeta", "zeta", 2))
+            .await
+            .unwrap();
+        publish_index_entry(&store, &key, VAULT_ID, entry("r-alpha", "alpha", 1))
+            .await
+            .unwrap();
+
+        let (index, etag) = store.load_index(&key, VAULT_ID).await.unwrap().unwrap();
+        assert!(etag.is_some());
+        let names: Vec<&str> = index
+            .roots
+            .iter()
+            .map(|root| root.display_name.as_str())
+            .collect();
+        assert_eq!(names, vec!["alpha", "zeta"]);
+    }
+
+    /// The index is shared by every device on the vault, so publishing one
+    /// root must merge into what is already there instead of replacing it.
+    #[tokio::test]
+    async fn republishing_a_root_keeps_what_another_device_listed() {
+        let (_, key) = create_vault("password", VAULT_ID).unwrap();
+        let memory = MemoryStore::new();
+        let store = Store::Memory(&memory);
+
+        publish_index_entry(&store, &key, VAULT_ID, entry("r-1", "alpha", 1))
+            .await
+            .unwrap();
+        // Another device lists its own root between our two pushes.
+        let (mut index, etag) = store.load_index(&key, VAULT_ID).await.unwrap().unwrap();
+        index.upsert(entry("r-2", "beta", 4));
+        assert!(store
+            .save_index(&key, VAULT_ID, &index, etag.as_deref())
+            .await
+            .unwrap());
+
+        publish_index_entry(&store, &key, VAULT_ID, entry("r-1", "alpha", 9))
+            .await
+            .unwrap();
+
+        let (index, _) = store.load_index(&key, VAULT_ID).await.unwrap().unwrap();
+        assert_eq!(index.roots.len(), 2);
+        assert_eq!(index.roots[0].remote_id, "r-1");
+        assert_eq!(index.roots[0].files, 9, "our own counts must be refreshed");
+        assert_eq!(index.roots[1].remote_id, "r-2");
+    }
+
+    #[tokio::test]
+    async fn an_unrecognized_index_is_refused_instead_of_trusted() {
+        let (_, key) = create_vault("password", VAULT_ID).unwrap();
+        let memory = MemoryStore::new();
+        let store = Store::Memory(&memory);
+        let bogus = br#"{"format":"something-else","version":1,"roots":[]}"#.to_vec();
+        let body = config_sync::encrypt_object(&key, INDEX_PURPOSE, VAULT_ID, &bogus).unwrap();
+        assert!(memory.create(&index_path(VAULT_ID), body).await);
+
+        let error = store
+            .load_index(&key, VAULT_ID)
+            .await
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("SYNC_WORKSPACE_UNSUPPORTED"), "{error}");
+    }
+}

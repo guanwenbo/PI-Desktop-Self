@@ -10,6 +10,11 @@ pub(crate) use crypto::{
 };
 pub(crate) use transport::{remote_error_is_offline, S3Config, S3Transport, WriteCompat};
 
+/// The in-process S3 subset the transport tests serve, exposed so other test
+/// modules can exercise real HTTP without a bucket or credentials.
+#[cfg(test)]
+pub(crate) use transport::tests::fixture;
+
 mod access;
 
 pub(crate) use access::{vault_access, VaultAccess};

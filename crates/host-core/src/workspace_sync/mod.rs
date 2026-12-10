@@ -29,6 +29,10 @@ mod scan;
 mod run_tests;
 
 #[cfg(test)]
+#[path = "http_tests.rs"]
+mod http_tests;
+
+#[cfg(test)]
 mod tests;
 
 pub(crate) use apply::{quarantine_root, run, Direction, Resolution, RunRequest};
