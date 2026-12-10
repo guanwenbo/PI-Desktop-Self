@@ -1,0 +1,20 @@
+crates/host-core/src/config_sync/engine.rs
+  h_b98c004121ae66 914,1105-1128
+crates/host-core/src/config_sync/handlers.rs
+  h_b98c004121ae66 80-81,86-89,91
+crates/host-core/src/config_sync/transport_tests.rs
+  h_b98c004121ae66 256-263
+docs/spec/03-runtime/22-config-sync.md
+  h_b98c004121ae66 329-332
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d41350f15989e073673f244a42cf55e4496bd9de",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
