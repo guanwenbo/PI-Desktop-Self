@@ -2,6 +2,15 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const enEntries: ChangelogEntry[] = [
   {
+    version: "0.29.0",
+    date: "2026-12-10",
+    highlights: [
+      "A project now really reaches your other machine: push it here, then pick a local folder there and pull it down. Two machines that use the same project name find the same remote copy without any setup.",
+      "The change list is a real three-way comparison — what is here, what was last synced, what the other device published — with the size on both sides and every conflict named. When the vault is locked it falls back to the local half and says so.",
+      "The file sync panel lets you choose which folders travel, search and filter them by state, and decide each conflict before anything moves; a project's own menu can push or pull it without opening settings.",
+    ],
+  },
+  {
     version: "0.28.4",
     date: "2026-12-10",
     highlights: [

@@ -2,6 +2,15 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const deEntries: ChangelogEntry[] = [
   {
+    version: "0.29.0",
+    date: "2026-12-10",
+    highlights: [
+      "Ein Projekt erreicht jetzt wirklich dein anderes Gerät: hier hochladen, dort einen lokalen Ordner wählen und herunterladen. Zwei Geräte mit demselben Projektnamen finden dieselbe entfernte Kopie ohne jede Einrichtung.",
+      "Die Änderungsliste ist ein echter Drei-Wege-Vergleich — was hier liegt, was zuletzt synchronisiert wurde, was das andere Gerät veröffentlicht hat — mit der Größe beider Seiten und jedem benannten Konflikt. Ist der Tresor gesperrt, zeigt sie nur die lokale Hälfte und sagt das auch.",
+      "Im Dateisynchronisierungs-Bereich wählst du, welche Ordner mitreisen, suchst und filterst sie nach Zustand und entscheidest jeden Konflikt, bevor sich etwas bewegt; das Menü eines Projekts lädt es hoch oder herunter, ohne die Einstellungen zu öffnen.",
+    ],
+  },
+  {
     version: "0.28.4",
     date: "2026-12-10",
     highlights: [
