@@ -146,6 +146,7 @@ import {
   subagentToolsLabel,
   type ProposalKind,
   type SubagentPermission,
+  ErrorCodes,
   GEN_UI_SKILL_ID,
   withoutReasoningReplayPlaceholder,
 } from "@pi-desktop/shared";
@@ -1120,6 +1121,15 @@ export type AgentRuntimeOptions = {
   /** Bounded diagnostics routed to the Electron logger, never the transcript. */
   onDiagnostic?: (diagnostic: AgentRuntimeDiagnostic) => void;
   /**
+   * A turn whose provider request was refused for size. The sidecar narrows the
+   * session's history-image budget for the next attempt; without that, a retry
+   * would rebuild the identical body and fail the identical way.
+   */
+  onRequestTooLarge?: (info: {
+    requestBytes?: number;
+    limitBytes?: number;
+  }) => void;
+  /**
    * Delegation lifecycle observations, forwarded to the host so a plugin with
    * the delegations permission can follow a delegate without reading the
    * transcript. Never persisted and never replayed.
@@ -1142,7 +1152,12 @@ export type AgentRuntimeOptions = {
 };
 
 export type AgentRuntimeDiagnostic = {
-  kind: "compaction_failure" | "compaction_shape" | "thinking_signature_repair";
+  kind:
+    | "compaction_failure"
+    | "compaction_shape"
+    | "compaction_outcome"
+    | "request_too_large"
+    | "thinking_signature_repair";
   sessionId: string;
   turnId?: string;
   requestId: string;
@@ -1931,6 +1946,12 @@ export class DesktopAgentRuntime {
   private host: RuntimeHost;
   private onEvent: (envelope: AgentEventEnvelope) => void;
   private onDiagnostic: (diagnostic: AgentRuntimeDiagnostic) => void;
+  private onRequestTooLarge: (info: {
+    requestBytes?: number;
+    limitBytes?: number;
+  }) => void;
+  /** One size report per turn: a retry is the same evidence, not new evidence. */
+  private requestTooLargeReported = false;
   private onDelegationEvent: (event: DelegationEvent) => void;
   private streamSink: StreamCoalescer;
   private baseSystemPrompt: string;
@@ -2192,6 +2213,7 @@ export class DesktopAgentRuntime {
     this.host = opts.host;
     this.batchPlanner = new BatchPlanner(this.host, this.sessionId);
     this.onDiagnostic = opts.onDiagnostic ?? (() => undefined);
+    this.onRequestTooLarge = opts.onRequestTooLarge ?? (() => undefined);
     this.onDelegationEvent = opts.onDelegationEvent ?? (() => undefined);
     this.hostCloseUnsubscribe = this.host.onClose?.(() => {
       this.cleanupActiveToolProgress();
@@ -2321,6 +2343,7 @@ Do not invent objections or turn speculative risks into blockers. Stop when the 
         // justified a rebuild does not carry into the next request (issue #234).
         this.providerFetchFailure = undefined;
         this.providerTransportHealth.reset();
+        this.requestTooLargeReported = false;
         const requestOptions: SimpleStreamOptions = withProviderHeaders(
           withOpenCodeSessionHeaders(
             {
@@ -7121,12 +7144,43 @@ Do not invent objections or turn speculative risks into blockers. Stop when the 
     return attempt;
   }
 
+  /**
+   * Record that this turn's provider request was refused for size, once.
+   *
+   * The observation is what lets the next attempt inline fewer history images;
+   * without it, a retry rebuilds the identical body. Sizes only — the
+   * diagnostic never carries message content.
+   */
+  private reportRequestTooLarge(details: Record<string, unknown> | undefined): void {
+    if (this.requestTooLargeReported) return;
+    this.requestTooLargeReported = true;
+    const requestBytes =
+      typeof details?.requestBytes === "number" ? details.requestBytes : undefined;
+    const limitBytes =
+      typeof details?.limitBytes === "number" ? details.limitBytes : undefined;
+    this.emitCompactionDiagnostic("request_too_large", randomUUID(), {
+      provider: this.provider.id,
+      model: this.provider.modelId,
+      ...(requestBytes !== undefined ? { requestBytes } : {}),
+      ...(limitBytes !== undefined ? { limitBytes } : {}),
+    });
+    this.onRequestTooLarge({
+      ...(requestBytes !== undefined ? { requestBytes } : {}),
+      ...(limitBytes !== undefined ? { limitBytes } : {}),
+    });
+  }
+
   private providerErrorWithDiagnostics(
     error: ReturnType<typeof classifyAgentError>,
     phase: "request" | "stream",
     providerWaitMs?: number,
     streamMs?: number,
   ): ReturnType<typeof classifyAgentError> {
+    // A body the runtime refused to send is this turn's own evidence about size,
+    // and it is known before any phase work: report it once.
+    if (error.code === ErrorCodes.REQUEST_TOO_LARGE) {
+      this.reportRequestTooLarge(error.details);
+    }
     // Local preparation never reached the provider: keep its phase and cause
     // instead of attaching stale HTTP status or a synthetic stream phase.
     if (error.details?.origin === "local") return error;
@@ -8334,6 +8388,20 @@ Do not invent objections or turn speculative risks into blockers. Stop when the 
       willRetry,
       ...(fallback ? { fallback } : {}),
       mark: contextCompactionMark(checkpoint),
+    });
+    // A checkpoint is only a fix if the request it guards can now go out. The
+    // token estimate compaction optimizes and the byte ceiling it cannot see
+    // disagree on an image-heavy session, so record both numbers and whether
+    // they cleared the threshold that would have started another compaction.
+    const compactionThreshold = automaticCompactionThresholdFor(compactedBudget);
+    this.emitCompactionDiagnostic("compaction_outcome", randomUUID(), {
+      reason,
+      tokensBefore: checkpoint.tokensBefore,
+      tokensAfter: compactedBudget.tokens,
+      hardLimit: compactedBudget.hardLimit,
+      compactionThreshold,
+      belowThreshold: compactedBudget.tokens < compactionThreshold,
+      ...(fallback ? { fallback } : {}),
     });
     return "persisted";
   }

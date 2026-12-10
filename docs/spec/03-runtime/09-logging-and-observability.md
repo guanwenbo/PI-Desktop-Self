@@ -153,6 +153,17 @@ record.
   output limit (or `omitted`). It never carries prompt text, tool schemas,
   endpoint URLs, credentials, or provider error prose. Retries and chunked
   summaries use a fresh request id at every request boundary.
+- a compaction that completed: one `session.compaction.outcome` record carrying
+  the reason, `tokensBefore`, `tokensAfter`, `hardLimit`, the threshold that
+  would start another compaction, and `belowThreshold`. A checkpoint that does
+  not clear its own threshold logs at warn: the token estimate it optimizes and
+  the request's byte ceiling are separate meters, so clearing one does not mean
+  the guarded request can be sent.
+- a provider request refused for size: one `session.request.too_large` record
+  carrying provider/model identifiers and `requestBytes`/`limitBytes` when
+  known. The same observation narrows the session's history-image budget by
+  half for the next attempt (6 MiB → 3 → 1.5 → 768 KiB → 384 KiB → none), and a
+  turn that settles without another refusal restores the full budget.
 - tool completion/failure/interruption and permission request/decision/cancellation;
 - Plan artifact creation, approval, expiry, rejection, execution transition,
   and startup interruption;
