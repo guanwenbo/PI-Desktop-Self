@@ -203,3 +203,16 @@ export type ConfigSyncRestoreInput = {
   revisionId: string;
   acknowledgePropagation: boolean;
 };
+
+/** One project root as the vault index describes it, for restoring a project
+ *  this machine does not have yet. */
+export type WorkspaceRemoteRoot = {
+  remoteId: string;
+  logicalId: string;
+  displayName: string;
+  scope: string;
+  files: number;
+  bytes: number;
+  updatedAt: string;
+  deviceId: string;
+};

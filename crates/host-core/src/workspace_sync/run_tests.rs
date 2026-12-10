@@ -17,9 +17,35 @@ const DEVICE: &str = "device-aaaa-bbbb";
 struct Fixture {
     project: tempfile::TempDir,
     data_dir: tempfile::TempDir,
-    store: MemoryStore,
+    store: std::sync::Arc<MemoryStore>,
     key: VaultKey,
     root: SyncRoot,
+}
+
+impl Fixture {
+    /// A second machine: its own project directory, its own ledger root id, but
+    /// the same vault and the same derived remote id — the two devices a real
+    /// user has.
+    fn sharing(
+        store: std::sync::Arc<MemoryStore>,
+        key: VaultKey,
+        root_id: &str,
+        remote_id: &str,
+    ) -> Self {
+        Self {
+            project: tempfile::tempdir().unwrap(),
+            data_dir: tempfile::tempdir().unwrap(),
+            store,
+            key,
+            root: SyncRoot {
+                id: root_id.into(),
+                project_id: 1,
+                rel_scope: String::new(),
+                enabled: true,
+                remote_id: remote_id.into(),
+            },
+        }
+    }
 }
 
 impl Fixture {
@@ -28,13 +54,14 @@ impl Fixture {
         Self {
             project: tempfile::tempdir().unwrap(),
             data_dir: tempfile::tempdir().unwrap(),
-            store: MemoryStore::new(),
+            store: std::sync::Arc::new(MemoryStore::new()),
             key,
             root: SyncRoot {
                 id: "root-1".into(),
                 project_id: 1,
                 rel_scope: String::new(),
                 enabled: true,
+                remote_id: "root-1".into(),
             },
         }
     }
@@ -335,4 +362,70 @@ async fn a_remote_deletion_parks_the_file_instead_of_destroying_it() {
     assert!(!fixture.project.path().join("a.txt").exists());
     let parked = Path::new(&outcome.quarantine_dir);
     assert!(parked.exists(), "quarantine directory missing");
+}
+
+/// The point of the whole feature: a machine that never had the project reads
+/// what the first one published. Both derive the same remote id from the name
+/// they share, even though their own row ids differ.
+#[tokio::test]
+async fn another_device_pulls_what_this_one_published() {
+    let (_, key) = create_vault("password", VAULT_ID).unwrap();
+    let store = std::sync::Arc::new(MemoryStore::new());
+    let logical = crate::workspace_identity::logical_project_id("Pi Desktop");
+    let remote = crate::workspace_identity::remote_root_id(&logical, "");
+
+    let device_a = Fixture::sharing(store.clone(), key.clone(), "root-a", &remote);
+    device_a.write("src/main.rs", "fn main() {}");
+    let pushed = device_a.attempt(Direction::Push, &[], &[]).await.unwrap();
+    assert_eq!(pushed.pushed, vec!["src/main.rs"]);
+
+    let device_b = Fixture::sharing(store, key, "root-b", &remote);
+    assert_ne!(device_a.root.id, device_b.root.id);
+    let pulled = device_b.attempt(Direction::Pull, &[], &[]).await.unwrap();
+    assert_eq!(pulled.pulled, vec!["src/main.rs"]);
+    assert_eq!(device_b.read("src/main.rs"), "fn main() {}");
+    assert!(!device_a.project.path().join("missing.rs").exists());
+}
+
+#[tokio::test]
+async fn a_local_deletion_reaches_the_vault_on_the_next_push() {
+    let fixture = Fixture::new();
+    fixture.write("keep.txt", "keep");
+    fixture.write("gone.txt", "gone");
+    let pushed = fixture.attempt(Direction::Push, &[], &[]).await.unwrap();
+    let baseline = Fixture::baseline_from(&pushed);
+
+    std::fs::remove_file(fixture.project.path().join("gone.txt")).unwrap();
+    let second = fixture
+        .attempt(Direction::Push, &baseline, &[])
+        .await
+        .unwrap();
+
+    assert_eq!(second.removed_remote, vec!["gone.txt"]);
+    let store = Store::Memory(&fixture.store);
+    let manifest = store
+        .load_manifest(&fixture.key, VAULT_ID, &fixture.root.id)
+        .await
+        .unwrap()
+        .unwrap()
+        .0;
+    assert!(!manifest.files.contains_key("gone.txt"));
+    assert!(manifest.files.contains_key("keep.txt"));
+}
+
+#[tokio::test]
+async fn pushing_an_unchanged_tree_does_not_republish() {
+    let fixture = Fixture::new();
+    fixture.write("a.txt", "alpha");
+    let first = fixture.attempt(Direction::Push, &[], &[]).await.unwrap();
+    let baseline = Fixture::baseline_from(&first);
+
+    let second = fixture
+        .attempt(Direction::Push, &baseline, &[])
+        .await
+        .unwrap();
+
+    assert!(second.pushed.is_empty(), "{:?}", second.pushed);
+    assert!(second.removed_remote.is_empty());
+    assert_eq!(second.revision, first.revision);
 }

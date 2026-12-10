@@ -4,7 +4,7 @@ use std::fs;
 use std::path::Path;
 
 use super::plan::{plan, ChangeKind, PlanReport};
-use super::roots::{normalize_scope, set_root, BaselineFile};
+use super::roots::{adopt_root, adopted_remote_ids, normalize_scope, set_root, BaselineFile};
 use super::scan::{scan_root, ScanLimits, SkipReason};
 use super::{enabled_roots, LocalFile, RemoteFile};
 
@@ -347,4 +347,58 @@ fn baseline_omits_tombstones() {
     assert_eq!(rows.len(), 1);
     assert_eq!(rows[0].rel_path, "live.txt");
     assert_eq!(rows[0].remote_digest.as_deref(), Some("e1"));
+}
+
+#[test]
+fn set_root_derives_the_id_the_other_device_will_compute() {
+    let (dir, db, project_id) = test_db();
+    let name = db.get_project(project_id).unwrap().unwrap().name;
+    let logical = crate::workspace_identity::logical_project_id(&name);
+    // One project, two scopes: the whole project and one folder are different
+    // roots, so they must not share a remote directory.
+    let whole = set_root(&db, project_id, "", true).unwrap();
+    let docs = set_root(&db, project_id, "docs", true).unwrap();
+    assert_eq!(
+        whole.remote_id,
+        crate::workspace_identity::remote_root_id(&logical, "")
+    );
+    assert_eq!(
+        docs.remote_id,
+        crate::workspace_identity::remote_root_id(&logical, "docs")
+    );
+    assert_ne!(whole.remote_id, docs.remote_id);
+    assert!(!whole.remote_id.is_empty());
+    drop(dir);
+}
+
+#[test]
+fn an_adopted_remote_id_survives_a_later_set_root() {
+    let (dir, db, project_id) = test_db();
+    let derived = set_root(&db, project_id, "", true).unwrap();
+    let claimed = "0123456789abcdef0123456789abcdef01234567";
+    assert_ne!(derived.remote_id, claimed);
+
+    let adopted = adopt_root(&db, project_id, "", claimed, true).unwrap();
+    assert_eq!(adopted.remote_id, claimed);
+    assert_eq!(adopted.id, derived.id, "adoption must reuse the row");
+
+    // Re-enabling the same scope recomputes the derived id; the claimed one wins.
+    let again = set_root(&db, project_id, "", true).unwrap();
+    assert_eq!(again.remote_id, claimed);
+    assert_eq!(
+        adopted_remote_ids(&db).unwrap().get(claimed),
+        Some(&project_id)
+    );
+    drop(dir);
+}
+
+#[test]
+fn adopt_root_refuses_an_empty_remote_id() {
+    let (dir, db, project_id) = test_db();
+    let error = adopt_root(&db, project_id, "", "", true)
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains("SYNC_WORKSPACE_INVALID"), "{error}");
+    assert!(adopted_remote_ids(&db).unwrap().is_empty());
+    drop(dir);
 }

@@ -25,6 +25,7 @@ import {
 } from "../lib/sidebar-floating-menu";
 import { useTranslation } from "react-i18next";
 import { api } from "../lib/api";
+import { syncProjectCloud } from "../lib/project-cloud-sync";
 import { formatSessionLastReplyDate } from "../lib/sidebar-session-date";
 import { SessionHoverCard } from "../features/sessions/SessionHoverCard";
 import { useSessionHoverCard } from "../features/sessions/useSessionHoverCard";
@@ -113,6 +114,8 @@ import {
   IconBranch,
   IconCheck,
   IconChevronDown,
+  IconCloudDown,
+  IconCloudUp,
   IconCopy,
   IconCircleAlert,
   IconNewSession,
@@ -1837,6 +1840,36 @@ export function Sidebar({
     ],
   );
 
+  const syncProjectCloudNow = async (entry: ProjectEntry, direction: "push" | "pull") => {
+    closeMenus(false);
+    const result = await syncProjectCloud(entry.path, direction);
+    if (result.ok) {
+      const count = direction === "push" ? result.pushed : result.pulled;
+      showToast(
+        t(
+          direction === "push"
+            ? "settings.configSync.fileSyncMenuPushed"
+            : "settings.configSync.fileSyncMenuPulled",
+          { count, defaultValue: direction === "push" ? "Pushed files" : "Pulled files" },
+        ),
+      );
+      return;
+    }
+    const message =
+      result.reason === "locked"
+        ? t("settings.configSync.fileSyncMenuLocked", { defaultValue: "Unlock cloud sync first" })
+        : result.reason === "notConfigured"
+          ? t("settings.configSync.fileSyncMenuNotConfigured", {
+              defaultValue: "Set up cloud sync first",
+            })
+          : result.reason === "conflict"
+            ? t("settings.configSync.fileSyncMenuConflict", {
+                defaultValue: "Resolve the conflicts in Settings → Cloud sync first",
+              })
+            : result.message;
+    showToast(message, { variant: "warning" });
+  };
+
   const projectMenuContent = useCallback(
     (entry: ProjectEntry): SidebarMenuPanelContent => {
       const archived = Boolean(entry.meta.archived);
@@ -1896,6 +1929,25 @@ export function Sidebar({
             label: t("worktree.menu.group", { defaultValue: "Git" }),
             icon: <IconBranch size={14} />,
             items: projectIsolationItems,
+          }),
+          sidebarMenuSubmenu({
+            id: "project-cloud-sync",
+            label: t("settings.configSync.fileSyncMenu", { defaultValue: "Cloud sync" }),
+            icon: <IconCloudUp size={14} />,
+            items: [
+              sidebarMenuAction({
+                id: "project-cloud-push",
+                label: t("settings.configSync.fileSyncMenuPush", { defaultValue: "Push" }),
+                icon: <IconCloudUp size={14} />,
+                onSelect: () => void syncProjectCloudNow(entry, "push"),
+              }),
+              sidebarMenuAction({
+                id: "project-cloud-pull",
+                label: t("settings.configSync.fileSyncMenuPull", { defaultValue: "Pull" }),
+                icon: <IconCloudDown size={14} />,
+                onSelect: () => void syncProjectCloudNow(entry, "pull"),
+              }),
+            ],
           }),
           sidebarMenuSubmenu({
             id: "project-danger",

@@ -22,6 +22,10 @@ mod workspace_sync_rpc;
 mod worktree_rpc;
 
 #[cfg(test)]
+#[path = "workspace_sync_s3_tests.rs"]
+mod workspace_sync_s3_tests;
+
+#[cfg(test)]
 mod session_mode_create_tests;
 
 #[cfg(test)]

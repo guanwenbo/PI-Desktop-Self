@@ -24,6 +24,8 @@ pub(crate) async fn handle(
         "syncWorkspace.roots.set" => roots_set(state, params).await,
         "syncWorkspace.changes" => changes(state, params).await,
         "syncWorkspace.run" => run_sync(state, params).await,
+        "syncWorkspace.remoteList" => remote_list(state, params).await,
+        "syncWorkspace.adopt" => adopt(state, params).await,
         _ => Err(rpc_err(
             1002,
             format!("unknown workspace sync method: {method}"),
@@ -95,7 +97,7 @@ async fn roots_set(state: Arc<Mutex<AppState>>, params: Value) -> Result<Value, 
 async fn changes(state: Arc<Mutex<AppState>>, params: Value) -> Result<Value, JsonRpcError> {
     let project_id = project_id_param(&params)?;
     let limits = ScanLimits::default();
-    let (project_path, roots, baselines) = {
+    let (project_path, roots, baselines, access) = {
         let st = state.lock().await;
         let project = st
             .db
@@ -107,7 +109,10 @@ async fn changes(state: Arc<Mutex<AppState>>, params: Value) -> Result<Value, Js
         for root in &roots {
             baselines.push(workspace_sync::baseline(&st.db, &root.id).map_err(mapped)?);
         }
-        (project.path, roots, baselines)
+        // Without an unlocked vault the listing still shows the local half: a
+        // locked vault must not hide what this machine changed.
+        let access = crate::config_sync::vault_access(&st).ok();
+        (project.path, roots, baselines, access)
     };
 
     let project_root = Path::new(&project_path);
@@ -125,7 +130,38 @@ async fn changes(state: Arc<Mutex<AppState>>, params: Value) -> Result<Value, Js
                 continue;
             }
         };
-        let report = workspace_sync::plan(&scan.files, baseline, &[]);
+        let remote = match access.as_ref() {
+            Some(access) => {
+                let store = workspace_sync::Store::Vault(access);
+                match store
+                    .load_manifest(&access.key, &access.vault_id, &root.remote_id)
+                    .await
+                {
+                    Ok(Some((manifest, _))) => manifest
+                        .files
+                        .iter()
+                        .map(|(rel_path, entry)| workspace_sync::RemoteFile {
+                            rel_path: rel_path.clone(),
+                            size: entry.size,
+                            etag: entry.object.clone(),
+                        })
+                        .collect(),
+                    Ok(None) => Vec::new(),
+                    Err(error) => {
+                        // A failed read is reported against this root only, so
+                        // one broken scope cannot hide the rest of the project.
+                        roots_json.push(json!({
+                            "root": root,
+                            "projectPath": project_path,
+                            "error": error.to_string(),
+                        }));
+                        continue;
+                    }
+                }
+            }
+            None => Vec::new(),
+        };
+        let report = workspace_sync::plan(&scan.files, baseline, &remote);
         let blocked = report.is_blocked();
         roots_json.push(json!({
             "root": root,
@@ -134,6 +170,7 @@ async fn changes(state: Arc<Mutex<AppState>>, params: Value) -> Result<Value, Js
             "blocked": blocked,
             "skipped": scan.skipped,
             "unreadableDirs": scan.unreadable_dirs,
+            "offline": access.is_none(),
         }));
     }
 
@@ -223,7 +260,92 @@ async fn run_sync(state: Arc<Mutex<AppState>>, params: Value) -> Result<Value, J
         let st = state.lock().await;
         workspace_sync::apply_updates(&st.db, &root.id, &outcome.updates).map_err(mapped)?;
     }
+    // Publish the vault's index entry so another device can find this project by
+    // name. The manifest already carries the files, so a failure here costs the
+    // listing, not the data — say so instead of failing a completed sync.
+    if direction == Direction::Push {
+        let display_name = {
+            let st = state.lock().await;
+            st.db
+                .get_project(project_id)
+                .map_err(mapped)?
+                .map(|project| project.name)
+                .unwrap_or_default()
+        };
+        if let Ok(Some((manifest, _))) = store
+            .load_manifest(&access.key, &access.vault_id, &root.remote_id)
+            .await
+        {
+            let entry = workspace_sync::IndexEntry {
+                remote_id: root.remote_id.clone(),
+                logical_id: crate::workspace_identity::logical_project_id(&display_name),
+                display_name,
+                scope: root.rel_scope.clone(),
+                files: manifest.files.len() as i64,
+                bytes: manifest.files.values().map(|file| file.size).sum(),
+                updated_at: manifest.updated_at.clone(),
+                device_id: access.device_id.clone(),
+            };
+            if let Err(error) =
+                workspace_sync::publish_index_entry(&store, &access.key, &access.vault_id, entry)
+                    .await
+            {
+                tracing::warn!(%error, "workspace index entry was not published");
+            }
+        }
+    }
     serde_json::to_value(&outcome).map_err(|error| mapped(error.into()))
+}
+
+/// `syncWorkspace.remoteList`: what the vault holds, and which of those roots
+/// this device already maps. This is the whole reason a project can be restored
+/// on a machine that never had it: the index carries the name and the counts,
+/// the manifest carries the files.
+async fn remote_list(state: Arc<Mutex<AppState>>, _params: Value) -> Result<Value, JsonRpcError> {
+    let (access, adopted) = {
+        let st = state.lock().await;
+        let access = crate::config_sync::vault_access(&st).map_err(mapped)?;
+        let adopted = workspace_sync::adopted_remote_ids(&st.db).map_err(mapped)?;
+        (access, adopted)
+    };
+    let store = workspace_sync::Store::Vault(&access);
+    let index = store
+        .load_index(&access.key, &access.vault_id)
+        .await
+        .map_err(mapped)?;
+    let roots: Vec<Value> = index
+        .map(|(index, _)| index.roots)
+        .unwrap_or_default()
+        .into_iter()
+        .map(|entry| {
+            let project_id = adopted.get(&entry.remote_id).copied();
+            json!({ "root": entry, "projectId": project_id })
+        })
+        .collect();
+    Ok(json!({ "roots": roots }))
+}
+
+/// `syncWorkspace.adopt { path, remoteId, scope }`: bind a local folder to a
+/// root another device published, registering the project if that folder is new.
+async fn adopt(state: Arc<Mutex<AppState>>, params: Value) -> Result<Value, JsonRpcError> {
+    let path = params
+        .get("path")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|path| !path.is_empty())
+        .ok_or_else(|| rpc_err(1002, "a local folder is required", "INVALID_ARGUMENT"))?;
+    let remote_id = params
+        .get("remoteId")
+        .and_then(Value::as_str)
+        .filter(|id| !id.is_empty())
+        .ok_or_else(|| rpc_err(1002, "remoteId is required", "INVALID_ARGUMENT"))?
+        .to_string();
+    let scope = scope_param(&params).to_string();
+    let st = state.lock().await;
+    let project_id = st.db.ensure_project(path, false).map_err(mapped)?;
+    let root =
+        workspace_sync::adopt_root(&st.db, project_id, &scope, &remote_id, true).map_err(mapped)?;
+    Ok(json!({ "projectId": project_id, "root": root }))
 }
 
 #[cfg(test)]

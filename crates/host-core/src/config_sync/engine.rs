@@ -917,7 +917,7 @@ fn send_state_notification(tx: &mpsc::UnboundedSender<String>, st: &mut AppState
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::config_sync::domains::{
         DOMAIN_APPLICATION, DOMAIN_MCP, DOMAIN_PROVIDERS, DOMAIN_SKILLS,
@@ -1026,14 +1026,14 @@ mod tests {
             .collect()
     }
 
-    pub(super) async fn configure_test_device(
+    pub(crate) async fn configure_test_device(
         data_dir: &Path,
         endpoint: &str,
     ) -> Result<Arc<Mutex<AppState>>> {
         configure_test_device_mode(data_dir, endpoint, "sync").await
     }
 
-    pub(super) async fn configure_test_device_mode(
+    pub(crate) async fn configure_test_device_mode(
         data_dir: &Path,
         endpoint: &str,
         mode: &str,
@@ -1067,7 +1067,7 @@ mod tests {
         Ok(state)
     }
 
-    pub(super) fn run_in_isolated_process(test_name: &str) -> Result<bool> {
+    pub(crate) fn run_in_isolated_process(test_name: &str) -> Result<bool> {
         const ISOLATED_PROCESS: &str = "PI_DESKTOP_CONFIG_SYNC_TEST_CHILD";
         if std::env::var(ISOLATED_PROCESS).as_deref() == Ok(test_name) {
             return Ok(false);

@@ -210,6 +210,8 @@ export const IPC = {
     syncWorkspaceRootsSet: "pi-desktop/syncWorkspace/roots/set",
     syncWorkspaceChanges: "pi-desktop/syncWorkspace/changes",
     syncWorkspaceRun: "pi-desktop/syncWorkspace/run",
+    syncWorkspaceRemoteList: "pi-desktop/syncWorkspace/remoteList",
+    syncWorkspaceAdopt: "pi-desktop/syncWorkspace/adopt",
     syncSessionsPublish: "pi-desktop/syncSessions/publish",
     syncSessionsList: "pi-desktop/syncSessions/list",
     syncSessionsImport: "pi-desktop/syncSessions/import",

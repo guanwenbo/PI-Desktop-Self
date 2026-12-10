@@ -2,6 +2,15 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const esEntries: ChangelogEntry[] = [
   {
+    version: "0.29.0",
+    date: "2026-12-10",
+    highlights: [
+      "Un proyecto llega de verdad a tu otro equipo: lo subes aquí, eliges una carpeta local allí y lo bajas. Dos equipos con el mismo nombre de proyecto encuentran la misma copia remota sin configurar nada.",
+      "La lista de cambios es una comparación real de tres vías —lo que hay aquí, lo último sincronizado y lo que publicó el otro equipo— con el tamaño de ambos lados y cada conflicto con nombre. Si la bóveda está bloqueada, muestra solo la mitad local y lo dice.",
+      "El panel de sincronización de archivos te deja elegir qué carpetas viajan, buscarlas y filtrarlas por estado, y decidir cada conflicto antes de que se mueva nada; el menú de un proyecto lo sube o baja sin abrir los ajustes.",
+    ],
+  },
+  {
     version: "0.28.4",
     date: "2026-12-10",
     highlights: [

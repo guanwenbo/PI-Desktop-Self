@@ -292,12 +292,22 @@ See [the S3 decision](../../adr/s3-only-configuration-backup-sync.md).
 ## Adjacent categories in the same vault
 
 Two features share the vault but not the configuration engine: **workspace
-files** (`workspace/<vaultId>/<rootId>/…`) and **session snapshots**
+files** (`workspace/<vaultId>/<remoteId>/…`) and **session snapshots**
 (`sessions/<vaultId>/…`). They reuse the vault key, the S3 connection, and the
 unlock state, and they publish through their own index objects with the same
 compare-and-swap rule (§ above), but they never enter a configuration revision,
 never require a configuration approval, and never run inside the reconciliation
 worker.
+
+A workspace root's `<remoteId>` is derived from the project name and the
+project-relative scope rather than from a local row id, so two devices that
+opted the same project in address the same directory. Each publish records the
+root in an encrypted `workspace/<vaultId>/index`
+(`{ remoteId, logicalId, displayName, scope, files, bytes, updatedAt, deviceId }`),
+which is what lets a device list projects it does not have and adopt one into a
+local folder it just created. The index is metadata only: the per-root manifest
+remains the source of truth for which files exist, and a failed index write
+costs the listing rather than the data.
 
 Their behavior is specified in `04-data-storage.md` §4.15 and the ADR
 `workspace-files-and-session-snapshots-in-the-vault.md`. Two points matter for

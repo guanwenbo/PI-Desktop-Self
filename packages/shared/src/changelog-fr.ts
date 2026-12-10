@@ -2,6 +2,15 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const frEntries: ChangelogEntry[] = [
   {
+    version: "0.29.0",
+    date: "2026-12-10",
+    highlights: [
+      "Un projet atteint enfin ton autre machine : envoie-le ici, choisis un dossier local là-bas et récupère-le. Deux machines qui utilisent le même nom de projet trouvent la même copie distante sans rien configurer.",
+      "La liste des changements est une vraie comparaison à trois voies — ce qui est ici, ce qui a été synchronisé en dernier, ce que l'autre appareil a publié — avec la taille des deux côtés et chaque conflit nommé. Coffre verrouillé, elle retombe sur la moitié locale et le dit.",
+      "Le panneau de synchronisation de fichiers te laisse choisir les dossiers qui voyagent, les chercher et les filtrer par état, et trancher chaque conflit avant que rien ne bouge ; le menu d'un projet l'envoie ou le récupère sans ouvrir les réglages.",
+    ],
+  },
+  {
     version: "0.28.4",
     date: "2026-12-10",
     highlights: [

@@ -41,6 +41,7 @@ mod user_skills;
 mod user_subagents;
 mod visualizations;
 mod workspace;
+mod workspace_identity;
 
 mod workspace_sync;
 use std::sync::Arc;

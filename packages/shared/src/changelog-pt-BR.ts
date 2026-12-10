@@ -2,6 +2,15 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const ptBREntries: ChangelogEntry[] = [
   {
+    version: "0.29.0",
+    date: "2026-12-10",
+    highlights: [
+      "Um projeto agora chega de verdade à sua outra máquina: envie aqui, escolha uma pasta local lá e baixe. Duas máquinas com o mesmo nome de projeto encontram a mesma cópia remota sem nenhuma configuração.",
+      "A lista de mudanças é uma comparação real de três vias — o que está aqui, o que foi sincronizado por último, o que o outro dispositivo publicou — com o tamanho dos dois lados e cada conflito nomeado. Com o cofre trancado, ela mostra só a metade local e avisa.",
+      "O painel de sincronização de arquivos deixa você escolher quais pastas viajam, pesquisá-las e filtrá-las por estado, e decidir cada conflito antes de qualquer coisa se mover; o menu do projeto envia ou baixa sem abrir os ajustes.",
+    ],
+  },
+  {
     version: "0.28.4",
     date: "2026-12-10",
     highlights: [

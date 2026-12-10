@@ -2,6 +2,15 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const trEntries: ChangelogEntry[] = [
   {
+    version: "0.29.0",
+    date: "2026-12-10",
+    highlights: [
+      "Bir proje artık gerçekten diğer makinenize ulaşıyor: burada gönderin, orada yerel bir klasör seçip indirin. Aynı proje adını kullanan iki makine hiçbir ayar yapmadan aynı uzak kopyayı bulur.",
+      "Değişiklik listesi artık gerçek bir üç yönlü karşılaştırma: burada ne var, en son ne eşitlendi, diğer cihaz ne yayımladı — iki tarafın boyutu ve her çakışmanın adıyla. Kasa kilitliyse yalnızca yerel tarafı gösterir ve bunu söyler.",
+      "Dosya eşitleme panelinde hangi klasörlerin gideceğini seçebilir, arayıp duruma göre süzebilir ve bir şey yer değiştirmeden her çakışmaya karar verebilirsiniz; proje menüsü ayarları açmadan gönderip indirebilir.",
+    ],
+  },
+  {
     version: "0.28.4",
     date: "2026-12-10",
     highlights: [

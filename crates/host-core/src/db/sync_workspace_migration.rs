@@ -29,12 +29,15 @@ CREATE TABLE IF NOT EXISTS sync_workspace_roots (
   project_id  INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
   rel_scope   TEXT NOT NULL DEFAULT '',
   enabled     INTEGER NOT NULL DEFAULT 1 CHECK (enabled IN (0, 1)),
+  remote_id   TEXT NOT NULL DEFAULT '',
   created_at  INTEGER NOT NULL,
   updated_at  INTEGER NOT NULL,
   UNIQUE (project_id, rel_scope)
 );
 CREATE INDEX IF NOT EXISTS idx_sync_workspace_roots_project
   ON sync_workspace_roots(project_id);
+CREATE INDEX IF NOT EXISTS idx_sync_workspace_roots_remote
+  ON sync_workspace_roots(remote_id);
 
 CREATE TABLE IF NOT EXISTS sync_workspace_files (
   root_id        TEXT NOT NULL REFERENCES sync_workspace_roots(id) ON DELETE CASCADE,
@@ -90,7 +93,7 @@ mod tests {
     fn fresh_schema_creates_the_ledger() {
         let dir = tempfile::tempdir().unwrap();
         let db = Database::open(&dir.path().join("pi.sqlite")).unwrap();
-        assert_eq!(SCHEMA_VERSION, 34);
+        assert_eq!(SCHEMA_VERSION, 35);
         let version: i64 = db
             .conn()
             .query_row("PRAGMA user_version", [], |row| row.get(0))
