@@ -1,0 +1,16 @@
+crates/host-core/src/db/repositories.rs
+  h_b98c004121ae66 230
+crates/host-core/src/db/workspace_remote_migration.rs
+  h_b98c004121ae66 155-203
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2990178b33dbf4aabc9371e713e4c81688984fe7",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
