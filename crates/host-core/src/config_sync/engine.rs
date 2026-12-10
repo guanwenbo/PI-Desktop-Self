@@ -133,6 +133,9 @@ pub(crate) struct StoredConfig {
     /// Approved plugin installation intent without plugin bytes or grants.
     #[serde(default)]
     pub plugin_intents: BTreeMap<String, Value>,
+    /// Skills the last run could not publish (an oversized package, for example).
+    #[serde(default)]
+    pub skipped_skills: Vec<String>,
     #[serde(default)]
     pub recovery_points: Vec<String>,
 }
@@ -256,6 +259,8 @@ struct PublicState {
     #[serde(skip_serializing_if = "Option::is_none")]
     last_revision_id: Option<String>,
     pending_approvals: Vec<PublicPendingApproval>,
+    /// Skills the last run had to leave out, by name, so a skip is never silent.
+    skipped_skills: Vec<String>,
     mappings: Vec<PublicProjectMapping>,
     #[serde(skip_serializing_if = "Option::is_none")]
     preview: Option<domains::PreviewCounts>,
@@ -670,6 +675,7 @@ pub fn public_state(st: &mut AppState) -> Result<Value> {
             last_error: None,
             last_revision_id: None,
             pending_approvals: vec![],
+            skipped_skills: vec![],
             mappings: vec![],
             preview: None,
         })?);
@@ -701,6 +707,7 @@ pub fn public_state(st: &mut AppState) -> Result<Value> {
         let snapshot = LocalSnapshot {
             manifest: bundle.manifest.clone(),
             resources: bundle.resources.clone(),
+            skipped: Vec::new(),
         };
         Some(domains::preview(&snapshot, &selection(config_ref)))
     } else if let Some(key) = key.as_ref() {
@@ -767,6 +774,7 @@ pub fn public_state(st: &mut AppState) -> Result<Value> {
         last_error: config_ref.last_error.clone(),
         last_revision_id: config_ref.last_revision_id.clone(),
         pending_approvals: public_pending(pending.as_ref()),
+        skipped_skills: config_ref.skipped_skills.clone(),
         mappings: public_mappings(config_ref),
         preview,
     })?)

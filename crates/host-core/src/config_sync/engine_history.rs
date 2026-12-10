@@ -193,6 +193,7 @@ pub(super) async fn restore(
             resource_ids: resources.keys().cloned().collect(),
         },
         resources,
+        skipped: Vec::new(),
     };
     if config.mode == SyncMode::Sync {
         upload_snapshot(&transport, &config, &key, &candidate, &NoSyncProgress).await?;

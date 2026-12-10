@@ -2,6 +2,13 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const ptBREntries: ChangelogEntry[] = [
   {
+    version: "0.28.3",
+    date: "2026-12-10",
+    highlights: [
+      "A sincronização na nuvem não falha mais por inteiro por causa de um skill grande demais: metadados de controle de versão ficam fora do pacote, um recurso pode ter 32 MiB e um pacote 128 MiB, e um skill que ainda exceda um limite é ignorado sozinho — nomeado no estado e nunca lido como exclusão em outros dispositivos.",
+    ],
+  },
+  {
     version: "0.28.2",
     date: "2026-12-10",
     highlights: [

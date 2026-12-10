@@ -2,6 +2,13 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const enEntries: ChangelogEntry[] = [
   {
+    version: "0.28.3",
+    date: "2026-12-10",
+    highlights: [
+      "Cloud sync no longer fails as a whole over one oversized skill: version-control metadata stays out of the package, one resource may be 32 MiB and one package 128 MiB, and a skill that still exceeds a bound is skipped on its own — named in the status and never read as a deletion on other devices.",
+    ],
+  },
+  {
     version: "0.28.2",
     date: "2026-12-10",
     highlights: [

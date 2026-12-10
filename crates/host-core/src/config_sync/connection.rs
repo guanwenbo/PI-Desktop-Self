@@ -260,6 +260,9 @@ pub(super) fn config_from_input(
         recovery_points: same_state
             .map(|v| v.recovery_points.clone())
             .unwrap_or_default(),
+        skipped_skills: same_state
+            .map(|v| v.skipped_skills.clone())
+            .unwrap_or_default(),
     })
 }
 

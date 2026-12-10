@@ -2,6 +2,13 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const koEntries: ChangelogEntry[] = [
   {
+    version: "0.28.3",
+    date: "2026-12-10",
+    highlights: [
+      "클라우드 동기화가 큰 skill 하나 때문에 전체가 실패하지 않습니다. 버전 관리 메타데이터는 패키지에 포함되지 않고, 리소스 하나는 32 MiB, 패키지 하나는 128 MiB까지 허용하며, 그래도 한도를 넘는 skill은 그것만 건너뛰고 상태에 이름이 표시되며 다른 기기에서 삭제로 해석되지 않습니다.",
+    ],
+  },
+  {
     version: "0.28.2",
     date: "2026-12-10",
     highlights: [

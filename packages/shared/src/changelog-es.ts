@@ -2,6 +2,13 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const esEntries: ChangelogEntry[] = [
   {
+    version: "0.28.3",
+    date: "2026-12-10",
+    highlights: [
+      "La sincronización en la nube ya no falla entera por un skill demasiado grande: los metadatos de control de versiones quedan fuera del paquete, un recurso puede pesar 32 MiB y un paquete 128 MiB, y un skill que aún supere un límite se omite solo a sí mismo: se nombra en el estado y nunca se lee como borrado en otros dispositivos.",
+    ],
+  },
+  {
     version: "0.28.2",
     date: "2026-12-10",
     highlights: [

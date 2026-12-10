@@ -1247,6 +1247,7 @@ sklm: {
       statusTitle: "Sync status",
       statusLabel: "Current state",
       lastSuccess: "Last successful run: {{date}}",
+      skippedSkills: "패키지 크기가 동기화 한도를 넘어 동기화되지 않았습니다: {{names}}",
       lastError: "Latest error",
       unlockTitle: "Unlock vault",
       unlockDescription: "Unlock the local vault before reading or publishing data.",

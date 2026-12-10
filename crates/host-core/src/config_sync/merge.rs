@@ -344,6 +344,27 @@ mod tests {
         }
     }
 
+    /// A skill this device cannot package is skipped, and a skip must never read
+    /// as "the user deleted it here": the other devices would drop the skill.
+    #[test]
+    fn a_skipped_entity_keeps_its_base_value_instead_of_becoming_a_delete() {
+        let base = manifest(vec![entity("a", "0")]);
+        let mut local = LocalSnapshot {
+            manifest: manifest(vec![]),
+            resources: BTreeMap::new(),
+            skipped: vec![crate::config_sync::domains::SkippedEntity {
+                domain: "test".into(),
+                entity_id: "a".into(),
+                label: "a".into(),
+                reason: "SKILL_LIMIT_EXCEEDED: skill package resource is too large".into(),
+            }],
+        };
+        crate::config_sync::domains::carry_forward_skipped(&mut local, Some(&base));
+        snapshot_with_tombstones(Some(&base), &mut local, &CategorySelection::all_selected());
+        assert_eq!(local.manifest.entities, base.entities);
+        assert!(!local.manifest.entities[0].deleted);
+    }
+
     #[test]
     fn disjoint_edits_merge_and_repeat_is_idempotent() {
         let base = manifest(vec![entity("a", "0"), entity("b", "0")]);
@@ -383,6 +404,7 @@ mod tests {
         let mut local = LocalSnapshot {
             manifest: manifest(vec![]),
             resources: BTreeMap::new(),
+            skipped: Vec::new(),
         };
         let mut selection = CategorySelection::default();
         selection.0.insert("test".into(), false);
@@ -420,6 +442,7 @@ mod tests {
         let mut local = LocalSnapshot {
             manifest: manifest(vec![]),
             resources: BTreeMap::new(),
+            skipped: Vec::new(),
         };
         snapshot_with_tombstones(Some(&base), &mut local, &CategorySelection::all_selected());
         assert_eq!(local.manifest.entities, vec![tombstone]);

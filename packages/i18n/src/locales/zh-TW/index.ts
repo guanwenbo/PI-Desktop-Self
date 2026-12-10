@@ -1237,6 +1237,7 @@ sklm: {
       statusTitle: "同步狀態",
       statusLabel: "目前狀態",
       lastSuccess: "上次成功執行：{{date}}",
+      skippedSkills: "因體積超出同步上限沒有參與同步：{{names}}",
       lastError: "最近錯誤",
       unlockTitle: "解鎖保管庫",
       unlockDescription: "解鎖本機保管庫後才能讀取或發布資料。",

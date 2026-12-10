@@ -1237,6 +1237,7 @@ sklm: {
       statusTitle: "同步状态",
       statusLabel: "当前状态",
       lastSuccess: "上次成功运行：{{date}}",
+      skippedSkills: "因体积超出同步上限没有参与同步：{{names}}",
       lastError: "最近错误",
       unlockTitle: "解锁保管库",
       unlockDescription: "解锁本地保管库后才能读取或发布数据。",

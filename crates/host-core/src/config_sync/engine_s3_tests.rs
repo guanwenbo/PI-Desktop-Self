@@ -660,3 +660,51 @@ async fn legacy_project_config_and_pending_approval_do_not_block_sync() -> Resul
     assert!(device.lock().await.db.list_projects()?.is_empty());
     Ok(())
 }
+
+/// One skill nobody can package must not stop the other domains, and no device
+/// may read the skip as "the user deleted this skill here".
+#[tokio::test]
+async fn a_skill_over_the_package_bound_is_skipped_instead_of_failing_the_sync() -> Result<()> {
+    if run_in_isolated_process(
+        "config_sync::engine::s3_tests::a_skill_over_the_package_bound_is_skipped_instead_of_failing_the_sync",
+    )? {
+        return Ok(());
+    }
+    let fixture = fixture(false).await;
+    let directory = tempfile::tempdir()?;
+    let device = configure_test_device(directory.path(), &fixture.endpoint).await?;
+    let project = directory.path().join("project");
+    fs::create_dir_all(&project)?;
+    let project_path = project.to_str().unwrap().to_string();
+    let skill_root = {
+        let mut state = device.lock().await;
+        state.db.ensure_project(&project_path, false)?;
+        let record = state
+            .user_skills
+            .create(crate::user_skills::UserSkillInput {
+                id: Some("oversized".into()),
+                name: Some("Oversized".into()),
+                level: Some("project".into()),
+                project_path: Some(project_path.clone()),
+                body: Some("Do the thing.".into()),
+                shape: Some("dir".into()),
+                ..Default::default()
+            })?;
+        std::path::PathBuf::from(&record.path)
+            .parent()
+            .unwrap()
+            .to_path_buf()
+    };
+    fs::create_dir_all(skill_root.join("data"))?;
+    for index in 0..=crate::user_skills::MAX_SKILL_PACKAGE_FILES {
+        fs::write(skill_root.join("data").join(format!("{index}.txt")), b"x")?;
+    }
+    let (tx, _rx) = mpsc::unbounded_channel();
+    let synced = sync_now(device.clone(), tx).await?;
+    assert!(
+        synced["lastRevisionId"].as_str().is_some(),
+        "the sync must still publish: {synced}"
+    );
+    assert_eq!(synced["skippedSkills"], json!(["Oversized"]));
+    Ok(())
+}

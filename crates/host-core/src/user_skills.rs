@@ -19,10 +19,19 @@ const MAX_SKILLS: usize = 128;
 pub const MAX_SKILL_BYTES: usize = 128 * 1024;
 /// Cap on one sibling resource inside a directory-shaped skill package.
 /// Resources are data and scripts that are read on demand and never become
-/// prompt content, so a package may carry files well above the document cap.
-pub const MAX_SKILL_RESOURCE_BYTES: usize = 2 * 1024 * 1024;
+/// prompt content, so a package may carry files well above the document cap:
+/// real skills bundle fonts, screenshots, audio beds and sample media, and the
+/// largest single file an author reported was a 16 MiB CJK font.
+pub const MAX_SKILL_RESOURCE_BYTES: usize = 32 * 1024 * 1024;
 pub const MAX_SKILL_PACKAGE_FILES: usize = 256;
-pub const MAX_SKILL_PACKAGE_BYTES: usize = 16 * 1024 * 1024;
+/// Cap on the total resource bytes of one package. Sized so a skill that ships
+/// media for a workflow (fonts, a reference image, a music bed) still fits.
+pub const MAX_SKILL_PACKAGE_BYTES: usize = 128 * 1024 * 1024;
+/// Directory names a package never carries. A skill installed from a checkout
+/// would otherwise ship its whole object store instead of the skill.
+const IGNORED_PACKAGE_DIRS: &[&str] = &[".git", ".hg", ".svn"];
+/// Editor and OS scratch that is never part of a skill.
+const IGNORED_PACKAGE_FILES: &[&str] = &[".DS_Store", "Thumbs.db"];
 const MAX_NAME_CHARS: usize = 120;
 const MAX_DESCRIPTION_CHARS: usize = 400;
 const SKILL_KIND: &str = "skills";
@@ -527,6 +536,27 @@ fn package_relative_path(root: &Path, path: &Path) -> Result<String> {
     }
     Ok(components.join("/"))
 }
+/// Version-control metadata that a skill checkout carries but a skill does not.
+fn is_ignored_package_dir(path: &Path) -> bool {
+    path.file_name()
+        .and_then(|value| value.to_str())
+        .is_some_and(|name| {
+            IGNORED_PACKAGE_DIRS
+                .iter()
+                .any(|ignored| name.eq_ignore_ascii_case(ignored))
+        })
+}
+
+/// Editor and OS scratch that a package never publishes.
+fn is_ignored_package_file(path: &Path) -> bool {
+    path.file_name()
+        .and_then(|value| value.to_str())
+        .is_some_and(|name| {
+            IGNORED_PACKAGE_FILES
+                .iter()
+                .any(|ignored| name.eq_ignore_ascii_case(ignored))
+        })
+}
 
 fn collect_package_files(
     root: &Path,
@@ -545,11 +575,17 @@ fn collect_package_files(
             bail!("SKILL_INVALID: skill packages cannot contain symbolic links");
         }
         if metadata.is_dir() {
+            if is_ignored_package_dir(&path) {
+                continue;
+            }
             collect_package_files(root, &path, result, total)?;
             continue;
         }
         if !metadata.is_file() {
             bail!("SKILL_INVALID: skill package contains a non-file entry");
+        }
+        if is_ignored_package_file(&path) {
+            continue;
         }
         if path
             .file_name()
