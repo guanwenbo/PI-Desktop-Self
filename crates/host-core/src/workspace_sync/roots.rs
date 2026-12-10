@@ -219,8 +219,6 @@ pub(crate) fn baseline(db: &Database, root_id: &str) -> Result<Vec<BaselineFile>
     Ok(files)
 }
 
-/// Every registered root of one project, enabled or not, ordered by scope.
-
 /// Which remote roots this device already maps, and to which project.
 pub(crate) fn adopted_remote_ids(db: &Database) -> Result<std::collections::BTreeMap<String, i64>> {
     let mut stmt = db.conn().prepare_cached(
@@ -238,6 +236,8 @@ pub(crate) fn adopted_remote_ids(db: &Database) -> Result<std::collections::BTre
     }
     Ok(adopted)
 }
+
+/// Every registered root of one project, enabled or not, ordered by scope.
 pub(crate) fn all_roots(db: &Database, project_id: i64) -> Result<Vec<SyncRoot>> {
     let mut stmt = db.conn().prepare_cached(
         "SELECT id, project_id, rel_scope, enabled, remote_id

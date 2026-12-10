@@ -17,9 +17,35 @@ const DEVICE: &str = "device-aaaa-bbbb";
 struct Fixture {
     project: tempfile::TempDir,
     data_dir: tempfile::TempDir,
-    store: MemoryStore,
+    store: std::sync::Arc<MemoryStore>,
     key: VaultKey,
     root: SyncRoot,
+}
+
+impl Fixture {
+    /// A second machine: its own project directory, its own ledger root id, but
+    /// the same vault and the same derived remote id — the two devices a real
+    /// user has.
+    fn sharing(
+        store: std::sync::Arc<MemoryStore>,
+        key: VaultKey,
+        root_id: &str,
+        remote_id: &str,
+    ) -> Self {
+        Self {
+            project: tempfile::tempdir().unwrap(),
+            data_dir: tempfile::tempdir().unwrap(),
+            store,
+            key,
+            root: SyncRoot {
+                id: root_id.into(),
+                project_id: 1,
+                rel_scope: String::new(),
+                enabled: true,
+                remote_id: remote_id.into(),
+            },
+        }
+    }
 }
 
 impl Fixture {
@@ -28,7 +54,7 @@ impl Fixture {
         Self {
             project: tempfile::tempdir().unwrap(),
             data_dir: tempfile::tempdir().unwrap(),
-            store: MemoryStore::new(),
+            store: std::sync::Arc::new(MemoryStore::new()),
             key,
             root: SyncRoot {
                 id: "root-1".into(),
@@ -336,4 +362,27 @@ async fn a_remote_deletion_parks_the_file_instead_of_destroying_it() {
     assert!(!fixture.project.path().join("a.txt").exists());
     let parked = Path::new(&outcome.quarantine_dir);
     assert!(parked.exists(), "quarantine directory missing");
+}
+
+/// The point of the whole feature: a machine that never had the project reads
+/// what the first one published. Both derive the same remote id from the name
+/// they share, even though their own row ids differ.
+#[tokio::test]
+async fn another_device_pulls_what_this_one_published() {
+    let (_, key) = create_vault("password", VAULT_ID).unwrap();
+    let store = std::sync::Arc::new(MemoryStore::new());
+    let logical = crate::workspace_identity::logical_project_id("Pi Desktop");
+    let remote = crate::workspace_identity::remote_root_id(&logical, "");
+
+    let device_a = Fixture::sharing(store.clone(), key.clone(), "root-a", &remote);
+    device_a.write("src/main.rs", "fn main() {}");
+    let pushed = device_a.attempt(Direction::Push, &[], &[]).await.unwrap();
+    assert_eq!(pushed.pushed, vec!["src/main.rs"]);
+
+    let device_b = Fixture::sharing(store, key, "root-b", &remote);
+    assert_ne!(device_a.root.id, device_b.root.id);
+    let pulled = device_b.attempt(Direction::Pull, &[], &[]).await.unwrap();
+    assert_eq!(pulled.pulled, vec!["src/main.rs"]);
+    assert_eq!(device_b.read("src/main.rs"), "fn main() {}");
+    assert!(!device_a.project.path().join("missing.rs").exists());
 }

@@ -4375,3 +4375,339 @@
 .sklm-page-jump::placeholder {
   color: var(--ds-text-muted);
 }
+
+/* Workspace file sync: a list the user ticks, not a wall of buttons. */
+.settings-sync-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  padding: 12px 16px;
+  border-top: 1px solid var(--ds-tile);
+}
+
+.settings-sync-search {
+  flex: 1 1 220px;
+  max-width: 320px;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid var(--ds-tile);
+  background: var(--ds-tile-deep);
+  color: var(--ds-text-primary);
+  font: inherit;
+}
+
+.settings-sync-search:focus {
+  outline: none;
+  border-color: var(--ds-accent);
+}
+
+.settings-sync-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.settings-sync-filter {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--ds-tile);
+  background: transparent;
+  color: var(--ds-text-secondary);
+  font: inherit;
+  cursor: pointer;
+}
+
+.settings-sync-filter[aria-pressed="true"] {
+  background: var(--ds-tile);
+  color: var(--ds-text-primary);
+}
+
+.settings-sync-filter b {
+  color: var(--ds-text-muted);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.settings-sync-list {
+  border-top: 1px solid var(--ds-tile);
+}
+
+.settings-sync-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  align-items: center;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--ds-tile);
+}
+
+.settings-sync-row:last-child {
+  border-bottom: none;
+}
+
+.settings-sync-row.is-selected {
+  background: color-mix(in srgb, var(--ds-accent) 12%, transparent);
+}
+
+.settings-sync-check {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--ds-accent);
+}
+
+.settings-sync-main {
+  flex: 1 1 200px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.settings-sync-name {
+  font-weight: 550;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.settings-sync-path {
+  color: var(--ds-text-muted);
+  font-size: 11.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.settings-sync-scope {
+  color: var(--ds-text-muted);
+  font-size: 11.5px;
+}
+
+.settings-sync-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.settings-sync-tag {
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--ds-tile);
+  color: var(--ds-text-secondary);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.settings-sync-tag.is-push {
+  color: var(--ds-accent);
+  background: color-mix(in srgb, var(--ds-accent) 16%, transparent);
+}
+
+.settings-sync-tag.is-pull {
+  color: var(--ds-success);
+  background: color-mix(in srgb, var(--ds-success) 16%, transparent);
+}
+
+.settings-sync-tag.is-conflict {
+  color: var(--ds-error);
+  background: color-mix(in srgb, var(--ds-error) 16%, transparent);
+}
+
+.settings-sync-tag.is-off {
+  background: transparent;
+  border: 1px solid var(--ds-tile);
+}
+
+.settings-sync-caret {
+  width: 18px;
+  color: var(--ds-text-muted);
+  text-align: center;
+  cursor: pointer;
+}
+
+.settings-sync-detail {
+  flex: 1 1 100%;
+  margin-top: 6px;
+  padding: 10px;
+  border-radius: 9px;
+  border: 1px solid var(--ds-tile);
+  background: var(--ds-tile-deep);
+}
+
+.settings-sync-detail-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.settings-sync-detail-spacer {
+  flex: 1;
+}
+
+.settings-sync-files {
+  display: flex;
+  flex-direction: column;
+  max-height: 208px;
+  overflow: auto;
+}
+
+.settings-sync-file {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 4px 6px;
+  border-radius: 6px;
+  font-size: 12px;
+}
+
+.settings-sync-file:hover {
+  background: var(--ds-tile-hover);
+}
+
+.settings-sync-file.is-conflict {
+  background: color-mix(in srgb, var(--ds-error) 12%, transparent);
+}
+
+.settings-sync-file-dir {
+  width: 14px;
+  color: var(--ds-text-secondary);
+  font-weight: 600;
+  text-align: center;
+}
+
+.settings-sync-file-dir.is-push {
+  color: var(--ds-accent);
+}
+
+.settings-sync-file-dir.is-pull {
+  color: var(--ds-success);
+}
+
+.settings-sync-file-dir.is-conflict {
+  color: var(--ds-error);
+}
+
+.settings-sync-file-path {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11.5px;
+}
+
+.settings-sync-file-empty {
+  color: var(--ds-text-muted);
+  font-size: 12px;
+  padding: 4px 2px;
+}
+
+.settings-sync-decide {
+  display: flex;
+  gap: 5px;
+}
+
+.settings-sync-decide button {
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 6px;
+  border: 1px solid var(--ds-tile);
+  background: var(--ds-tile);
+  color: var(--ds-text-primary);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.settings-sync-decide button[aria-pressed="true"] {
+  border-color: transparent;
+  background: var(--ds-accent);
+  color: var(--ds-bg-primary);
+  font-weight: 600;
+}
+
+.settings-sync-skipped {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 8px;
+  color: var(--ds-text-muted);
+  font-size: 11.5px;
+}
+
+.settings-sync-footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  padding: 12px 16px;
+  border-top: 1px solid var(--ds-tile);
+}
+
+.settings-sync-summary {
+  flex: 1 1 200px;
+  color: var(--ds-text-secondary);
+  font-size: 12px;
+}
+
+.settings-sync-blocking {
+  color: var(--ds-error);
+}
+
+.settings-sync-footer-spacer {
+  display: none;
+}
+
+.settings-sync-empty {
+  padding: 18px 16px;
+  color: var(--ds-text-muted);
+  font-size: 12px;
+}
+
+.settings-sync-remote {
+  border-top: 1px solid var(--ds-tile);
+}
+
+.settings-sync-remote-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 16px 6px;
+}
+
+.settings-sync-remote-head span {
+  color: var(--ds-text-muted);
+  font-size: 11.5px;
+}
+
+.settings-sync-remote-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+  padding: 10px 16px;
+  border-top: 1px solid var(--ds-tile);
+}
+
+.settings-sync-remote-meta {
+  margin-left: auto;
+  color: var(--ds-text-muted);
+  font-size: 11.5px;
+}
