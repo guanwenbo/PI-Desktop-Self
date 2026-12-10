@@ -1,0 +1,36 @@
+apps/desktop/src/components/Sidebar.tsx
+  h_b98c004121ae66 28,117-118,1843-1872,1933-1951
+apps/desktop/src/components/icons.tsx
+  h_b98c004121ae66 29,214
+apps/desktop/src/lib/project-cloud-sync.ts
+  h_b98c004121ae66 1-80
+packages/i18n/src/locales/de/index.ts
+  h_b98c004121ae66 1274-1281
+packages/i18n/src/locales/en/index.ts
+  h_b98c004121ae66 1587-1594
+packages/i18n/src/locales/es/index.ts
+  h_b98c004121ae66 1274-1281
+packages/i18n/src/locales/fr/index.ts
+  h_b98c004121ae66 1274-1281
+packages/i18n/src/locales/ko/index.ts
+  h_b98c004121ae66 1280-1287
+packages/i18n/src/locales/pt-BR/index.ts
+  h_b98c004121ae66 1551-1558
+packages/i18n/src/locales/tr/index.ts
+  h_b98c004121ae66 1278-1285
+packages/i18n/src/locales/zh-CN/index.ts
+  h_b98c004121ae66 1271-1278
+packages/i18n/src/locales/zh-TW/index.ts
+  h_b98c004121ae66 1269-1276
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "019f796d71ce19f17e2d6b2fb9c9698dafa2465b",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
