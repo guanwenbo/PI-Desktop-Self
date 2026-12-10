@@ -326,3 +326,7 @@ also verifies: create-only via `x-oss-forbid-overwrite` (which OSS does honor
 atomically) plus a two-minute lease on `<path>.lock` held across a re-read, the
 write, and a read-back. The mode the probe proved is stored with the connection,
 so a later run never re-guesses and never trusts an ignored precondition.
+
+Configuring adopts the proven mode before it performs any write of its own, so
+the vault header it publishes already travels the path this bucket accepts: the
+transport that discovered the mode is never reused for writing.

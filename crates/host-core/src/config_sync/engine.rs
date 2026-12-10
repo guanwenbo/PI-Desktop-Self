@@ -911,6 +911,7 @@ fn send_state_notification(tx: &mpsc::UnboundedSender<String>, st: &mut AppState
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::config_sync::WriteCompat;
     use crate::config_sync::domains::{
         DOMAIN_APPLICATION, DOMAIN_MCP, DOMAIN_PROVIDERS, DOMAIN_SKILLS,
     };
@@ -1100,6 +1101,30 @@ mod tests {
             "a create-only backend must configure through the lease path: {:?}",
             result.err().map(|error| error.to_string())
         );
+        Ok(())
+    }
+
+    /// Configuring is the first write of a new vault, so it must publish through
+    /// the mode the probe just proved. Aliyun OSS rejects `If-None-Match`
+    /// outright, which makes a stale mode fail loudly instead of degrading.
+    #[tokio::test]
+    async fn conditional_header_rejecting_servers_configure_and_sync() -> Result<()> {
+        if run_in_isolated_process(
+            "config_sync::engine::tests::conditional_header_rejecting_servers_configure_and_sync",
+        )? {
+            return Ok(());
+        }
+        let fixture =
+            crate::config_sync::transport::tests::fixture_rejecting_conditional_headers().await;
+        let device_dir = tempfile::tempdir()?;
+        let device = configure_test_device(device_dir.path(), &fixture.endpoint).await?;
+        let stored = load_config(&*device.lock().await)?.expect("configured state");
+        assert_eq!(
+            stored.connection.write_compat,
+            WriteCompat::OssExclusiveCreate
+        );
+        let (tx, _rx) = mpsc::unbounded_channel();
+        sync_now(device.clone(), tx).await?;
         Ok(())
     }
 

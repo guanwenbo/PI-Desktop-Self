@@ -253,6 +253,14 @@ pub(crate) async fn fixture_ignoring_preconditions() -> Fixture {
     fixture
 }
 
+/// Aliyun OSS answers a conditional PUT with `400 NotImplemented` and names the
+/// offending header, so nothing that trusts `If-None-Match` can write here.
+pub(crate) async fn fixture_rejecting_conditional_headers() -> Fixture {
+    let fixture = fixture(false).await;
+    fixture.state.lock().unwrap().reject_conditional_headers = true;
+    fixture
+}
+
 fn config(endpoint: &str) -> S3Config {
     S3Config {
         endpoint: endpoint.into(),
