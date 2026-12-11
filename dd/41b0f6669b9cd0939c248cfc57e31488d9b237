@@ -1,0 +1,16 @@
+packages/host-runtime/src/session-auto-resume.test.ts
+  h_b98c004121ae66 1-157
+packages/host-runtime/src/session-auto-resume.ts
+  h_b98c004121ae66 1-164
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "dd41b0f6669b9cd0939c248cfc57e31488d9b237",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
