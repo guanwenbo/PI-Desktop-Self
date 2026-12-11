@@ -312,7 +312,9 @@ export function Sidebar({
   const reorderProjects = useAppStore((s) => s.reorderProjects);
   const showToast = useAppStore((s) => s.showToast);
   const dismissToast = useAppStore((s) => s.dismissToast);
-  /** Projects with a push or pull in flight, so a second click is ignored. */
+  /** Projects with a push or pull in flight: the row shows it, and a second
+   *  click on the same project is ignored. */
+  const [cloudSyncBusy, setCloudSyncBusy] = useState<Record<string, "push" | "pull">>({});
   const cloudSyncInFlightRef = useRef<Set<string>>(new Set());
   const version = useAppStore((s) => s.version);
   const setSettingsTab = useAppStore((s) => s.setSettingsTab);
@@ -1849,6 +1851,7 @@ export function Sidebar({
       return;
     }
     cloudSyncInFlightRef.current.add(entry.path);
+    setCloudSyncBusy((current) => ({ ...current, [entry.path]: direction }));
     // A first push of a real project takes minutes, so keep one toast on screen
     // for the whole run and replace it with the outcome. Without this the click
     // has no visible consequence until the run ends, which reads as "nothing
@@ -1897,6 +1900,11 @@ export function Sidebar({
     } finally {
       dismissToast(pending);
       cloudSyncInFlightRef.current.delete(entry.path);
+      setCloudSyncBusy((current) => {
+        const next = { ...current };
+        delete next[entry.path];
+        return next;
+      });
     }
   };
 
@@ -2501,6 +2509,18 @@ export function Sidebar({
             <span>{entry.name}</span>
             {showRunBadge ? <ProjectRunBadge summary={runSummary} /> : null}
             {showRunCount ? <ProjectRunCount summary={runSummary} /> : null}
+            {cloudSyncBusy[entry.path] ? (
+              <span
+                className="sidebar-project-syncing"
+                role="status"
+                aria-label={t(
+                  cloudSyncBusy[entry.path] === "push"
+                    ? "settings.configSync.fileSyncMenuPushing"
+                    : "settings.configSync.fileSyncMenuPulling",
+                  { name: entry.name },
+                )}
+              />
+            ) : null}
             {entry.active ? <span className="sidebar-project-active-dot" aria-label={t("project.active", { defaultValue: "Active" })} /> : null}
           </TooltipButton>
           <span id={`${projectId}-path-description`} className="sr-only">

@@ -4,10 +4,15 @@ import test from "node:test";
 
 // The menu's push and pull used to say nothing until the run finished, so a
 // first push of a real project looked like a dead click for minutes. These
-// checks pin the two properties that fixed it: the click is acknowledged
-// before the work starts, and the acknowledgement is always taken down.
+// checks pin what fixed it: the click is acknowledged before the work starts,
+// the project's own row shows the run while it lasts, and both are taken down
+// again on every exit.
 
 const sidebar = readFileSync(new URL("../src/components/Sidebar.tsx", import.meta.url), "utf8");
+const sessionsCss = readFileSync(
+  new URL("../src/styles/sessions.css", import.meta.url),
+  "utf8",
+);
 const en = readFileSync(
   new URL("../../../packages/i18n/src/locales/en/index.ts", import.meta.url),
   "utf8",
@@ -38,16 +43,42 @@ test("the menu acknowledges a push before it starts working", () => {
   );
 });
 
-test("the pending toast is dismissed on every exit, including a throw", () => {
+test("the project row shows the run while it is in flight", () => {
   const block = menuSyncBlock();
-  assert.ok(block.includes("dismissToast(pending)"), "the pending toast is never dismissed");
+  const flagged = block.indexOf("{ ...current, [entry.path]: direction }");
+  const work = block.indexOf("await syncProjectCloud(");
   const finallyIndex = block.indexOf("} finally {");
-  const dismissIndex = block.indexOf("dismissToast(pending)");
-  assert.ok(finallyIndex >= 0, "dismissal must sit in a finally block");
-  assert.ok(dismissIndex > finallyIndex, "dismissal must sit inside that finally block");
+  const cleared = block.indexOf("delete next[entry.path]");
+  assert.ok(flagged >= 0, "the row indicator is never turned on");
+  assert.ok(flagged < work, "the row has to show the run before it starts");
+  assert.ok(cleared > finallyIndex, "the row indicator has to clear when the run ends");
   assert.ok(
-    block.includes("cloudSyncInFlightRef.current.delete("),
+    sidebar.includes('className="sidebar-project-syncing"'),
+    "the row never renders the indicator",
+  );
+});
+
+test("the pending toast and the row indicator are released on every exit", () => {
+  const block = menuSyncBlock();
+  const finallyIndex = block.indexOf("} finally {");
+  assert.ok(finallyIndex >= 0, "cleanup must sit in a finally block");
+  assert.ok(
+    block.indexOf("dismissToast(pending)") > finallyIndex,
+    "the pending toast must be dismissed inside that finally block",
+  );
+  assert.ok(
+    block.indexOf("cloudSyncInFlightRef.current.delete(") > finallyIndex,
     "the in-flight guard has to be released too",
+  );
+});
+
+test("the indicator is a spinner that keeps its colour from the theme", () => {
+  const rule = sessionsCss.match(/\.sidebar-project-syncing\s*\{[^}]*\}/)?.[0] ?? "";
+  assert.ok(rule.includes("var(--ds-accent)"), "the spinner must use a theme token");
+  assert.ok(rule.includes("animation: spin"), "the spinner must actually spin");
+  assert.ok(
+    sessionsCss.includes("@media (prefers-reduced-motion: reduce)"),
+    "reduced motion must be honoured",
   );
 });
 
