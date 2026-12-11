@@ -26,6 +26,7 @@ mod rpc;
 mod scheduled;
 mod scratch;
 mod secrets;
+mod session_auto_resume;
 mod session_collaboration;
 mod session_search;
 mod session_snapshot;

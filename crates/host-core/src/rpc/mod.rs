@@ -2794,6 +2794,17 @@ async fn handle_request(
                 .collect::<Result<Vec<_>, _>>()?;
             Ok(json!({ "sessions": sessions }))
         }
+        // Supplies the three inputs the auto-resume planner needs; the policy
+        // decision itself lives in packages/host-runtime so there is one
+        // implementation of it. Reading this rotates the run marker, so it is
+        // meant to be called once per launch.
+        "session.autoResume.state" => {
+            let st = state.lock().await;
+            let now = chrono::Utc::now().timestamp_millis();
+            let snapshot = crate::session_auto_resume::state(&st.db, now)
+                .map_err(|e| rpc_err(1000, e.to_string(), "INTERNAL"))?;
+            Ok(snapshot)
+        }
         "session.create" => {
             let thinking_level = thinking_level_param(&params)?;
             let fast_mode = fast_mode_param(&params)?.unwrap_or(false);
