@@ -1,0 +1,58 @@
+apps/desktop/electron/main/bootstrap/startup.ts
+  h_b98c004121ae66 27-31,298-314,342-352
+apps/desktop/electron/main/ipc/register.ts
+  h_b98c004121ae66 29,490-493
+apps/desktop/electron/main/ipc/session-resume-ipc.ts
+  h_b98c004121ae66 1-21
+apps/desktop/electron/main/session-auto-resume.ts
+  h_b98c004121ae66 1-313
+apps/desktop/src/components/SessionResumeCard.tsx
+  h_b98c004121ae66 1-167
+apps/desktop/src/features/app/AppShell.tsx
+  h_b98c004121ae66 19,30,389-392
+apps/desktop/src/features/chat/transcript/MessageRow.tsx
+  h_b98c004121ae66 280-286
+apps/desktop/src/hooks/use-session-resume.ts
+  h_b98c004121ae66 1-51
+apps/desktop/src/lib/api.ts
+  h_b98c004121ae66 102,1263-1274
+apps/desktop/src/styles/overlays.css
+  h_b98c004121ae66 879-964
+apps/desktop/test/session-auto-resume.test.mjs
+  h_b98c004121ae66 1-231
+docs/spec/03-runtime/10-session-state-machine.md
+  h_b98c004121ae66 48-51,95-119,276-278
+packages/i18n/src/locales/de/index.ts
+  h_b98c004121ae66 3316-3335
+packages/i18n/src/locales/en/index.ts
+  h_b98c004121ae66 3459-3478
+packages/i18n/src/locales/es/index.ts
+  h_b98c004121ae66 3314-3333
+packages/i18n/src/locales/fr/index.ts
+  h_b98c004121ae66 3314-3333
+packages/i18n/src/locales/ko/index.ts
+  h_b98c004121ae66 3357-3376
+packages/i18n/src/locales/pt-BR/index.ts
+  h_b98c004121ae66 3285-3304
+packages/i18n/src/locales/tr/index.ts
+  h_b98c004121ae66 3350-3369
+packages/i18n/src/locales/zh-CN/index.ts
+  h_b98c004121ae66 3388-3407
+packages/i18n/src/locales/zh-TW/index.ts
+  h_b98c004121ae66 3338-3357
+packages/shared/src/protocol.ts
+  h_b98c004121ae66 106-111,562-563
+packages/shared/src/types/sessions.ts
+  h_b98c004121ae66 2,4,8,279-311
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1b9ba77e558d699813f0c089f783d9323621656a",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
