@@ -309,6 +309,16 @@ local folder it just created. The index is metadata only: the per-root manifest
 remains the source of truth for which files exist, and a failed index write
 costs the listing rather than the data.
 
+A run publishes one object per file, so it is both long and made of
+individually bounded requests. `syncWorkspace.run` therefore carries no
+request-wide wall-clock budget (the same rule `configSync.syncNow` follows):
+cutting it off mid-flight leaves uploaded objects unreferenced and the manifest
+unpublished, which reads to the user as a sync that did nothing. Transfers
+inside a run proceed a few at a time — bounded so the files held in memory
+cannot exceed a known resident set — but the reported lists, the ledger, and the
+manifest are always recorded in plan order, so which transfer finished first
+never changes what a run reports.
+
 Their behavior is specified in `04-data-storage.md` §4.15 and the ADR
 `workspace-files-and-session-snapshots-in-the-vault.md`. Two points matter for
 this document:

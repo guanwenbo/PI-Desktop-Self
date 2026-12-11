@@ -567,14 +567,20 @@ const RPC_TOOL_BUDGET_GRACE_MS: u64 = 90_000;
 /// so the cap matches that order.
 const RPC_PERMISSION_WAIT_CAP_MS: u64 = 120_000;
 
-/// Budget for one request. `configSync.syncNow` has no aggregate wall-clock
-/// deadline because the Host owns a multi-step cloud operation. `tools.execute`
+/// Budget for one request. `configSync.syncNow` and `syncWorkspace.run` have no
+/// aggregate wall-clock deadline because the Host owns a multi-step cloud
+/// operation whose individual S3 requests are already bounded. `tools.execute`
 /// follows its own effective tool timeout (plus permission cap and grace); all
 /// other methods use the fixed budget.
+/// other methods use the fixed budget.
 fn request_budget_ms(method: &str, params: &Value) -> Option<u64> {
-    if method == "configSync.syncNow" {
+    if matches!(method, "configSync.syncNow" | "syncWorkspace.run") {
         // One sync may contain arbitrarily many individually bounded S3
-        // requests. Keep the Host-owned workflow alive across renderer routes.
+        // requests: configuration sync uploads an entity set, a workspace run
+        // uploads every changed file. Each request inside them has its own
+        // timeout, so the Host-owned workflow must not be cut off by the
+        // request budget — dropping it mid-flight leaves uploaded objects
+        // unreferenced and the manifest unpublished.
         return None;
     }
     if !matches!(method, "tools.execute" | "tools.workspaceExecute") {
@@ -6132,6 +6138,18 @@ mod tests {
     #[test]
     fn config_sync_request_has_no_wall_clock_budget() {
         assert_eq!(request_budget_ms("configSync.syncNow", &json!({})), None);
+    }
+
+    #[test]
+    fn workspace_sync_run_has_no_wall_clock_budget() {
+        // A first push publishes one object per file; the fixed 135s budget
+        // used to drop the run mid-flight, leaving the manifest unpublished.
+        assert_eq!(request_budget_ms("syncWorkspace.run", &json!({})), None);
+        // Everything else keeps the budget.
+        assert_eq!(
+            request_budget_ms("syncWorkspace.changes", &json!({})),
+            Some(RPC_REQUEST_BUDGET_MS)
+        );
     }
     #[test]
     fn request_budget_for_tools_execute_follows_tool_timeout() {

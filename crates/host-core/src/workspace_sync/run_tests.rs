@@ -429,3 +429,66 @@ async fn pushing_an_unchanged_tree_does_not_republish() {
     assert!(second.removed_remote.is_empty());
     assert_eq!(second.revision, first.revision);
 }
+
+/// Transfers now run a few at a time. The run must still report them in plan
+/// order and publish one manifest containing every file, so this pins the whole
+/// path for more files than the concurrency limit.
+#[tokio::test]
+async fn a_large_push_publishes_every_file_in_plan_order() {
+    let fixture = Fixture::new();
+    let mut names = Vec::new();
+    for index in 0..40 {
+        let name = format!("dir{:02}/file{:02}.txt", index % 5, index);
+        fixture.write(&name, &format!("body {index}"));
+        names.push(name);
+    }
+    names.sort();
+
+    let outcome = fixture.attempt(Direction::Push, &[], &[]).await.unwrap();
+
+    assert_eq!(outcome.pushed, names, "reported order must follow the plan");
+    assert_eq!(Fixture::baseline_from(&outcome).len(), 40);
+    let store = Store::Memory(&fixture.store);
+    let manifest = store
+        .load_manifest(&fixture.key, VAULT_ID, &fixture.root.id)
+        .await
+        .unwrap()
+        .unwrap()
+        .0;
+    assert_eq!(manifest.files.len(), 40);
+    assert!(manifest.files.contains_key("dir00/file00.txt"));
+    assert!(manifest.files.contains_key("dir04/file39.txt"));
+}
+
+/// A transfer that fails still fails the run: the manifest is only replaced
+/// once every object is published, so a half-published tree is never visible to
+/// another device.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_failed_transfer_leaves_the_manifest_unpublished() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let fixture = Fixture::new();
+    fixture.write("readable.txt", "alpha");
+    fixture.write("locked.txt", "beta");
+    let locked = fixture.project.path().join("locked.txt");
+    let original = std::fs::metadata(&locked).unwrap().permissions();
+    std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o000)).unwrap();
+
+    let error = fixture
+        .attempt(Direction::Push, &[], &[])
+        .await
+        .unwrap_err();
+    std::fs::set_permissions(&locked, original).unwrap();
+
+    assert!(error.to_string().contains("SYNC_WORKSPACE_IO"), "{error}");
+    let store = Store::Memory(&fixture.store);
+    assert!(
+        store
+            .load_manifest(&fixture.key, VAULT_ID, &fixture.root.id)
+            .await
+            .unwrap()
+            .is_none(),
+        "a failed run must not publish a manifest"
+    );
+}
