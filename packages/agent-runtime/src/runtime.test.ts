@@ -9,6 +9,7 @@ import {
   getCurrentTools,
   getCurrentSystemMessage,
   normalizeContext,
+  registerSessionResourceCleanup,
   toToolDeclaration,
   type AssistantMessage,
 } from "@earendil-works/pi-ai";
@@ -265,6 +266,20 @@ describe("Pi 1.4 client identity", () => {
       await runtime.dispose();
     }
   });
+  it("releases the session's pi-ai resources when it is disposed", async () => {
+    // pi-ai keys Anthropic message threads and strict-tool limits by sessionId
+    // and bounds neither on its own, so the runtime must free them on dispose.
+    const cleaned: Array<string | undefined> = [];
+    const unregister = registerSessionResourceCleanup((sessionId) => cleaned.push(sessionId));
+    const runtime = createRuntime();
+    try {
+      await runtime.dispose();
+      expect(cleaned).toContain("session-1");
+    } finally {
+      unregister();
+    }
+  });
+
   it("forwards the desktop identity through a user prompt to the provider adapter", async () => {
     const runtime = createRuntime();
     const internal = runtime as unknown as {

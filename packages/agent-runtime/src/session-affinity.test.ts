@@ -559,8 +559,10 @@ describe("the pi-ai Responses adapter's proxy-safe session identity", () => {
     ).result();
 
     expect(sent).toHaveLength(1);
-    expect(sent[0].headers.get("session_id")).toBe("session-42");
+    // pi-ai 1.9 dropped the Responses `session_id` header and kept the cache key
+    // in the body; the two headers that remain must survive our addition.
     expect(sent[0].headers.get("x-client-request-id")).toBe("session-42");
     expect(sent[0].headers.get("x-session-affinity")).toBe("session-42");
+    expect(sent[0].body).toMatchObject({ prompt_cache_key: "session-42" });
   });
 });

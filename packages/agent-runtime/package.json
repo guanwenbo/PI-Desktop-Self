@@ -31,9 +31,9 @@
     "clean": "node -e \"fs.rmSync('dist',{recursive:true,force:true});fs.rmSync('dist-bundle',{recursive:true,force:true})\""
   },
   "dependencies": {
-    "@earendil-works/pi-agent-core": "1.5.0",
-    "@earendil-works/pi-ai": "1.5.0",
-    "@earendil-works/pi-coding-agent": "1.5.0",
+    "@earendil-works/pi-agent-core": "https://github.com/guanwenbo/pi-ai-fork/releases/download/v1.9.1-port.1/earendil-works-pi-agent-core-1.9.1.tgz",
+    "@earendil-works/pi-ai": "https://github.com/guanwenbo/pi-ai-fork/releases/download/v1.9.1-port.1/earendil-works-pi-ai-1.9.1.tgz",
+    "@earendil-works/pi-coding-agent": "https://github.com/guanwenbo/pi-ai-fork/releases/download/v1.9.1-port.1/earendil-works-pi-coding-agent-1.9.1.tgz",
     "@pi-desktop/shared": "workspace:*",
     "jiti": "2.7.0",
     "typebox": "1.3.27",

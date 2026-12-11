@@ -25,12 +25,15 @@ API, never on vendor names or model-id substrings.
 
 ### 2. Attachment and extraction live in the pi-ai adapters
 
-A `patches/@earendil-works__pi-ai` patch appends the vendor tool, captures search
-blocks and citations, and replays each request and result pair on later turns in
-the Anthropic, OpenAI Responses (including Azure), and Codex Responses adapters,
-each pushing `hosted_search_update` transitions that the `pi-agent-core` patch
-forwards as `message_update`. The patches are a stopgap to propose upstream and
-remove once released.
+A fork of the three `@earendil-works` packages appends the vendor tool, captures
+search blocks and citations, and replays each request and result pair on later
+turns in the Anthropic, OpenAI Responses (including Azure), and Codex Responses
+adapters, each pushing `hosted_search_update` transitions that the
+`pi-agent-core` copy forwards as `message_update`. The fork replaces the
+`patches/@earendil-works__pi-ai` patch that carried the same change through
+1.5.0: the main repository pins the fork's release tarballs through
+`pnpm.overrides`, so every consumer resolves one build and an upstream bump is a
+merge in the fork rather than a patch re-application.
 
 ### 3. The flag travels the existing model-config channel
 

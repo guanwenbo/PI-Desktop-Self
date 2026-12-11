@@ -1943,6 +1943,7 @@ sklm: {
     presetVercelGateway: "Vercel AI Gateway",
     presetAlibabaTokenPlan: "Qwen Token Plan",
     presetAlibabaTokenPlanCn: "Qwen Token Plan (China)",
+    presetQwenTokenPlanIndividualCn: "Qwen Token Plan Individual (China)",
     presetXiaomiTokenPlanCn: "Xiaomi Token Plan (China)",
     presetXiaomiTokenPlanAms: "Xiaomi Token Plan (Europe)",
     presetXiaomiTokenPlanSgp: "Xiaomi Token Plan (Singapore)",

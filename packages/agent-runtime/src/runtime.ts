@@ -56,6 +56,7 @@ import {
   type PrepareNextTurnContext,
 } from "@earendil-works/pi-agent-core";
 import {
+  cleanupSessionResources,
   isContextOverflow,
   getCurrentTools,
   getToolStateChanges,
@@ -69,7 +70,6 @@ import {
   type ToolResultMessage,
   type Usage,
   type UserMessage,
-  cleanupSessionResources,
 } from "@earendil-works/pi-ai";
 import { Type } from "typebox";
 import {
