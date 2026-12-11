@@ -1,0 +1,20 @@
+crates/host-core/src/db/tests.rs
+  h_b98c004121ae66 2531
+crates/host-core/src/rpc/mod.rs
+  h_b98c004121ae66 2808-2824
+crates/host-core/src/session_auto_resume.rs
+  h_b98c004121ae66 18-20,52-54,58-67,93,107-109,115,214-249
+docs/spec/03-runtime/06-host-rpc-protocol.md
+  h_b98c004121ae66 332-345
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d89822fb48a32f020ccb0654d4bc0a23ceb2a324",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
