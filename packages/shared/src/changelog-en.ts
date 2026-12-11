@@ -2,6 +2,13 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const enEntries: ChangelogEntry[] = [
   {
+    version: "0.29.1",
+    date: "2026-12-11",
+    highlights: [
+      "Push and Pull in a project's menu now say what they are doing the moment you choose them and keep that message up until the run ends, then report how many files moved — a first push of a real project takes minutes.",
+    ],
+  },
+  {
     version: "0.29.0",
     date: "2026-12-10",
     highlights: [

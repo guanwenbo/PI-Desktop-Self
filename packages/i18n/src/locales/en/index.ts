@@ -1587,6 +1587,8 @@ sklm: {
       fileSyncMenu: "Cloud sync",
       fileSyncMenuPush: "Push",
       fileSyncMenuPull: "Pull",
+      fileSyncMenuPushing: "Pushing {{name}}…",
+      fileSyncMenuPulling: "Pulling {{name}}…",
       fileSyncMenuPushed: "Pushed {{count}} files",
       fileSyncMenuPulled: "Pulled {{count}} files",
       fileSyncMenuLocked: "Unlock the cloud sync vault first",

@@ -2,6 +2,13 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const esEntries: ChangelogEntry[] = [
   {
+    version: "0.29.1",
+    date: "2026-12-11",
+    highlights: [
+      "Enviar y traer en el menú de un proyecto ahora dicen de inmediato qué están haciendo, mantienen el aviso hasta el final y luego informan cuántos archivos se movieron — el primer envío de un proyecto real tarda minutos.",
+    ],
+  },
+  {
     version: "0.29.0",
     date: "2026-12-10",
     highlights: [

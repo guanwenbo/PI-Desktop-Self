@@ -1274,6 +1274,8 @@ sklm: {
       fileSyncMenu: "Synchronisation cloud",
       fileSyncMenuPush: "Envoyer",
       fileSyncMenuPull: "Récupérer",
+      fileSyncMenuPushing: "Envoi de {{name}}…",
+      fileSyncMenuPulling: "Récupération de {{name}}…",
       fileSyncMenuPushed: "{{count}} fichiers envoyés",
       fileSyncMenuPulled: "{{count}} fichiers récupérés",
       fileSyncMenuLocked: "Déverrouillez d'abord le coffre",

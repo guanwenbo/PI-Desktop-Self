@@ -1271,6 +1271,8 @@ sklm: {
       fileSyncMenu: "云同步",
       fileSyncMenuPush: "推送",
       fileSyncMenuPull: "拉取",
+      fileSyncMenuPushing: "正在推送 {{name}}…",
+      fileSyncMenuPulling: "正在拉取 {{name}}…",
       fileSyncMenuPushed: "已推送 {{count}} 个文件",
       fileSyncMenuPulled: "已拉取 {{count}} 个文件",
       fileSyncMenuLocked: "请先解锁云同步保管库",

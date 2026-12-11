@@ -1278,6 +1278,8 @@ sklm: {
       fileSyncMenu: "Bulut eşitleme",
       fileSyncMenuPush: "Gönder",
       fileSyncMenuPull: "Çek",
+      fileSyncMenuPushing: "{{name}} gönderiliyor…",
+      fileSyncMenuPulling: "{{name}} indiriliyor…",
       fileSyncMenuPushed: "{{count}} dosya gönderildi",
       fileSyncMenuPulled: "{{count}} dosya çekildi",
       fileSyncMenuLocked: "Önce kasayı açın",

@@ -1551,6 +1551,8 @@ export const ptBR = {
       fileSyncMenu: "Sincronização na nuvem",
       fileSyncMenuPush: "Enviar",
       fileSyncMenuPull: "Baixar",
+      fileSyncMenuPushing: "Enviando {{name}}…",
+      fileSyncMenuPulling: "Recebendo {{name}}…",
       fileSyncMenuPushed: "{{count}} arquivos enviados",
       fileSyncMenuPulled: "{{count}} arquivos baixados",
       fileSyncMenuLocked: "Desbloqueie o cofre primeiro",
