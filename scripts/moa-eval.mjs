@@ -38,7 +38,7 @@ function parseArgs(argv) {
     main: "",
     reference: "",
     judge: "",
-    tasks: "3",
+    tasks: "99",
     only: "",
     maxAttempts: "3",
     arm: "both",
@@ -161,6 +161,136 @@ test("lowercases, strips punctuation and collapses separators", () => {
 `,
     },
   },
+  {
+    name: "template-engine",
+    files: {
+      "index.js": `export function render(template, data) {
+  return template.replace(/\\{\\{(\\w+)\\}\\}/g, (_, key) => String(data[key] ?? ""));
+}
+`,
+      "index.test.mjs": `import assert from "node:assert/strict";
+import test from "node:test";
+import { render } from "./index.js";
+
+test("substitutes simple values", () => {
+  assert.equal(render("Hi {{name}}", { name: "Ada" }), "Hi Ada");
+});
+
+test("escapes HTML in substituted values only", () => {
+  assert.equal(render("{{x}}", { x: "<b>&" }), "&lt;b&gt;&amp;");
+  assert.equal(render("<i>{{y}}</i>", { y: "ok" }), "<i>ok</i>");
+});
+
+test("supports sections with arrays and truthy values", () => {
+  assert.equal(render("{{#items}}[{{name}}]{{/items}}", { items: [{ name: "a" }, { name: "b" }] }), "[a][b]");
+  assert.equal(render("{{#flag}}on{{/flag}}", { flag: true }), "on");
+  assert.equal(render("{{#flag}}on{{/flag}}", { flag: false }), "");
+});
+
+test("supports nested and inverted sections", () => {
+  assert.equal(render("{{#list}}{{#inner}}{{v}}{{/inner}}{{/list}}", { list: [{ inner: [{ v: 1 }, { v: 2 }] }] }), "12");
+  assert.equal(render("{{^none}}empty{{/none}}", {}), "empty");
+  assert.equal(render("{{^some}}empty{{/some}}", { some: [1] }), "");
+});
+`,
+    },
+  },
+  {
+    name: "lru-ttl-cache",
+    files: {
+      "index.js": `export class Cache {
+  constructor(capacity) {
+    this.capacity = capacity;
+    this.map = new Map();
+  }
+  get(key) {
+    return this.map.get(key);
+  }
+  set(key, value) {
+    this.map.set(key, value);
+  }
+  get size() {
+    return this.map.size;
+  }
+}
+`,
+      "index.test.mjs": `import assert from "node:assert/strict";
+import test from "node:test";
+import { Cache } from "./index.js";
+
+test("evicts the least recently used entry", () => {
+  const cache = new Cache(2);
+  cache.set("a", 1);
+  cache.set("b", 2);
+  cache.get("a");
+  cache.set("c", 3);
+  assert.equal(cache.get("b"), undefined);
+  assert.equal(cache.get("a"), 1);
+});
+
+test("expires entries after their ttl", async () => {
+  const cache = new Cache(2);
+  cache.set("short", 1, 10);
+  cache.set("long", 2, 1000);
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  assert.equal(cache.get("short"), undefined);
+  assert.equal(cache.get("long"), 2);
+});
+
+test("keeps the size bounded", () => {
+  const cache = new Cache(3);
+  for (const key of ["a", "b", "c", "d"]) cache.set(key, key);
+  assert.equal(cache.size, 3);
+});
+`,
+    },
+  },
+];
+
+
+/** A task built from this repository's own files, with one injected regression. */
+function repoTask(name, copies, breaks) {
+  const files = {};
+  for (const [from, to] of copies) files[to] = readFileSync(join(repo, from), "utf8");
+  for (const [file, find, replacement] of breaks) {
+    if (!files[file].includes(find)) throw new Error(`repo task ${name}: anchor missing in ${file}`);
+    files[file] = files[file].replace(find, replacement);
+  }
+  return { name, files };
+}
+
+
+// Real code from this repository with one injected regression each; the checks
+// are the tests that already ship with those files.
+const REAL_TASKS = [
+  repoTask(
+    "real-cloud-sync-rules",
+    [
+      ["apps/desktop/src/lib/project-cloud-sync-rules.ts", "apps/desktop/src/lib/project-cloud-sync-rules.ts"],
+      ["apps/desktop/test/project-cloud-sync-rules.test.mjs", "apps/desktop/test/project-cloud-sync-rules.test.mjs"],
+    ],
+    [
+      [
+        "apps/desktop/src/lib/project-cloud-sync-rules.ts",
+        'if (message.includes("CONFIG_SYNC_LOCKED")) return "locked";',
+        'if (message.includes("CONFIG_SYNC_LOCKED")) return "notConfigured";',
+      ],
+    ],
+  ),
+  repoTask(
+    "real-pr-base-check",
+    [
+      ["scripts/check-pr-base-main.mjs", "scripts/check-pr-base-main.mjs"],
+      ["scripts/check-pr-base-main.test.mjs", "scripts/check-pr-base-main.test.mjs"],
+    ],
+    [
+      [
+        "scripts/check-pr-base-main.mjs",
+        '["merge-base", "--is-ancestor", baseSha, headSha]',
+        '["merge-base", "--is-ancestor", headSha, baseSha]',
+      ],
+    ],
+  ),
 ];
 
 function copyDataDir(source) {
@@ -173,7 +303,11 @@ function copyDataDir(source) {
 
 function workspaceFor(task) {
   const dir = mkdtempSync(join(tmpdir(), `pi-moa-${task.name}-`));
-  for (const [name, content] of Object.entries(task.files)) writeFileSync(join(dir, name), content);
+  for (const [name, content] of Object.entries(task.files)) {
+    const target = join(dir, name);
+    mkdirSync(dirname(target), { recursive: true });
+    writeFileSync(target, content);
+  }
   return dir;
 }
 
@@ -363,9 +497,16 @@ async function main() {
       reference: await resolveProvider(host, args.reference),
       judge: await resolveProvider(host, args.judge),
     };
-    const tasks = args.only ? TASKS.filter((task) => task.name === args.only) : TASKS.slice(0, Number(args.tasks));
+    const all = [...TASKS, ...REAL_TASKS];
+    const tasks = args.only ? all.filter((task) => task.name === args.only) : all.slice(0, Number(args.tasks));
     const arms = args.arm === "both" ? ["baseline", "adaptive"] : [args.arm];
     for (const task of tasks) {
+      // A task whose tests already pass measures nothing: the model would be
+      // rewarded for doing nothing at all.
+      const probe = workspaceFor(task);
+      const initial = checkPasses(probe);
+      rmSync(probe, { recursive: true, force: true });
+      if (initial.ok) throw new Error(`task ${task.name} already passes; it cannot measure a fix`);
       for (const arm of arms) {
         const metrics = await runArm({ host, arm, task, models, maxAttempts: Number(args.maxAttempts) });
         results.push(metrics);
