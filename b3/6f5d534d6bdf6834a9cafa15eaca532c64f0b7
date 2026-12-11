@@ -1,0 +1,14 @@
+docs/project/session-platform-plan.md
+  h_b98c004121ae66 1-400
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b36f5d534d6bdf6834a9cafa15eaca532c64f0b7",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
