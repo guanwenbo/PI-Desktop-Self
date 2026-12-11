@@ -1,0 +1,54 @@
+apps/desktop/package.json
+  h_b98c004121ae66 39-40,171-172
+docs/adr/0297-provider-hosted-web-search-adapter-capability.md
+  h_b98c004121ae66 28-36
+packages/agent-runtime/package.json
+  h_b98c004121ae66 34-36
+packages/agent-runtime/src/image-generation/binding.ts
+  h_b98c004121ae66 2,40-52,57,59,64,74,87,89-90
+packages/agent-runtime/src/native-pi-session.test.ts
+  h_b98c004121ae66 6-11,517-518,533
+packages/agent-runtime/src/pi-upstream-1.5-identity.test.ts
+  h_b98c004121ae66 6,19-23
+packages/agent-runtime/src/provider-recovery-flow.test.ts
+  h_b98c004121ae66 8-16
+packages/agent-runtime/src/runtime.test.ts
+  h_b98c004121ae66 12,269-282
+packages/agent-runtime/src/runtime.ts
+  h_b98c004121ae66 59,10257-10259
+packages/agent-runtime/src/session-affinity.test.ts
+  h_b98c004121ae66 562-563,566
+packages/i18n/src/locales/de/index.ts
+  h_b98c004121ae66 1929
+packages/i18n/src/locales/en/index.ts
+  h_b98c004121ae66 1946
+packages/i18n/src/locales/es/index.ts
+  h_b98c004121ae66 1929
+packages/i18n/src/locales/fr/index.ts
+  h_b98c004121ae66 1929
+packages/i18n/src/locales/ko/index.ts
+  h_b98c004121ae66 1942
+packages/i18n/src/locales/pt-BR/index.ts
+  h_b98c004121ae66 1901
+packages/i18n/src/locales/tr/index.ts
+  h_b98c004121ae66 1936
+packages/i18n/src/locales/zh-CN/index.ts
+  h_b98c004121ae66 1924
+packages/i18n/src/locales/zh-TW/index.ts
+  h_b98c004121ae66 1924
+packages/shared/src/provider-presets.ts
+  h_b98c004121ae66 342-351
+pnpm-workspace.yaml
+  h_b98c004121ae66 19-26,31-35,73-79
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6902f836c52a2509fcacd94bdd3611fdd8bdce4a",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
