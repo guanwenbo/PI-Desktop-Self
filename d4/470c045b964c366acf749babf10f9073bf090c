@@ -1,0 +1,14 @@
+scripts/moa-eval.mjs
+  h_b98c004121ae66 41,161-244,250-295,306-310,500-501,504-509
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d4470c045b964c366acf749babf10f9073bf090c",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
