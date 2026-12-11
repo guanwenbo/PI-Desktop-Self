@@ -235,6 +235,11 @@ pub struct UiMessage {
     /// Minimal provenance for an accepted Live Voice work input.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub voice_origin: Option<Value>,
+    /// Why a restart resumed this session, on the user row it seeded. Carried
+    /// opaquely, like the two provenance fields above: the JSONL keeps the key
+    /// and older readers ignore it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub auto_resume: Option<Value>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub attachments: Option<Vec<MessageAttachment>>,
     /// Accepted input to an existing turn, preserved by Stop after renderer reload.
@@ -457,6 +462,9 @@ pub(crate) fn ui_to_record(message: &UiMessage) -> (MessageRecord, Option<String
     if let Some(origin) = &message.voice_origin {
         meta_obj.insert("voiceOrigin".into(), origin.clone());
     }
+    if let Some(origin) = &message.auto_resume {
+        meta_obj.insert("autoResume".into(), origin.clone());
+    }
     if let Some(steering) = message.steering {
         meta_obj.insert("steering".into(), json!(steering));
     }
@@ -623,6 +631,7 @@ pub(crate) fn record_to_ui(record: MessageRecord) -> UiMessage {
         .and_then(|value| serde_json::from_value(value.clone()).ok());
     let session_message = meta.get("sessionMessage").cloned();
     let voice_origin = meta.get("voiceOrigin").cloned();
+    let auto_resume = meta.get("autoResume").cloned();
     let steering = meta.get("steering").and_then(Value::as_bool);
     let status = meta
         .get("status")
@@ -766,6 +775,7 @@ pub(crate) fn record_to_ui(record: MessageRecord) -> UiMessage {
             agent_mentions: agent_mentions.clone(),
             session_message,
             voice_origin: voice_origin.clone(),
+            auto_resume: auto_resume.clone(),
             attachments: None,
             output_truncated,
             steering,
@@ -824,6 +834,7 @@ pub(crate) fn record_to_ui(record: MessageRecord) -> UiMessage {
             agent_mentions,
             session_message,
             voice_origin,
+            auto_resume,
             attachments,
             output_truncated,
             steering,
@@ -4658,8 +4669,35 @@ mod tests {
         assert!(record_to_ui(legacy).agent_mentions.is_none());
     }
 
+    #[test]
+    fn auto_resume_origin_round_trips_through_record_meta() {
+        let origin = json!({
+            "reason": "host-restart",
+            "runId": "run-7",
+            "resumedAt": "2026-01-01T00:00:00Z",
+        });
+        let mut message = user_msg("u1", "Continue after the restart", "2026-01-01T00:00:00Z");
+        message.auto_resume = Some(origin.clone());
+        let (record, _) = ui_to_record(&message);
+        // It rides the transcript's existing provenance channel: no column, and
+        // a record written by an older build stays valid by construction.
+        assert_eq!(
+            record
+                .meta
+                .as_ref()
+                .and_then(|meta| meta.get("autoResume"))
+                .cloned(),
+            Some(origin.clone())
+        );
+        assert_eq!(record_to_ui(record).auto_resume, Some(origin));
+
+        let (plain, _) = ui_to_record(&user_msg("u2", "typed by hand", "2026-01-01T00:00:00Z"));
+        assert!(record_to_ui(plain).auto_resume.is_none());
+    }
+
     fn user_msg(id: &str, content: &str, ts: &str) -> UiMessage {
         UiMessage {
+            auto_resume: None,
             output_truncated: None,
             id: id.into(),
             role: "user".into(),
@@ -5627,6 +5665,7 @@ mod tests {
         )
         .unwrap();
         let tool = UiMessage {
+            auto_resume: None,
             output_truncated: None,
             id: "m2".into(),
             role: "tool".into(),
@@ -6488,6 +6527,7 @@ mod tests {
         let db = test_db();
         let session = create_session(&db, None, None, None, None, None).unwrap();
         let assistant = UiMessage {
+            auto_resume: None,
             output_truncated: None,
             id: "assistant-1".into(),
             role: "assistant".into(),
@@ -6643,6 +6683,7 @@ mod tests {
         let db = test_db();
         let session = create_session(&db, None, None, None, None, None).unwrap();
         let assistant = UiMessage {
+            auto_resume: None,
             output_truncated: None,
             id: "assistant-search-1".into(),
             role: "assistant".into(),

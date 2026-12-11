@@ -11,6 +11,20 @@ export type VoiceOrigin = {
   operationId: string;
 };
 
+/**
+ * Why a turn started without the user typing it: the host found this session's
+ * last turn unfinished after a restart and resumed it under the auto-resume
+ * policy. Recorded on the durable user row so the model request stays
+ * reproducible from the log and the transcript can say who started it.
+ */
+export type AutoResumeOrigin = {
+  reason: "host-restart";
+  /** Host run that made the decision; one per launch. */
+  runId: string;
+  /** ISO timestamp of the decision, not of the row. */
+  resumedAt: string;
+};
+
 export type MessageUsageCost = {
   input: number;
   output: number;
@@ -128,6 +142,11 @@ export type UiMessage = {
   sessionMessage?: SessionMessageOrigin;
   /** Present only on the durable user row created by a Live Voice operation. */
   voiceOrigin?: VoiceOrigin;
+  /**
+   * Present only on the user row a restart-resume turn was seeded with. Absent
+   * on rows the user typed and on rows written before this field existed.
+   */
+  autoResume?: AutoResumeOrigin;
   /** Files or images associated with a user turn, kept separate from text. */
   attachments?: MessageAttachment[];
   /** Accepted input to an existing turn; Stop must preserve it after reload. */
