@@ -303,5 +303,22 @@ export type SubagentRunStatus =
   | "aborted"
   | "timed_out";
 
+/**
+ * Why a background subagent stopped instead of finishing its own work. The
+ * status alone cannot say this: `stopped` covers both `TaskStop` and the
+ * desktop Stop button, and `aborted` covers a user turn Stop, a runtime
+ * dispose, a superseding turn, and a parent turn that died.
+ *
+ * `parent-failed` also produces `failed` plus `SUBAGENT_PARENT_FAILED`; the
+ * reason is recorded there too, so a reader does not have to infer the cause
+ * from the error code.
+ */
+export type SubagentStopReason =
+  | "user-task-stop"
+  | "user-turn-stop"
+  | "user-dispose"
+  | "new-turn"
+  | "parent-failed";
+
 /** Maximum number of Unicode code points accepted for a user-defined title. */
 export const MAX_SESSION_TITLE_LENGTH = 80;

@@ -1323,6 +1323,8 @@ export type PluginDelegationSummary = {
   thinkingLevel?: string;
   /** Runtime status: running, completed, failed, stopped or aborted. */
   status: string;
+  /** Why the run stopped, when something other than the run itself ended it. */
+  stopReason?: string;
   startedAt?: number;
   completedAt?: number;
   turns: number;
