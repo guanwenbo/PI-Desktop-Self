@@ -2,6 +2,18 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const trEntries: ChangelogEntry[] = [
   {
+    version: "0.30.0",
+    date: "2026-12-11",
+    highlights: [
+      "Güncelleme bildirimini kapatmak o sürümü artık otomatik güncellemelerden kalıcı olarak gizlemiyor; Manuel'e geçmek sürmekte olan indirmeyi iptal ediyor ve iptal artık aktarımı gerçekten durduruyor.",
+      "Yarım saat boşta kalan ajan çalışma zamanı serbest bırakılıp bir sonraki mesajda transkriptten yeniden kuruluyor; bir oturum silindiğinde tuttuğu olay günlüğü de düşüyor, böylece uzun süre açık kalan uygulama açılan her sohbetle büyümüyor.",
+      "Bir projeyi silmek artık tek bir işlem olarak kesinleşiyor: başarısız olursa proje yarım silinmek yerine olduğu gibi kalıp yeniden denenebiliyor; transkript dosyaları yalnızca işlem tamamlandıktan sonra siliniyor.",
+      "Konuşma sırasında yüklenen bir kural dosyası artık sistem istemini yeniden yazmıyor; böylece bir tur içinde oluşturulan veya düzenlenen iç içe AGENTS.md tüm önbelleğe alınmış konuşmayı yeniden faturalandırmıyor.",
+      "Transkriptteki sıkıştırma satırı, onunla birlikte saklanan özeti göstermek için açılabiliyor.",
+      "Açılışta çöken bir oluşturucu sonsuz yeniden yükleme yerine GPU kapalı olarak bir kez yeniden başlatılıyor; Durdur'a bastıktan sonraki bir çökme artık bu durdurmayı hata olarak kaydetmiyor.",
+    ],
+  },
+  {
     version: "0.29.1",
     date: "2026-12-11",
     highlights: [

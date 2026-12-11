@@ -2,6 +2,18 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const deEntries: ChangelogEntry[] = [
   {
+    version: "0.30.0",
+    date: "2026-12-11",
+    highlights: [
+      "Das Schließen des Update-Hinweises blendet diese Version nicht mehr dauerhaft aus, und der Wechsel auf Manuell bricht einen laufenden Download ab — der Abbruch beendet jetzt wirklich die Übertragung, statt sie nur zu verstecken.",
+      "Eine halbe Stunde ungenutzte Agent-Runtime wird freigegeben und bei der nächsten Nachricht aus dem Transcript neu aufgebaut; das Löschen einer Sitzung verwirft auch ihr Ereignisprotokoll, sodass eine lange laufende App nicht mehr mit jedem geöffneten Gespräch wächst.",
+      "Das Löschen eines Projekts wird als eine Transaktion festgeschrieben: Schlägt es fehl, bleibt das Projekt unversehrt und wiederholbar, statt halb gelöscht zu sein; Transcript-Dateien werden erst nach dem Commit entfernt.",
+      "Eine mitten im Gespräch geladene Regeldatei schreibt den System-Prompt nicht mehr neu, sodass eine während eines Turns erstellte oder geänderte verschachtelte AGENTS.md nicht mehr das gesamte gecachte Gespräch neu berechnet.",
+      "Eine Kompaktierungszeile im Transcript lässt sich aufklappen und zeigt die mit ihr gespeicherte Zusammenfassung.",
+      "Ein Renderer, der beim Start abstürzt, startet einmal mit deaktivierter GPU neu, statt endlos neu zu laden; und ein Absturz nach dem Drücken von Stopp zeichnet diesen Stopp nicht mehr als Fehler auf.",
+    ],
+  },
+  {
     version: "0.29.1",
     date: "2026-12-11",
     highlights: [

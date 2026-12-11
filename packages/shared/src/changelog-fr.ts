@@ -2,6 +2,18 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const frEntries: ChangelogEntry[] = [
   {
+    version: "0.30.0",
+    date: "2026-12-11",
+    highlights: [
+      "Fermer la bannière de mise à jour ne masque plus définitivement cette version, et passer en Manuel annule un téléchargement en cours : l'annulation interrompt désormais réellement le transfert au lieu de seulement le cacher.",
+      "Un runtime d'agent inutilisé pendant une demi-heure est libéré puis reconstruit à partir de sa transcription au message suivant, et supprimer une session écarte le journal d'événements qu'elle retenait : l'application cesse de grossir avec chaque conversation ouverte.",
+      "La suppression d'un projet est validée en une seule transaction : en cas d'échec le projet reste intact et rejouable au lieu d'être à moitié supprimé, et les fichiers de transcription ne sont retirés qu'après le commit.",
+      "Un fichier de règles chargé en cours de conversation ne réécrit plus l'invite système : un AGENTS.md imbriqué créé ou modifié pendant un tour cesse de refacturer toute la conversation en cache.",
+      "Une ligne de compactage de la transcription s'ouvre sur le résumé qui lui est associé.",
+      "Un renderer qui plante au démarrage redémarre une fois avec le GPU désactivé au lieu de se recharger sans fin, et un plantage après un clic sur Arrêter n'enregistre plus cet arrêt comme un échec.",
+    ],
+  },
+  {
     version: "0.29.1",
     date: "2026-12-11",
     highlights: [

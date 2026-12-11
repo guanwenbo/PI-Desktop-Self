@@ -34,7 +34,7 @@ describe("changelog catalog", () => {
 
   it("lists stable releases from 0.1.1 newest-first without pre-releases", () => {
     const versions = CHANGELOG.en.map((e) => e.version);
-    expect(versions[0]).toBe("0.29.1");
+    expect(versions[0]).toBe("0.30.0");
     expect(versions.at(-1)).toBe(STABLE_FROM);
     // 0.11.1 is intentionally absent: that tag was pushed before the release
     // branch was complete, and 0.11.2 is the tag that actually ships its
@@ -42,6 +42,7 @@ describe("changelog catalog", () => {
     // 0.20.0 and 0.25.0 have tags but no published Release, so they carry no
     // entry of their own.
     expect(versions).toEqual([
+      "0.30.0",
       "0.29.1",
       "0.29.0",
       "0.28.4",

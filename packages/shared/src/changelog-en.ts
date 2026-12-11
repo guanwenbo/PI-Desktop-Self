@@ -2,6 +2,18 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const enEntries: ChangelogEntry[] = [
   {
+    version: "0.30.0",
+    date: "2026-12-11",
+    highlights: [
+      "Dismissing the update banner no longer hides that version from automatic updates for good, and switching to Manual cancels a download already in progress — cancellation now aborts the transfer instead of only hiding it.",
+      "An agent runtime left idle for half an hour is released and rebuilt from its transcript on the next message, and deleting a session drops the event log it was holding, so a long-running app stops growing with every conversation you opened.",
+      "Deleting a project commits as one transaction: a failure leaves the project intact and retryable instead of half-deleted, and transcript files are removed only after the commit succeeds.",
+      "A rule file loaded in the middle of a conversation no longer rewrites the system prompt, so a nested AGENTS.md created or edited during a turn stops re-billing the whole cached conversation.",
+      "A compaction row in the transcript opens to the summary stored with it, so you can read what was folded away without hunting through logs.",
+      "A renderer that crashes on startup relaunches once with the GPU disabled instead of reloading forever, and a crash after you press Stop no longer records that stop as a failure.",
+    ],
+  },
+  {
     version: "0.29.1",
     date: "2026-12-11",
     highlights: [

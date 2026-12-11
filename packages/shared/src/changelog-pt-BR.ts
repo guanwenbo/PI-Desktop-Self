@@ -2,6 +2,18 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const ptBREntries: ChangelogEntry[] = [
   {
+    version: "0.30.0",
+    date: "2026-12-11",
+    highlights: [
+      "Fechar o aviso de atualização não esconde mais essa versão das atualizações automáticas para sempre, e mudar para Manual cancela um download em andamento: o cancelamento agora aborta a transferência em vez de apenas ocultá-la.",
+      "Um runtime do agente ocioso por meia hora é liberado e reconstruído a partir da transcrição na próxima mensagem, e excluir uma sessão descarta o log de eventos que ela mantinha, então o aplicativo deixa de crescer com cada conversa aberta.",
+      "Excluir um projeto é confirmado em uma única transação: se falhar, o projeto fica intacto e pode ser repetido em vez de meio excluído, e os arquivos de transcrição só são removidos após o commit.",
+      "Um arquivo de regras carregado no meio da conversa não reescreve mais o prompt do sistema, então um AGENTS.md aninhado criado ou editado durante um turno deixa de cobrar de novo toda a conversa em cache.",
+      "Uma linha de compactação na transcrição abre o resumo que foi guardado com ela.",
+      "Um renderer que falha na inicialização reinicia uma vez com a GPU desativada em vez de recarregar sem fim, e uma falha depois de você pressionar Parar não registra mais essa parada como erro.",
+    ],
+  },
+  {
     version: "0.29.1",
     date: "2026-12-11",
     highlights: [

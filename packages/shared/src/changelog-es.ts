@@ -2,6 +2,18 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const esEntries: ChangelogEntry[] = [
   {
+    version: "0.30.0",
+    date: "2026-12-11",
+    highlights: [
+      "Cerrar el aviso de actualización ya no oculta esa versión de las actualizaciones automáticas para siempre, y pasar a Manual cancela una descarga en curso: la cancelación ahora aborta la transferencia en lugar de solo ocultarla.",
+      "Un runtime del agente inactivo media hora se libera y se reconstruye desde su transcripción en el siguiente mensaje, y borrar una sesión descarta el registro de eventos que guardaba, así que la aplicación deja de crecer con cada conversación abierta.",
+      "Borrar un proyecto se confirma como una sola transacción: si falla, el proyecto queda intacto y se puede reintentar en lugar de quedar a medio borrar, y los archivos de transcripción solo se eliminan tras el commit.",
+      "Un archivo de reglas cargado a mitad de la conversación ya no reescribe el prompt del sistema, así que un AGENTS.md anidado creado o editado durante un turno deja de facturar de nuevo toda la conversación en caché.",
+      "Una fila de compactación en la transcripción se abre para mostrar el resumen guardado con ella.",
+      "Un renderer que falla al arrancar se relanza una vez con la GPU desactivada en lugar de recargarse sin fin, y un fallo después de pulsar Detener ya no registra esa parada como error.",
+    ],
+  },
+  {
     version: "0.29.1",
     date: "2026-12-11",
     highlights: [
