@@ -44,13 +44,26 @@ derivation should move once projections exist.
 4. **The first set is small**: `latestTurnState`, `lastActivityAt`, and `title`.
    They are the three the list and the restart decision already need. New
    projections arrive with their first consumer, not in advance.
-5. **Two RPCs expose it**: `session.projections.get` for a set of session ids
-   and `session.catalog.get` for the list view. Both are read-only and derive
-   from the same implementation the internal callers use — a caller that asks
-   for a projection gets the same answer the host acts on.
+5. **One RPC exposes it**: `session.projections.get` for a set of session ids.
+   It is read-only and answers from the same implementation the internal callers
+   use — a caller that asks for a projection gets the same answer the host acts
+   on. A separate `session.catalog.get` was dropped: `session.list` already
+   serves the list, and a second list call would be a second thing to keep in
+   step for no new data.
 6. **Auto-resume's candidate query moves onto `latestTurnState`.** After this
    lands, the derivation exists once. Until then, the SQL version is the single
    implementation and is documented as such.
+
+## Amendment: where the renderer half stands
+
+The renderer `SessionDataPort` (decision 1) is **not** implemented, because
+nothing would read it yet. The sidebar's per-row status is composed from live
+store state — which session is running, which is selected, which outcome just
+landed — not from host-derived session state, so a port over these projections
+would add a second source next to the live one instead of replacing it. It lands
+when a surface genuinely needs host-derived state per row (a "was interrupted"
+marker in the list is the obvious first one), and `session.projections.get` is
+already there for it.
 
 ## Consequences
 
