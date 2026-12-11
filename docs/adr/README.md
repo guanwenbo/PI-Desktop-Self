@@ -426,3 +426,4 @@ git history.
 | 0347 | [A workspace root has a remote identity both devices share](0347-workspace-root-remote-identity.md) | Accepted; supersedes the per-device layout of ADR 0300's workspace extension |
 | project-instruction-updates | [Deliver mid-session project instructions with tool results](project-instruction-updates.md) | Accepted (#2795; amends 0037) |
 | task-thinking-override | [Per-delegation thinking override on Task](task-thinking-override.md) | Accepted |
+| 0348 | [A restart offers to resume what it interrupted](0348-restart-resume-offer.md) | Accepted for implementation |
