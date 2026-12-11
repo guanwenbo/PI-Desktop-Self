@@ -1,0 +1,16 @@
+docs/adr/0348-restart-resume-offer.md
+  h_b98c004121ae66 1-82
+docs/adr/README.md
+  h_b98c004121ae66 429
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "02cd681638a6220d6828229c9a694deaaf5fd4eb",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
