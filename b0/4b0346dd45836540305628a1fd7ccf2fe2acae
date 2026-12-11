@@ -1,0 +1,16 @@
+crates/host-core/src/session_auto_resume.rs
+  h_b98c004121ae66 151-155
+docs/spec/03-runtime/10-session-state-machine.md
+  h_b98c004121ae66 106-109
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b04b0346dd45836540305628a1fd7ccf2fe2acae",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
