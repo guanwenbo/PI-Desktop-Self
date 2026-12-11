@@ -1,0 +1,56 @@
+packages/i18n/src/locales/de/index.ts
+  h_b98c004121ae66 1929
+packages/agent-runtime/src/runtime.test.ts
+  h_b98c004121ae66 12,269-282
+packages/i18n/src/locales/ko/index.ts
+  h_b98c004121ae66 1942
+pnpm-lock.yaml
+  h_b98c004121ae66 191-193,237-238,240-241,438-439,441-442,444-445,542,561,583,729-732,977-979,982-984,988-989,992-994,998-999,1002-1003,1006-1007,1010-1011,1370-1372,1406-1407,2545-2548,3433-3436,3684-3686,3797-3798,3804,3815-3816,4349-4352,4861-4874,5180-5214,5216-5226,5232,5240,5244-5247,5251,5258,5266,5270-5273,5277,5284,5292,5296,5298-5303,5307,5313-5314,5319,5326,5333,5335-5336,5338,5340,5342,5598,5645,6766-6771,7859-7860,8351,8353,8460,8462,8464,8469,8471,8473,8478-8486,9072-9073
+packages/shared/src/provider-presets.ts
+  h_b98c004121ae66 342-351
+packages/agent-runtime/package.json
+  h_b98c004121ae66 34-36
+packages/agent-runtime/src/session-affinity.test.ts
+  h_b98c004121ae66 562-563,566
+packages/agent-runtime/src/image-generation/binding.ts
+  h_b98c004121ae66 2,40-52,57,59,64,74,87,89-90
+packages/i18n/src/locales/zh-CN/index.ts
+  h_b98c004121ae66 1924
+packages/agent-runtime/src/native-pi-session.test.ts
+  h_b98c004121ae66 6-11,517-518,533
+packages/i18n/src/locales/zh-TW/index.ts
+  h_b98c004121ae66 1924
+pnpm-workspace.yaml
+  h_b98c004121ae66 19-26,31-35,63-64,73-79
+packages/i18n/src/locales/es/index.ts
+  h_b98c004121ae66 1929
+packages/agent-runtime/src/runtime.ts
+  h_b98c004121ae66 59,10256-10258
+docs/adr/0297-provider-hosted-web-search-adapter-capability.md
+  h_b98c004121ae66 28-36
+packages/i18n/src/locales/tr/index.ts
+  h_b98c004121ae66 1936
+packages/i18n/src/locales/fr/index.ts
+  h_b98c004121ae66 1929
+packages/i18n/src/locales/en/index.ts
+  h_b98c004121ae66 1946
+packages/agent-runtime/src/pi-upstream-1.5-identity.test.ts
+  h_b98c004121ae66 6,19-23
+packages/agent-runtime/src/provider-recovery-flow.test.ts
+  h_b98c004121ae66 8-16
+apps/desktop/package.json
+  h_b98c004121ae66 39-40,171-172
+packages/i18n/src/locales/pt-BR/index.ts
+  h_b98c004121ae66 1901
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6ed8567d0dff03def89aa0225daa5f2e9d0cb146",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
