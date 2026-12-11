@@ -70,9 +70,11 @@ sibling defaults.
 
 The seven Pi 1.3.0 release-group packages have exact-version release-age
 exclusions. Removed `chord` is no longer excluded or installed. Do not widen
-these entries to package names or ranges. The lockfile records the canonical
-patch hashes; `check:pi-dependencies`, `check:pi-patches`, and their fixture tests
-verify exact pins, mappings, installed instances, and audited declarations.
+these entries to package names or ranges. `check:pi-dependencies` verifies that
+the three forked packages still point at the fork release tarball and that the
+installed trees match; `check:pi-contracts` verifies the installed dist still
+carries the audited markers, because the patches that used to prove them are
+gone and the tarball is now the only evidence.
 
 ## Validation
 

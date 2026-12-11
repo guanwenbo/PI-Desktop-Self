@@ -28,8 +28,10 @@ minimumReleaseAgeExclude:
 # version. Drop each one once its parent ships a release that resolves the
 # patched version on its own.
 overrides:
-  # Every consumer resolves the same pi-ai build, including pi-mcp and the
-  # coding-agent runtime: two copies would silently diverge in their types.
+  # A transitive dependent of these three names must resolve our build, not the
+  # registry's 1.9.1, which is the same version number without the changes we
+  # carry. This pins the source; it does not pin the instance count, because
+  # pnpm may still emit a peer-resolved copy per distinct peer set.
   '@earendil-works/pi-ai': 'https://github.com/guanwenbo/pi-ai-fork/releases/download/v1.9.1-port.1/earendil-works-pi-ai-1.9.1.tgz'
   '@earendil-works/pi-agent-core': 'https://github.com/guanwenbo/pi-ai-fork/releases/download/v1.9.1-port.1/earendil-works-pi-agent-core-1.9.1.tgz'
   '@earendil-works/pi-coding-agent': 'https://github.com/guanwenbo/pi-ai-fork/releases/download/v1.9.1-port.1/earendil-works-pi-coding-agent-1.9.1.tgz'
@@ -73,7 +75,10 @@ shamefullyHoist: true
 # The three @earendil-works packages are pinned in `overrides` to release
 # tarballs of guanwenbo/pi-ai-fork. pnpm 12 refuses url-resolved packages in
 # subdependencies by default, and `pi-coding-agent` depends on `pi-ai`, so the
-# override would be rejected as an exotic subdependency. The override is the
-# single source for these three names; leaving the guard on cannot express
-# "ours, pinned" — it can only say "url, therefore untrusted".
+# override is rejected as an exotic subdependency while the default stands.
+#
+# The cost is that this switch is repository-wide: it also stops the guard from
+# rejecting a url, git, or file subdependency introduced by any other package.
+# Vendoring 8.8 MB of tarballs keeps the guard and was rejected; a per-package
+# allowlist does not exist in pnpm 12. Revisit if one appears.
 blockExoticSubdeps: false

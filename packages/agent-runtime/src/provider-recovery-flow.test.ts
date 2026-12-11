@@ -5,15 +5,6 @@ import { DesktopAgentRuntime } from "./runtime.js";
 import { SubagentRun } from "./subagent.js";
 import type { RuntimeProviderConfig } from "./provider-binding.js";
 
-// pi-ai resolves provider adapters through `lazyApi(() => import(...))`, so the
-// first request of a process awaits a real module load before anything reaches
-// the transport. `vi.advanceTimersByTimeAsync` only drains microtasks and its
-// own timer queue, so that load lands after the whole advance loop and the idle
-// watchdog would abort every attempt before it sent a single request. Warming
-// the module cache up front keeps the fake clock measuring the provider, which
-// is what these scenarios are about.
-import "@earendil-works/pi-ai/api/openai-completions";
-
 const provider: RuntimeProviderConfig = {
   id: "fixture",
   name: "Fixture",
