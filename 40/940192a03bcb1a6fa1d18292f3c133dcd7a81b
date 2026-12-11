@@ -1,0 +1,16 @@
+apps/desktop/electron/main/plugin-view-host.ts
+  h_b98c004121ae66 268-277
+apps/desktop/src/components/Sidebar.tsx
+  h_b98c004121ae66 2336,2338
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "40940192a03bcb1a6fa1d18292f3c133dcd7a81b",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
