@@ -6,6 +6,13 @@ const TASK_RUNS_KEEP: i64 = 100;
 impl Database {
     pub(crate) fn boot_maintenance(&self) -> Result<()> {
         let now = now_ms();
+        // Derived, recomputable session state (ADR 0349). Creating the table is
+        // idempotent and rewrites no row, so it needs no schema-version bump and
+        // no migration backup. Neither call can block boot: a read derives what
+        // the cache is missing, and a table that cannot be written only costs
+        // the next read its cache.
+        let _ = crate::session_data::ensure_schema(self);
+        let _ = crate::session_data::backfill(self, 200);
         let _ = self.conn.execute(
             "CREATE INDEX IF NOT EXISTS idx_turns_ended_at ON turns(ended_at DESC)",
             [],

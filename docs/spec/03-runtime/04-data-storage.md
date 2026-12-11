@@ -881,6 +881,37 @@ CREATE INDEX idx_turns_session ON turns(session_id, started_at DESC);
 CREATE INDEX idx_turns_ended_at ON turns(ended_at DESC);
 ```
 
+### 4.6d session_projections — derived session state (ADR 0349)
+
+Session state every surface needs — the latest turn, last activity, title — is
+derived once and cached here, per projection so a version bump re-backfills one
+row kind instead of everything. The table is index data, not a second source of
+truth: every row is recomputable from `sessions` and `turns`, a deleted row costs
+one derivation, and a missing row means "not computed yet" rather than "no
+state". It is created idempotently at boot (`CREATE TABLE IF NOT EXISTS`, no row
+rewritten), so it needs no schema-version bump, and a bounded boot backfill
+catches up the history across later launches.
+
+```sql
+CREATE TABLE session_projections (
+  session_id  TEXT NOT NULL,
+  projection  TEXT NOT NULL,      -- latestTurnState | lastActivityAt | title
+  version     INTEGER NOT NULL,   -- the projection's own version
+  seq         INTEGER NOT NULL,   -- sessions.last_seq it was computed at
+  revision    INTEGER NOT NULL,   -- turns.rowid of the latest turn, or 0
+  nonterminal INTEGER NOT NULL,   -- turns still running or interrupted
+  value       TEXT NOT NULL,      -- JSON
+  updated_at  INTEGER NOT NULL,   -- last write, for backfill progress
+  PRIMARY KEY (session_id, projection)
+);
+CREATE INDEX idx_session_projections_name
+  ON session_projections(projection, version);
+```
+
+`seq`, `revision`, and `nonterminal` are the staleness key. `nonterminal` is part
+of it because a turn *ending* moves neither the transcript sequence nor the newest
+row id: without it, a cached `interrupted` would outlive the turn that finished.
+
 ### 4.6a plan_approvals — immutable checkpoint and execution fields (schema v11)
 
 The host writes each submitted Markdown snapshot to a new unique file under the

@@ -1,6 +1,8 @@
 # ADR 0349: One session read model, with versioned projections
 
-- Status: Proposed
+- Status: Accepted for the host half (stage A: the projections module,
+  `session.projections.get`, and the auto-resume candidate query moved onto it).
+  The renderer `SessionDataPort` and `session.catalog.get` are stage B.
 - Related: ADR 0348 (restart resume reads turn state), `04-data-storage.md`
   (indexes are a cache of the JSONL), `10-session-state-machine.md` (turn
   vocabulary), `06-host-rpc-protocol.md` (`session.list`, `session.get`)

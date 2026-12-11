@@ -351,6 +351,13 @@ to later refresh and inference; the vendor picker does not collect them.
   siblings — and refuses an unknown key, a policy outside
   `resume` / `ask` / `off`, or a negative number instead of storing something
   that would never take effect.
+- `session.projections.get` — `{ sessionIds }` (at most 500) returns the derived
+  state of each: `title`, `lastActivityAt`, `latestTurn` (`turns.status` of the
+  latest turn, or `null`), and the `seq` it describes. Reads self-heal — a row
+  that is missing, behind, or from an older projection version is recomputed for
+  the requested session before answering — so a partially backfilled cache can
+  never be reported as "no state". Unknown or deleted ids are omitted rather than
+  returned empty (ADR 0349).
 - `session.list` — returns summaries with host-authoritative `messageCount`
   alongside the existing session metadata
 - `session.create` — accepts optional `thinkingLevel` and optional

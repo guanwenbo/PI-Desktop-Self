@@ -154,38 +154,32 @@ fn classify_previous_run(value: &Value, now: i64, settle_ms: i64) -> Option<Valu
 /// has no row here at all, so neither can be offered — or resumed — by a local
 /// launch. Offering them would need the owning side to decide.
 fn candidates(db: &Database) -> Result<Vec<Value>> {
-    let mut stmt = db
-        .conn()
-        .prepare_cached(
-            "SELECT t.session_id, t.status, s.title
-               FROM turns t
-               JOIN sessions s ON s.id = t.session_id AND s.deleted_at IS NULL
-              WHERE t.status IN ('running', 'interrupted')
-                AND NOT EXISTS (
-                      SELECT 1 FROM turns later
-                       WHERE later.session_id = t.session_id
-                         AND later.rowid > t.rowid
-                    )
-              ORDER BY t.rowid",
-        )
-        .context("prepare auto-resume candidates")?;
-    let rows = stmt
-        .query_map([], |row| {
-            // The card names a session by its title; an untitled one keeps the
-            // placeholder the sidebar shows, so the reader decides the label.
-            let title: Option<String> = row.get(2)?;
-            Ok(json!({
-                "sessionId": row.get::<_, String>(0)?,
-                // `running` here means a turn this process already started;
-                // the planner treats it as live work and skips it.
-                "latestTurn": row.get::<_, String>(1)?,
-                "title": title,
-            }))
+    // One derivation, in `session_data`: this used to answer the question with
+    // its own SQL, which meant a second place to change whenever the meaning of
+    // "the latest turn" moved (ADR 0349).
+    let mut states = crate::session_data::unfinished_sessions(db)?;
+    // Most recently active first: the card shows the sessions a user is most
+    // likely to remember, and the order is stable for the same input.
+    states.sort_by(|left, right| {
+        right
+            .last_activity_at
+            .cmp(&left.last_activity_at)
+            .then_with(|| left.session_id.cmp(&right.session_id))
+    });
+    Ok(states
+        .into_iter()
+        .map(|state| {
+            json!({
+                "sessionId": state.session_id,
+                // `running` here means a turn this process already started; the
+                // planner treats it as live work and skips it.
+                "latestTurn": state.latest_turn,
+                // The card names a session by its title; an untitled one keeps
+                // the placeholder the sidebar shows.
+                "title": state.title,
+            })
         })
-        .context("query auto-resume candidates")?
-        .collect::<rusqlite::Result<Vec<_>>>()
-        .context("collect auto-resume candidates")?;
-    Ok(rows)
+        .collect())
 }
 
 #[cfg(test)]
