@@ -343,6 +343,14 @@ to later refresh and inference; the vendor picker does not collect them.
   settings storage: a reload — and the next launch — can still show what
   happened, and `dismissed` / `failed` entries are what keep a session from
   being offered again.
+- `session.autoResume.settings` / `session.autoResume.settings.set` — read and
+  write the policy (`policy`, `unsettledPolicy`, `settleMs`, `concurrency`,
+  `selectionLimit`). Reading does *not* rotate the run marker, so a settings
+  visit cannot change how the next launch classifies this one. A write merges
+  into the stored document — a caller that names one key cannot erase its
+  siblings — and refuses an unknown key, a policy outside
+  `resume` / `ask` / `off`, or a negative number instead of storing something
+  that would never take effect.
 - `session.list` — returns summaries with host-authoritative `messageCount`
   alongside the existing session metadata
 - `session.create` — accepts optional `thinkingLevel` and optional

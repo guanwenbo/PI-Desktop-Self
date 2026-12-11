@@ -106,7 +106,10 @@ session the user cancelled, and one that later ran another turn, is never
 offered. Resuming follows the stored policy
 (`session.autoResume.policy`, `resume` / `ask` / `off`), and the
 `unsettledPolicy` applies instead when the previous host run died inside its
-settle window — that is the crash-loop guard.
+settle window — that is the crash-loop guard. The policy is host-owned so it
+applies before any renderer exists and survives plugin removal; the settings
+surface edits `policy` only, and `ask` is both the default and the fallback for
+a value the host cannot read.
 
 A resume is a normal turn, started from one recorded user message that carries
 its origin in the transcript's provenance channel:

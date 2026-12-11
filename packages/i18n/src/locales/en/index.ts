@@ -978,6 +978,13 @@ deleteRunningSessionBlocked: "Stop the running session before deleting it.",
     dismiss: "Dismiss",
   },
   settings: {
+    restartResume: "After a restart",
+    restartResumeCaption: "What happens to work a crash or quit interrupted.",
+    restartResumeWhen: "Interrupted sessions",
+    restartResumeWhenDesc: "Ask before continuing, continue them on their own, or leave them alone. Continuing starts a new turn in each session.",
+    restartResumeAsk: "Ask",
+    restartResumeResume: "Continue",
+    restartResumeOff: "Off",
     storage: {
       unavailableHint: "The storage directory is currently unavailable. Reconnect the drive before starting; the app will not create empty data or switch to another directory.",
       browserSource: "Browser data source",

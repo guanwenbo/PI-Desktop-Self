@@ -1,8 +1,13 @@
 import { randomUUID } from "node:crypto";
-import type { SessionResumeRow, SessionResumeState } from "@pi-desktop/shared";
+import type {
+  SessionResumeRow,
+  SessionResumeSettings,
+  SessionResumeState,
+} from "@pi-desktop/shared";
 import {
   createAutoResumeService,
   dismissedEntries,
+  normalizeAutoResumeSettings,
   resumeSessions,
   type AutoResumePlan,
   type AutoResumeReport,
@@ -47,6 +52,10 @@ export type SessionAutoResume = {
   resume: (sessionIds: unknown) => Promise<SessionResumeState>;
   /** Refuse the offer, or close a finished report. Remembered either way. */
   dismiss: () => Promise<SessionResumeState>;
+  /** The stored policy, read without disturbing this launch's decision. */
+  settings: () => Promise<SessionResumeSettings>;
+  /** Store the policy for the next launch; this one keeps its decision. */
+  saveSettings: (policy: unknown) => Promise<SessionResumeSettings>;
 };
 
 const IDLE: SessionResumeState = {
@@ -308,6 +317,42 @@ export function createSessionAutoResume(
         return publish({ ...IDLE, runId });
       }
       return current;
+    },
+
+    async settings() {
+      const host = deps.getHost();
+      if (!host) return { policy: "ask" };
+      try {
+        const stored = await host.call<{ policy?: unknown }>(
+          "session.autoResume.settings",
+        );
+        // The reader normalises, so a hand-edited document cannot make the
+        // surface disagree with the policy the next launch will apply.
+        return { policy: normalizeAutoResumeSettings(stored ?? undefined).policy };
+      } catch (error) {
+        deps.log("warn", "session auto-resume settings unreadable", {
+          data: String(error),
+        });
+        return { policy: "ask" };
+      }
+    },
+
+    async saveSettings(policy: unknown) {
+      const host = deps.getHost();
+      if (!host) throw new Error("host unavailable");
+      // A write is not a place to guess: an unknown value is refused instead of
+      // being coerced to `ask`, which would hide the caller's bug.
+      if (policy !== "resume" && policy !== "ask" && policy !== "off") {
+        throw Object.assign(new Error("auto-resume policy is invalid"), {
+          errorCode: "INVALID_ARGUMENT",
+        });
+      }
+      const stored = await host.call<{ policy?: unknown }>(
+        "session.autoResume.settings.set",
+        { settings: { policy } },
+      );
+      deps.log("info", "session auto-resume policy stored", { data: policy });
+      return { policy: normalizeAutoResumeSettings(stored ?? undefined).policy };
     },
   };
 }

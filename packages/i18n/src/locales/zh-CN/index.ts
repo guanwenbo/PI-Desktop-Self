@@ -971,6 +971,13 @@ deleteRunningSessionBlocked: "请先停止运行中的会话，再删除它。",
     dismiss: "关闭",
   },
   settings: {
+    restartResume: "重启之后",
+    restartResumeCaption: "崩溃或退出中断的工作该如何处理。",
+    restartResumeWhen: "被中断的会话",
+    restartResumeWhenDesc: "续跑前先询问、自动续跑，或保持原样。续跑会在每个会话里开启新的一轮。",
+    restartResumeAsk: "询问",
+    restartResumeResume: "自动续跑",
+    restartResumeOff: "关闭",
     storage: {
       unavailableHint: "保存目录暂时不可用。请重新连接磁盘后启动；应用不会创建空白数据或切换到其他目录。",
       browserSource: "浏览器数据来源",

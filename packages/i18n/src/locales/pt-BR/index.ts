@@ -965,6 +965,13 @@ export const ptBR = {
     dismiss: "Dispensar"
   },
   settings: {
+    restartResume: "Depois de reiniciar",
+    restartResumeCaption: "O que acontece com o trabalho interrompido por um fechamento ou falha.",
+    restartResumeWhen: "Sessões interrompidas",
+    restartResumeWhenDesc: "Perguntar antes de continuar, continuar sozinho ou deixar como está. Continuar inicia um novo turno em cada sessão.",
+    restartResumeAsk: "Perguntar",
+    restartResumeResume: "Continuar",
+    restartResumeOff: "Desativado",
     storage: {
       unavailableHint: "O diretório de armazenamento está indisponível no momento. Reconecte a unidade antes de iniciar; o aplicativo não criará dados vazios nem mudará para outro diretório.",
       browserSource: "Origem dos dados do navegador",

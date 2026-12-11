@@ -31,6 +31,8 @@ function fixture(overrides = {}) {
   const starts = [];
   const published = [];
   const reports = [];
+  /** The policy document the fake host would keep between launches. */
+  const policyDoc = structuredClone(state.settings ?? {});
   const host = {
     async call(method, params) {
       calls.push({ method, params });
@@ -38,6 +40,11 @@ function fixture(overrides = {}) {
       if (method === "session.autoResume.report") {
         reports.push(structuredClone(params.report));
         return { stored: true };
+      }
+      if (method === "session.autoResume.settings") return policyDoc;
+      if (method === "session.autoResume.settings.set") {
+        Object.assign(policyDoc, params.settings);
+        return structuredClone(policyDoc);
       }
       throw new Error(`unexpected host method ${method}`);
     },
@@ -51,7 +58,7 @@ function fixture(overrides = {}) {
     log: () => {},
     now: () => new Date("2026-03-01T10:00:00.000Z"),
   });
-  return { runner, state, calls, starts, published, reports };
+  return { runner, state, calls, starts, published, reports, policyDoc };
 }
 
 test("the default policy offers the interrupted sessions and starts nothing", async () => {
@@ -228,4 +235,45 @@ test("a failed start is recorded as failed and does not stop the others", async 
   // module-level state that another instance could inherit.
   assert.equal(runner.state().phase, "idle");
   assert.deepEqual(reports, []);
+});
+test("the stored policy is read without starting anything", async () => {
+  const { runner, starts, calls } = fixture();
+  const settings = await runner.settings();
+
+  assert.deepEqual(settings, { policy: "ask" });
+  // A settings visit must not rotate the run marker: only the launch decides.
+  assert.equal(calls.some((call) => call.method === "session.autoResume.state"), false);
+  assert.deepEqual(starts, []);
+});
+
+test("an unknown policy is refused instead of coerced", async () => {
+  const { runner, calls } = fixture();
+  await assert.rejects(() => runner.saveSettings("always"), /invalid/);
+  // Nothing reached the host, so a typo cannot silently become `ask`.
+  assert.equal(calls.some((call) => call.method === "session.autoResume.settings.set"), false);
+});
+
+test("a saved policy is what the next launch would read", async () => {
+  const { runner, policyDoc } = fixture();
+  const settings = await runner.saveSettings("resume");
+
+  assert.deepEqual(settings, { policy: "resume" });
+  assert.equal(policyDoc.policy, "resume");
+  // This launch keeps the decision it already made.
+  assert.deepEqual(await runner.settings(), { policy: "resume" });
+});
+
+test("an unreadable policy document falls back to ask", async () => {
+  const runner = createSessionAutoResume({
+    getHost: () => ({
+      async call(method) {
+        if (method === "session.autoResume.settings") return { policy: "always" };
+        throw new Error("unexpected");
+      },
+    }),
+    startTurn: async () => {},
+    publish: () => {},
+    log: () => {},
+  });
+  assert.deepEqual(await runner.settings(), { policy: "ask" });
 });

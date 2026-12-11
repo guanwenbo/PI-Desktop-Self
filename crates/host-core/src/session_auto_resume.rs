@@ -65,6 +65,68 @@ pub fn set_report(db: &Database, report: &Value) -> Result<()> {
     db.set_setting(REPORT_KEY, report)
 }
 
+/// The user's policy, read without touching the run marker.
+///
+/// `state()` rotates the marker because it answers "what did the previous run
+/// look like"; a settings page asks the same stored value at any time and must
+/// not disturb that, or the next launch would classify this one incorrectly.
+pub fn settings(db: &Database) -> Result<Value> {
+    Ok(db.get_setting(SETTINGS_KEY)?.unwrap_or(Value::Null))
+}
+
+/// The policy keys a settings write may set. Anything else is refused rather
+/// than stored: an unknown key would sit in the document unnoticed and never
+/// take effect.
+const POLICY_KEYS: [&str; 5] = [
+    "policy",
+    "unsettledPolicy",
+    "settleMs",
+    "concurrency",
+    "selectionLimit",
+];
+
+/// Write the policy, keeping any stored value the caller did not name.
+///
+/// Merging instead of replacing means one writer cannot erase a sibling key it
+/// never knew about, and the policy itself is validated here so a typo cannot
+/// disable the guard by accident.
+pub fn set_settings(db: &Database, patch: &Value) -> Result<Value> {
+    let object = patch
+        .as_object()
+        .context("auto-resume settings must be an object")?;
+    if let Some(key) = object
+        .keys()
+        .find(|key| !POLICY_KEYS.contains(&key.as_str()))
+    {
+        anyhow::bail!("unknown auto-resume setting: {key}");
+    }
+    for key in ["policy", "unsettledPolicy"] {
+        if let Some(value) = object.get(key) {
+            if !matches!(value.as_str(), Some("resume" | "ask" | "off")) {
+                anyhow::bail!("{key} must be resume, ask, or off");
+            }
+        }
+    }
+    for key in ["settleMs", "concurrency", "selectionLimit"] {
+        if let Some(value) = object.get(key) {
+            match value.as_i64() {
+                Some(number) if number >= 0 => {}
+                _ => anyhow::bail!("{key} must be a non-negative integer"),
+            }
+        }
+    }
+    let mut next = db
+        .get_setting(SETTINGS_KEY)?
+        .and_then(|value| value.as_object().cloned())
+        .unwrap_or_default();
+    for (key, value) in object {
+        next.insert(key.clone(), value.clone());
+    }
+    let next = Value::Object(next);
+    db.set_setting(SETTINGS_KEY, &next)?;
+    Ok(next)
+}
+
 /// A run that started less than `settle_ms` before this boot died inside its
 /// settle window, which is what a crash loop looks like. A run that outlived
 /// the window is reported as settled, so the ordinary policy applies.
@@ -245,5 +307,38 @@ mod tests {
         // Read back with the next launch's snapshot: the reader needs it to know
         // which sessions were already answered for.
         assert_eq!(state_at(&db, 1_000)["report"], report);
+    }
+
+    #[test]
+    fn a_policy_write_merges_and_refuses_what_it_cannot_apply() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = Database::open(&dir.path().join("pi.sqlite")).unwrap();
+        let stored = set_settings(&db, &json!({ "policy": "resume" })).unwrap();
+        assert_eq!(stored["policy"], json!("resume"));
+
+        // Writing one key must not erase a sibling the caller never named.
+        let stored = set_settings(&db, &json!({ "settleMs": 5 })).unwrap();
+        assert_eq!(stored["policy"], json!("resume"));
+        assert_eq!(stored["settleMs"], json!(5));
+        assert_eq!(settings(&db).unwrap(), stored);
+
+        // A typo would otherwise sit in the document and never take effect.
+        assert!(set_settings(&db, &json!({ "policies": "resume" })).is_err());
+        assert!(set_settings(&db, &json!({ "policy": "always" })).is_err());
+        assert!(set_settings(&db, &json!({ "concurrency": "two" })).is_err());
+        assert_eq!(settings(&db).unwrap()["policy"], json!("resume"));
+    }
+
+    #[test]
+    fn reading_the_policy_leaves_the_run_marker_alone() {
+        // A settings visit must not change how the next launch classifies this
+        // one; only `state()` rotates the marker.
+        let dir = tempfile::tempdir().unwrap();
+        let db = Database::open(&dir.path().join("pi.sqlite")).unwrap();
+        state(&db, 1_000).unwrap();
+        set_settings(&db, &json!({ "policy": "resume" })).unwrap();
+        assert_eq!(settings(&db).unwrap()["policy"], json!("resume"));
+        let previous = state_at(&db, 1_500)["previousRun"].clone();
+        assert_eq!(previous["startedAt"], json!(1_000));
     }
 }

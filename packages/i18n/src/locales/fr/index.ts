@@ -966,6 +966,13 @@ export const fr = {
     "dismiss": "Ignorer"
   },
   "settings": {
+    "restartResume": "Après un redémarrage",
+    "restartResumeCaption": "Ce qu’il advient du travail interrompu par un arrêt ou un plantage.",
+    "restartResumeWhen": "Sessions interrompues",
+    "restartResumeWhenDesc": "Demander avant de reprendre, les reprendre automatiquement ou les laisser telles quelles. Reprendre démarre un nouveau tour dans chaque session.",
+    "restartResumeAsk": "Demander",
+    "restartResumeResume": "Reprendre",
+    "restartResumeOff": "Désactivé",
     scheduledTasks: "Tâches planifiées",
     scheduledTasksDesc: "Désactiver masque les tâches planifiées et empêche de nouvelles exécutions. Les tâches existantes et leur historique sont conservés.",
     storage: {

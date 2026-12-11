@@ -966,6 +966,13 @@ export const es = {
     "dismiss": "Descartar"
   },
   "settings": {
+    "restartResume": "Tras un reinicio",
+    "restartResumeCaption": "Qué ocurre con el trabajo que interrumpió un cierre o un fallo.",
+    "restartResumeWhen": "Sesiones interrumpidas",
+    "restartResumeWhenDesc": "Preguntar antes de continuar, continuarlas por su cuenta o dejarlas como están. Continuar inicia un turno nuevo en cada sesión.",
+    "restartResumeAsk": "Preguntar",
+    "restartResumeResume": "Continuar",
+    "restartResumeOff": "Desactivado",
     scheduledTasks: "Tareas programadas",
     scheduledTasksDesc: "Al desactivar, se ocultan las tareas programadas y se detienen las nuevas ejecuciones. Se conservan las tareas existentes y el historial.",
     storage: {

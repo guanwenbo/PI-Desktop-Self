@@ -18,4 +18,8 @@ export function registerSessionResumeIpc({ registrar }: { registrar: IpcRegistra
     runner().resume(sessionIds),
   );
   registrar.handle(IPC.invoke.sessionResumeDismiss, async () => runner().dismiss());
+  registrar.handle(IPC.invoke.sessionResumeSettings, async () => runner().settings());
+  registrar.handle(IPC.invoke.sessionResumeSettingsSet, async (policy: unknown) =>
+    runner().saveSettings(policy),
+  );
 }

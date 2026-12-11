@@ -971,6 +971,13 @@ deleteRunningSessionBlocked: "請先停止執行中的會話，再刪除它。",
     dismiss: "關閉",
   },
   settings: {
+    restartResume: "重新啟動之後",
+    restartResumeCaption: "當機或結束中斷的工作該如何處理。",
+    restartResumeWhen: "被中斷的工作階段",
+    restartResumeWhenDesc: "續跑前先詢問、自動續跑，或維持原樣。續跑會在每個工作階段開啟新的回合。",
+    restartResumeAsk: "詢問",
+    restartResumeResume: "自動續跑",
+    restartResumeOff: "關閉",
     storage: {
       unavailableHint: "儲存目錄暫時無法使用。請重新連接磁碟後啟動；應用程式不會建立空白資料或切換到其他目錄。",
       browserSource: "瀏覽器資料來源",

@@ -9,8 +9,9 @@
  */
 import type { AppSettings, GlobalPermissionMode } from "@pi-desktop/shared";
 import { useTranslation } from "react-i18next";
-import { SegmentedControl, SettingsToggle } from "../../../components/ui";
+import { RestartResumeRow } from "../../../components/settings/RestartResumeRow";
 import { SettingsMenuSelect } from "../../../components/settings/SettingsMenuSelect";
+import { SegmentedControl, SettingsToggle } from "../../../components/ui";
 import { ComputerUseSettings } from "../computer-use/ComputerUseSettings";
 import { CommandShellRow, SettingsCard, SettingsRow } from "../primitives";
 
@@ -65,6 +66,18 @@ export function AgentBehaviorSettings({
           />
         </SettingsRow>
         <CommandShellRow settings={settings} saveSettings={saveSettings} />
+      </SettingsCard>
+
+      <SettingsCard
+        title={t("settings.restartResume")}
+        caption={t("settings.restartResumeCaption")}
+      >
+        <SettingsRow
+          title={t("settings.restartResumeWhen")}
+          description={t("settings.restartResumeWhenDesc")}
+        >
+          <RestartResumeRow />
+        </SettingsRow>
       </SettingsCard>
 
       <SettingsCard title={t("settings.execution")}>

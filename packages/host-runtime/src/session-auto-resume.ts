@@ -152,9 +152,20 @@ export function planAutoResume(input: {
 /**
  * Normalise a settings read. An unknown or missing value must never silently
  * become `resume`, because that spends tokens without a keystroke.
+ *
+ * Fields are typed `unknown`: this is the boundary where a stored document or a
+ * host reply is parsed, so the signature has to admit what it actually accepts.
  */
 export function normalizeAutoResumeSettings(
-  raw: Partial<AutoResumeSettings> | undefined,
+  raw:
+    | {
+        policy?: unknown;
+        unsettledPolicy?: unknown;
+        settleMs?: unknown;
+        concurrency?: unknown;
+        selectionLimit?: unknown;
+      }
+    | undefined,
 ): AutoResumeSettings {
   const policy = (
     value: unknown,

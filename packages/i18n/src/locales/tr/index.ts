@@ -975,6 +975,13 @@ export const tr = {
     dismiss: "Kapat",
   },
   settings: {
+    restartResume: "Yeniden başlatmadan sonra",
+    restartResumeCaption: "Bir kapanma veya çökmenin kestiği işe ne olacağını belirler.",
+    restartResumeWhen: "Kesilen oturumlar",
+    restartResumeWhenDesc: "Sürdürmeden önce sor, kendi kendine sürdür ya da olduğu gibi bırak. Sürdürmek her oturumda yeni bir tur başlatır.",
+    restartResumeAsk: "Sor",
+    restartResumeResume: "Sürdür",
+    restartResumeOff: "Kapalı",
     storage: {
       unavailableHint: "Depolama dizini şu anda kullanılamıyor. Başlatmadan önce sürücüyü yeniden bağlayın; uygulama boş veri oluşturmaz veya başka bir dizine geçmez.",
       browserSource: "Tarayıcı verisi kaynağı",

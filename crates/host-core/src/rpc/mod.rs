@@ -2822,6 +2822,22 @@ async fn handle_request(
                 .map_err(|e| rpc_err(1000, e.to_string(), "INTERNAL"))?;
             Ok(json!({ "stored": true }))
         }
+        // The policy is readable at any time. Unlike `state`, this must not
+        // rotate the run marker: a settings visit would otherwise rewrite what
+        // the next launch sees as "the previous run".
+        "session.autoResume.settings" => {
+            let st = state.lock().await;
+            let settings = crate::session_auto_resume::settings(&st.db)
+                .map_err(|e| rpc_err(1000, e.to_string(), "INTERNAL"))?;
+            Ok(settings)
+        }
+        "session.autoResume.settings.set" => {
+            let patch = params.get("settings").cloned().unwrap_or(Value::Null);
+            let st = state.lock().await;
+            let settings = crate::session_auto_resume::set_settings(&st.db, &patch)
+                .map_err(|e| rpc_err(1001, e.to_string(), "INVALID_ARGUMENT"))?;
+            Ok(settings)
+        }
         "session.create" => {
             let thinking_level = thinking_level_param(&params)?;
             let fast_mode = fast_mode_param(&params)?.unwrap_or(false);

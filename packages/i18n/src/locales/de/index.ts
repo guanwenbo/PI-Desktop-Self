@@ -966,6 +966,13 @@ export const de = {
     "dismiss": "Verwerfen"
   },
   "settings": {
+    "restartResume": "Nach einem Neustart",
+    "restartResumeCaption": "Was mit Arbeit passiert, die ein Absturz oder Beenden unterbrochen hat.",
+    "restartResumeWhen": "Unterbrochene Sitzungen",
+    "restartResumeWhenDesc": "Vor dem Fortsetzen fragen, selbst fortsetzen oder in Ruhe lassen. Fortsetzen startet in jeder Sitzung einen neuen Durchlauf.",
+    "restartResumeAsk": "Fragen",
+    "restartResumeResume": "Fortsetzen",
+    "restartResumeOff": "Aus",
     scheduledTasks: "Geplante Aufgaben",
     scheduledTasksDesc: "Wenn deaktiviert, werden geplante Aufgaben ausgeblendet und keine neuen Ausführungen gestartet. Vorhandene Aufgaben und der Verlauf bleiben erhalten.",
     storage: {

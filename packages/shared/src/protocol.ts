@@ -109,6 +109,9 @@ export const IPC = {
     sessionResumeResume: "pi-desktop/session/resume/resume",
     /** Refuse the offer. Remembered, so the same sessions are not offered again. */
     sessionResumeDismiss: "pi-desktop/session/resume/dismiss",
+    /** Auto-resume policy, readable without disturbing a launch's decision. */
+    sessionResumeSettings: "pi-desktop/session/resume/settings",
+    sessionResumeSettingsSet: "pi-desktop/session/resume/settings/set",
     speechTranscribe: "pi-desktop/speech/transcribe",
     speechSynthesize: "pi-desktop/speech/synthesize",
     speechGetStatus: "pi-desktop/speech/getStatus",

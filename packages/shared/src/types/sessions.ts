@@ -280,6 +280,12 @@ export type SessionSearchContextRequest = {
 /** What became of one session in a restart-resume run. */
 export type SessionResumeOutcome = "resumed" | "failed" | "dismissed" | "skipped";
 
+/** What the app does with work a restart interrupted: `ask` is the default. */
+export type AutoResumePolicy = "resume" | "ask" | "off";
+
+/** The policy as the settings surface reads and writes it. */
+export type SessionResumeSettings = { policy: AutoResumePolicy };
+
 export type SessionResumeRow = {
   sessionId: string;
   /** Host-stored session title; absent means the shell's untitled label. */

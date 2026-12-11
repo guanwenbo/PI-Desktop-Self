@@ -975,6 +975,13 @@ export const ko = {
     dismiss: "닫기",
   },
   settings: {
+    restartResume: "다시 시작한 뒤",
+    restartResumeCaption: "종료나 충돌로 중단된 작업을 어떻게 할지 정합니다.",
+    restartResumeWhen: "중단된 세션",
+    restartResumeWhenDesc: "이어가기 전에 묻거나, 자동으로 이어가거나, 그대로 둡니다. 이어가면 각 세션에서 새 턴이 시작됩니다.",
+    restartResumeAsk: "묻기",
+    restartResumeResume: "이어가기",
+    restartResumeOff: "사용 안 함",
     storage: {
       unavailableHint: "저장 폴더를 현재 사용할 수 없습니다. 드라이브를 다시 연결한 후 시작하세요. 앱은 빈 데이터를 생성하거나 다른 폴더로 전환하지 않습니다.",
       browserSource: "브라우저 데이터 원본",
