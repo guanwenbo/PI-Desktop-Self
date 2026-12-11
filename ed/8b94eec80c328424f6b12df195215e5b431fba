@@ -1,0 +1,22 @@
+packages/host-runtime/src/index.ts
+  h_b98c004121ae66 25-26
+packages/host-runtime/src/session-auto-resume-service.test.ts
+  h_b98c004121ae66 15,20,24-68,81,86,90,95
+packages/host-runtime/src/session-auto-resume-service.ts
+  h_b98c004121ae66 13,17-18,20,28-44,71-73,75-78,80-81,87-88,95-141,145,150-153,155-157,159-167,176,185-191
+packages/host-runtime/src/session-auto-resume.test.ts
+  h_b98c004121ae66 4-5,10-11,161-282
+packages/host-runtime/src/session-auto-resume.ts
+  h_b98c004121ae66 101-116,126-127,135-139,186-298
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ed8b94eec80c328424f6b12df195215e5b431fba",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
