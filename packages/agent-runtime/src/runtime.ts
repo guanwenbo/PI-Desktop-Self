@@ -56,6 +56,7 @@ import {
   type PrepareNextTurnContext,
 } from "@earendil-works/pi-agent-core";
 import {
+  cleanupSessionResources,
   isContextOverflow,
   getCurrentTools,
   getToolStateChanges,
@@ -69,7 +70,6 @@ import {
   type ToolResultMessage,
   type Usage,
   type UserMessage,
-  cleanupSessionResources,
 } from "@earendil-works/pi-ai";
 import { Type } from "typebox";
 import {
@@ -10253,6 +10253,9 @@ Do not invent objections or turn speculative risks into blockers. Stop when the 
 
   async dispose(options: { keepProviderState?: boolean } = {}): Promise<void> {
     if (this.disposed) return;
+    // pi-ai keeps per-session state (Anthropic message threads, strict-tool
+    // limits) keyed by sessionId; a closed session must release it.
+    cleanupSessionResources(this.sessionId);
     const runner = this.extensionRunner;
     this.extensionRunner = undefined;
     const closingExtensions = runner?.dispose();

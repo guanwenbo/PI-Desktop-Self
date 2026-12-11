@@ -1,5 +1,5 @@
 import type { ImageApi, ImageModel, Models } from "@earendil-works/pi-ai";
-import * as openrouterImages from "@earendil-works/pi-ai/api/openrouter-images";
+import * as openrouterChatImages from "@earendil-works/pi-ai/api/openrouter-chat-images";
 import { createAccountModels, type RuntimeProviderConfig } from "../provider-binding.js";
 import { CODEX_IMAGE_VENDOR_KEY } from "@pi-desktop/shared";
 import {
@@ -37,18 +37,31 @@ function isCodexImageEndpoint(endpoint: ImageEndpoint): boolean {
 }
 
 /** An explicitly marked legacy image binding is an operation override, not chat capability inference. */
+/**
+ * The api pi-ai assigns to OpenRouter's image models. 1.9 renamed it from
+ * `openrouter-images` and serves images over chat completions, so the record a
+ * persisted endpoint still names is accepted too.
+ */
+export const OPENROUTER_IMAGES_API = "openrouter-chat-images";
+const OPENROUTER_LEGACY_IMAGES_API = "openrouter-images";
+
+/** Whether a model record names one of OpenRouter's image APIs. */
+function isOpenRouterImageApi(api: string | undefined): boolean {
+  return api === OPENROUTER_IMAGES_API || api === OPENROUTER_LEGACY_IMAGES_API;
+}
+
 export function createImageBinding(endpoint: ImageEndpoint, downloads: ImageDownloadOptions = {}): ImageBinding {
   const providerId = endpoint.vendorKey?.trim() || endpoint.providerId || "pi-desktop-images";
   const codexImages = isCodexImageEndpoint(endpoint);
   const known = codexImages ? undefined : endpoint.nativeModel;
-  if (known && (known.type !== "image" || known.id !== endpoint.modelId || known.api !== "openrouter-images" && known.api !== OPENAI_IMAGES_API))
+  if (known && (known.type !== "image" || known.id !== endpoint.modelId || !isOpenRouterImageApi(known.api) && known.api !== OPENAI_IMAGES_API))
     throw imageError("IMAGE_MODEL_UNAVAILABLE");
-  const native = known?.api === "openrouter-images" || providerId === "openrouter";
+  const native = isOpenRouterImageApi(known?.api) || providerId === "openrouter";
   // OAuth must have an actual image operation, not an invented entitlement:
   // OpenRouter's native one, or the Codex routes behind the account's token.
   const oauthImageApi = codexImages
     ? !!endpoint.resolveAuth
-    : known?.api === "openrouter-images" && !!endpoint.resolveAuth;
+    : isOpenRouterImageApi(known?.api) && !!endpoint.resolveAuth;
   if (endpoint.authKind === "oauth" && !oauthImageApi)
     throw imageError("IMAGE_AUTH_UNSUPPORTED");
   const model: ImageModel<ImageApi> = {
@@ -58,7 +71,7 @@ export function createImageBinding(endpoint: ImageEndpoint, downloads: ImageDown
       cost: { input: NaN, output: NaN, cacheRead: NaN, cacheWrite: NaN },
     }),
     id: endpoint.modelId, provider: providerId,
-    api: native ? "openrouter-images" : OPENAI_IMAGES_API,
+    api: native ? OPENROUTER_IMAGES_API : OPENAI_IMAGES_API,
     baseUrl: codexImages ? codexImagesBaseUrl(endpoint.baseUrl) : endpoint.baseUrl,
     headers: endpoint.headers,
   };
@@ -71,8 +84,10 @@ export function createImageBinding(endpoint: ImageEndpoint, downloads: ImageDown
     models: [model],
     images: {
       [model.api]: native
-        ? openrouterImages
+        ? openrouterChatImages
         : openAIImagesAdapter(downloads, codexImages ? "codex-json" : "multipart"),
+      // A persisted endpoint may still name the pre-1.9 api.
+      ...(native ? { [OPENROUTER_LEGACY_IMAGES_API]: openrouterChatImages } : {}),
     },
   });
   return { models, model, accountId: endpoint.providerId };

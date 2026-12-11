@@ -1921,6 +1921,7 @@ sklm: {
     presetVercelGateway: "Vercel AI Gateway",
     presetAlibabaTokenPlan: "通義 Token 套餐",
     presetAlibabaTokenPlanCn: "通義 Token 套餐（中國）",
+    presetQwenTokenPlanIndividualCn: "通義 Token 套餐·個人版（中國）",
     presetXiaomiTokenPlanCn: "小米 Token 套餐（中國）",
     presetXiaomiTokenPlanAms: "小米 Token 套餐（歐洲）",
     presetXiaomiTokenPlanSgp: "小米 Token 套餐（新加坡）",

@@ -340,6 +340,16 @@ export const NAMED_ENDPOINT_PRESETS: readonly NamedEndpointPreset[] = [
     aliases: ["qwen-token-plan-cn"],
   },
   {
+    // pi-ai 1.9 ships the individual CN plan as its own provider: same product,
+    // different host, so it needs its own base URL rather than an alias.
+    id: "qwen-token-plan-individual-cn",
+    vendorKey: "qwen-token-plan-individual-cn",
+    name: "Qwen Token Plan Individual (China)",
+    baseUrl: "https://token-plan.maas.qianwenaiapi.com/compatible-mode/v1",
+    apiStyle: "chat_completions",
+    labelKey: "settings.presetQwenTokenPlanIndividualCn",
+  },
+  {
     id: "xiaomi-token-plan-cn",
     vendorKey: "xiaomi-token-plan-cn",
     name: "Xiaomi Token Plan (China)",

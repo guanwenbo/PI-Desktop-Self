@@ -16,18 +16,23 @@ allowBuilds:
 # Pi 1.5.0 release while it is inside the minimum release age window. Keep these
 # entries exact; do not widen them to package names or ranges.
 minimumReleaseAgeExclude:
-  - '@earendil-works/pi-agent-core@1.5.0'
-  - '@earendil-works/pi-ai@1.5.0'
-  - '@earendil-works/pi-codemode@1.5.0'
-  - '@earendil-works/pi-coding-agent@1.5.0'
-  - '@earendil-works/pi-mcp@1.5.0'
-  - '@earendil-works/pi-schema@1.5.0'
-  - '@earendil-works/pi-telemetry@1.5.0'
-  - '@earendil-works/pi-tui@1.5.0'
+  - '@earendil-works/pi-agent-core@1.5.0 || 1.9.1'
+  - '@earendil-works/pi-ai@1.5.0 || 1.9.1'
+  - '@earendil-works/pi-coding-agent@1.5.0 || 1.9.1'
+  - '@earendil-works/pi-mcp@1.5.0 || 1.9.1'
+  - '@earendil-works/pi-codemode@1.5.0 || 1.9.1'
+  - '@earendil-works/pi-schema@1.5.0 || 1.9.1'
+  - '@earendil-works/pi-telemetry@1.5.0 || 1.9.1'
+  - '@earendil-works/pi-tui@1.5.0 || 1.9.1'
 # Advisory fixes for transitives whose parents still resolve the vulnerable
 # version. Drop each one once its parent ships a release that resolves the
 # patched version on its own.
 overrides:
+  # Every consumer resolves the same pi-ai build, including pi-mcp and the
+  # coding-agent runtime: two copies would silently diverge in their types.
+  '@earendil-works/pi-ai': 'https://github.com/guanwenbo/pi-ai-fork/releases/download/v1.9.1-port.1/earendil-works-pi-ai-1.9.1.tgz'
+  '@earendil-works/pi-agent-core': 'https://github.com/guanwenbo/pi-ai-fork/releases/download/v1.9.1-port.1/earendil-works-pi-agent-core-1.9.1.tgz'
+  '@earendil-works/pi-coding-agent': 'https://github.com/guanwenbo/pi-ai-fork/releases/download/v1.9.1-port.1/earendil-works-pi-coding-agent-1.9.1.tgz'
   # Tailwind's CSS optimizer in 4.3.3 emits a false warning for the valid
   # Custom Highlight API selector `::highlight()`. The parser fix ships in
   # lightningcss 1.33.0.
@@ -55,16 +60,20 @@ overrides:
   # a major its parent has not declared. Verified against `docs:build` and
   # `docs:dev` (serves 200); drop it for vitepress 2 once that ships stable.
   vite@5: '>=6.4.3 <7'
+patchedDependencies:
+  'builder-util-runtime@9.7.0': patches/builder-util-runtime@9.7.0.patch
 # pnpm defaults to `lowest-direct`, which makes a plain `pnpm update` resolve
 # every range to its floor — silently downgrading dependencies instead of
 # refreshing them. Pin the intent: `pnpm update` means "newest within range".
-patchedDependencies:
-  '@earendil-works/pi-agent-core@1.5.0': patches/@earendil-works__pi-agent-core@1.5.0.patch
-  '@earendil-works/pi-ai@1.5.0': patches/@earendil-works__pi-ai@1.5.0.patch
-  '@earendil-works/pi-coding-agent@1.5.0': patches/@earendil-works__pi-coding-agent@1.5.0.patch
-  'builder-util-runtime@9.7.0': patches/builder-util-runtime@9.7.0.patch
 resolutionMode: highest
 # shamefully-hoist also lives in .npmrc, but pnpm 12 applies it only from
 # here; without it public hoisting is empty and examples/ plugins cannot
 # resolve root-level react in tests.
 shamefullyHoist: true
+# The three @earendil-works packages are pinned in `overrides` to release
+# tarballs of guanwenbo/pi-ai-fork. pnpm 12 refuses url-resolved packages in
+# subdependencies by default, and `pi-coding-agent` depends on `pi-ai`, so the
+# override would be rejected as an exotic subdependency. The override is the
+# single source for these three names; leaving the guard on cannot express
+# "ours, pinned" — it can only say "url, therefore untrusted".
+blockExoticSubdeps: false

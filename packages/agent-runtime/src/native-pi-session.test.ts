@@ -3,7 +3,12 @@ import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AgentSession, ModelRuntime, SessionManager, SettingsManager } from "@earendil-works/pi-coding-agent";
-import { createAssistantMessageEventStream, PI_ATTRIBUTION, type AssistantMessage } from "@earendil-works/pi-ai";
+import {
+  createAssistantMessageEventStream,
+  PI_AI_VERSION,
+  PI_ATTRIBUTION,
+  type AssistantMessage,
+} from "@earendil-works/pi-ai";
 import { Type } from "typebox";
 import { NativePiSessionService } from "./native-pi-session.js";
 import {
@@ -509,7 +514,8 @@ describe("native continuation review regressions", () => {
     const f = await configuredFixture();
     const settingsPath = join(f.agentDir, "settings.json");
     const settings = JSON.parse(readFileSync(settingsPath, "utf8")) as Record<string, unknown>;
-    writeFileSync(settingsPath, JSON.stringify({ ...settings, enableInstallTelemetry: enabled }));
+    // pi-coding-agent renamed the preference to enableAnalytics in 1.9.
+    writeFileSync(settingsPath, JSON.stringify({ ...settings, enableAnalytics: enabled }));
     const identities: unknown[] = [];
     vi.spyOn(ModelRuntime.prototype, "streamSimple").mockImplementation((_model, _context, options) => {
       identities.push(options?.identity);
@@ -524,7 +530,7 @@ describe("native continuation review regressions", () => {
       expect(identities).toHaveLength(1);
       expect(identities[0]).toMatchObject({
         userAgent: "detailed",
-        version: "1.5.0",
+        version: PI_AI_VERSION,
         attribution: enabled ? PI_ATTRIBUTION : null,
       });
     } finally {
