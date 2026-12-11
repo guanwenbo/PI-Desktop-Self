@@ -148,6 +148,11 @@ fn classify_previous_run(value: &Value, now: i64, settle_ms: i64) -> Option<Valu
 /// A session that was interrupted and then ran a later turn has moved on; it is
 /// not a candidate. `rowid` orders turns by insertion, which is the order they
 /// started in for a single writer.
+///
+/// The join on `sessions` is what keeps this to sessions this host owns: a
+/// remote session lives in the paired host's database, and a native Pi session
+/// has no row here at all, so neither can be offered — or resumed — by a local
+/// launch. Offering them would need the owning side to decide.
 fn candidates(db: &Database) -> Result<Vec<Value>> {
     let mut stmt = db
         .conn()

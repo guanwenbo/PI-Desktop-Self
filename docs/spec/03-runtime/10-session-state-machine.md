@@ -103,7 +103,10 @@ recoverable and rewriting it would invent it.
 
 Only a session whose *latest* turn is `interrupted` is a resume candidate. A
 session the user cancelled, and one that later ran another turn, is never
-offered. Resuming follows the stored policy
+offered. Candidates are joined against this host's `sessions` table, so a remote
+session (owned by its paired host) and a native Pi session (absent from this
+database) can be neither offered nor resumed by a local launch: that decision
+belongs to the side that runs the turns. Resuming follows the stored policy
 (`session.autoResume.policy`, `resume` / `ask` / `off`), and the
 `unsettledPolicy` applies instead when the previous host run died inside its
 settle window — that is the crash-loop guard. The policy is host-owned so it
