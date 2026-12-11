@@ -20680,6 +20680,15 @@ previous run that died inside its settle window applies the unsettled policy;
 and an unreadable policy document falls back to `ask`. Reading the policy must
 not rotate the run marker. No provider request and no real session data.
 
+`session-resume-card-user-path.test.mjs` then renders the card itself in
+Electron against a stubbed bridge: an idle launch shows nothing, the offer lists
+titles with every row selected, unchecking one changes the action to the count
+it will start, starting reports progress on the same list and cannot be closed
+mid-run, the report shows one outcome per row (with the failure's reason) and
+retires the primary action, closing or refusing reaches main exactly once, an
+over-limit offer collapses to all-or-nothing, and an unsettled launch explains
+the crash-loop guard.
+
 #### E2E-SESSION-restore-last-viewed
 
 Boot the bundled renderer store in `session-restore-bootstrap.test.mjs` with a
