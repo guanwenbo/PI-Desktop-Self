@@ -240,7 +240,7 @@ test("the stored policy is read without starting anything", async () => {
   const { runner, starts, calls } = fixture();
   const settings = await runner.settings();
 
-  assert.deepEqual(settings, { policy: "ask" });
+  assert.deepEqual(settings, { policy: "ask", unsettledPolicy: "ask" });
   // A settings visit must not rotate the run marker: only the launch decides.
   assert.equal(calls.some((call) => call.method === "session.autoResume.state"), false);
   assert.deepEqual(starts, []);
@@ -248,19 +248,32 @@ test("the stored policy is read without starting anything", async () => {
 
 test("an unknown policy is refused instead of coerced", async () => {
   const { runner, calls } = fixture();
-  await assert.rejects(() => runner.saveSettings("always"), /invalid/);
+  await assert.rejects(() => runner.saveSettings({ policy: "always" }), /invalid/);
+  await assert.rejects(() => runner.saveSettings({}), /empty/);
+  await assert.rejects(() => runner.saveSettings("resume"), /invalid/);
   // Nothing reached the host, so a typo cannot silently become `ask`.
   assert.equal(calls.some((call) => call.method === "session.autoResume.settings.set"), false);
 });
 
 test("a saved policy is what the next launch would read", async () => {
   const { runner, policyDoc } = fixture();
-  const settings = await runner.saveSettings("resume");
+  const settings = await runner.saveSettings({ policy: "resume" });
 
-  assert.deepEqual(settings, { policy: "resume" });
+  assert.deepEqual(settings, { policy: "resume", unsettledPolicy: "ask" });
   assert.equal(policyDoc.policy, "resume");
   // This launch keeps the decision it already made.
-  assert.deepEqual(await runner.settings(), { policy: "resume" });
+  assert.deepEqual(await runner.settings(), { policy: "resume", unsettledPolicy: "ask" });
+});
+
+test("the crash-loop policy is a second decision, saved on its own", async () => {
+  const { runner, policyDoc } = fixture();
+  const settings = await runner.saveSettings({ unsettledPolicy: "off" });
+
+  // The ordinary policy is untouched by a crash-loop write.
+  assert.deepEqual(settings, { policy: "ask", unsettledPolicy: "off" });
+  assert.equal(policyDoc.unsettledPolicy, "off");
+  // A partial write must not erase the sibling it never named.
+  assert.equal(policyDoc.policy, "ask");
 });
 
 test("an unreadable policy document falls back to ask", async () => {
@@ -275,5 +288,5 @@ test("an unreadable policy document falls back to ask", async () => {
     publish: () => {},
     log: () => {},
   });
-  assert.deepEqual(await runner.settings(), { policy: "ask" });
+  assert.deepEqual(await runner.settings(), { policy: "ask", unsettledPolicy: "ask" });
 });

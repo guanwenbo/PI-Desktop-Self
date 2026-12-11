@@ -979,6 +979,8 @@ export const tr = {
     restartResumeCaption: "Bir kapanma veya çökmenin kestiği işe ne olacağını belirler.",
     restartResumeWhen: "Kesilen oturumlar",
     restartResumeWhenDesc: "Sürdürmeden önce sor, kendi kendine sürdür ya da olduğu gibi bırak. Sürdürmek her oturumda yeni bir tur başlatır.",
+    restartResumeCrash: "Beklenmedik kapanmadan sonra",
+    restartResumeCrashDesc: "Önceki çalışma düzgün kapanmadan bittiğinde kullanılır. Tekrarlayan çökmede oturuma kendin bakman daha iyi olur.",
     restartResumeAsk: "Sor",
     restartResumeResume: "Sürdür",
     restartResumeOff: "Kapalı",

@@ -979,6 +979,8 @@ export const ko = {
     restartResumeCaption: "종료나 충돌로 중단된 작업을 어떻게 할지 정합니다.",
     restartResumeWhen: "중단된 세션",
     restartResumeWhenDesc: "이어가기 전에 묻거나, 자동으로 이어가거나, 그대로 둡니다. 이어가면 각 세션에서 새 턴이 시작됩니다.",
+    restartResumeCrash: "예기치 않게 종료된 뒤",
+    restartResumeCrashDesc: "이전 실행이 정상 종료 없이 끝났을 때 적용됩니다. 충돌이 반복된다면 세션을 직접 확인하는 편이 좋습니다.",
     restartResumeAsk: "묻기",
     restartResumeResume: "이어가기",
     restartResumeOff: "사용 안 함",

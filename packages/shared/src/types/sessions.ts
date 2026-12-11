@@ -283,8 +283,15 @@ export type SessionResumeOutcome = "resumed" | "failed" | "dismissed" | "skipped
 /** What the app does with work a restart interrupted: `ask` is the default. */
 export type AutoResumePolicy = "resume" | "ask" | "off";
 
-/** The policy as the settings surface reads and writes it. */
-export type SessionResumeSettings = { policy: AutoResumePolicy };
+/**
+ * The policy as the settings surface reads and writes it. `unsettledPolicy`
+ * applies when the previous run died inside its settle window — the crash-loop
+ * case, where resuming on the ordinary policy would repeat whatever broke it.
+ */
+export type SessionResumeSettings = {
+  policy: AutoResumePolicy;
+  unsettledPolicy: AutoResumePolicy;
+};
 
 export type SessionResumeRow = {
   sessionId: string;

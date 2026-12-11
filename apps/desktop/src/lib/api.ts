@@ -18,7 +18,6 @@ import type {
   AgentCompactResponse,
   AgentPromptRequest,
   AgentSteerRequest,
-  AutoResumePolicy,
   UiMessage,
   MessageRevisionSummary,
   AgentPromptResponse,
@@ -1271,8 +1270,8 @@ export const api = {
   /** Stored auto-resume policy; readable without disturbing this launch. */
   sessionResumeSettings: () =>
     invoke<SessionResumeSettings>(IPC.invoke.sessionResumeSettings),
-  setSessionResumeSettings: (policy: AutoResumePolicy) =>
-    invoke<SessionResumeSettings>(IPC.invoke.sessionResumeSettingsSet, policy),
+  setSessionResumeSettings: (patch: Partial<SessionResumeSettings>) =>
+    invoke<SessionResumeSettings>(IPC.invoke.sessionResumeSettingsSet, patch),
   onSessionResumeChanged: (listener: (state: SessionResumeState) => void) => {
     if (!window.piDesktop?.on) return () => undefined;
     return window.piDesktop.on(IPC.event.sessionResumeChanged, (payload) =>

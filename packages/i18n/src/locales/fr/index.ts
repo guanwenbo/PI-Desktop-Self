@@ -970,6 +970,8 @@ export const fr = {
     "restartResumeCaption": "Ce qu’il advient du travail interrompu par un arrêt ou un plantage.",
     "restartResumeWhen": "Sessions interrompues",
     "restartResumeWhenDesc": "Demander avant de reprendre, les reprendre automatiquement ou les laisser telles quelles. Reprendre démarre un nouveau tour dans chaque session.",
+    "restartResumeCrash": "Après un arrêt inattendu",
+    "restartResumeCrashDesc": "Utilisé lorsque l’exécution précédente s’est terminée sans se fermer. En cas de boucle de plantage, mieux vaut regarder la session vous-même.",
     "restartResumeAsk": "Demander",
     "restartResumeResume": "Reprendre",
     "restartResumeOff": "Désactivé",

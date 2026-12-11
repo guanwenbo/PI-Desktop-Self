@@ -321,38 +321,74 @@ export function createSessionAutoResume(
 
     async settings() {
       const host = deps.getHost();
-      if (!host) return { policy: "ask" };
+      const fallback: SessionResumeSettings = {
+        policy: "ask",
+        unsettledPolicy: "ask",
+      };
+      if (!host) return fallback;
       try {
-        const stored = await host.call<{ policy?: unknown }>(
+        const stored = await host.call<Record<string, unknown>>(
           "session.autoResume.settings",
         );
         // The reader normalises, so a hand-edited document cannot make the
         // surface disagree with the policy the next launch will apply.
-        return { policy: normalizeAutoResumeSettings(stored ?? undefined).policy };
+        const normalized = normalizeAutoResumeSettings(stored ?? undefined);
+        return {
+          policy: normalized.policy,
+          unsettledPolicy: normalized.unsettledPolicy,
+        };
       } catch (error) {
         deps.log("warn", "session auto-resume settings unreadable", {
           data: String(error),
         });
-        return { policy: "ask" };
+        return fallback;
       }
     },
 
-    async saveSettings(policy: unknown) {
+    async saveSettings(patch: unknown) {
       const host = deps.getHost();
       if (!host) throw new Error("host unavailable");
-      // A write is not a place to guess: an unknown value is refused instead of
-      // being coerced to `ask`, which would hide the caller's bug.
-      if (policy !== "resume" && policy !== "ask" && policy !== "off") {
-        throw Object.assign(new Error("auto-resume policy is invalid"), {
+      if (!patch || typeof patch !== "object" || Array.isArray(patch)) {
+        throw Object.assign(new Error("auto-resume settings are invalid"), {
           errorCode: "INVALID_ARGUMENT",
         });
       }
-      const stored = await host.call<{ policy?: unknown }>(
+      const policy = (patch as { policy?: unknown }).policy;
+      const unsettledPolicy = (patch as { unsettledPolicy?: unknown }).unsettledPolicy;
+      // A write is not a place to guess: an unknown value is refused instead of
+      // being coerced to `ask`, which would hide the caller's bug.
+      const valid = (value: unknown): value is "resume" | "ask" | "off" =>
+        value === "resume" || value === "ask" || value === "off";
+      for (const [key, value] of [
+        ["policy", policy],
+        ["unsettledPolicy", unsettledPolicy],
+      ] as const) {
+        if (value !== undefined && !valid(value)) {
+          throw Object.assign(new Error(`${key} is invalid`), {
+            errorCode: "INVALID_ARGUMENT",
+          });
+        }
+      }
+      if (policy === undefined && unsettledPolicy === undefined) {
+        throw Object.assign(new Error("auto-resume settings are empty"), {
+          errorCode: "INVALID_ARGUMENT",
+        });
+      }
+      const stored = await host.call<Record<string, unknown>>(
         "session.autoResume.settings.set",
-        { settings: { policy } },
+        {
+          settings: {
+            ...(policy === undefined ? {} : { policy }),
+            ...(unsettledPolicy === undefined ? {} : { unsettledPolicy }),
+          },
+        },
       );
-      deps.log("info", "session auto-resume policy stored", { data: policy });
-      return { policy: normalizeAutoResumeSettings(stored ?? undefined).policy };
+      deps.log("info", "session auto-resume policy stored", { data: String(policy ?? unsettledPolicy) });
+      const normalized = normalizeAutoResumeSettings(stored ?? undefined);
+      return {
+        policy: normalized.policy,
+        unsettledPolicy: normalized.unsettledPolicy,
+      };
     },
   };
 }

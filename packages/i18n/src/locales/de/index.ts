@@ -970,6 +970,8 @@ export const de = {
     "restartResumeCaption": "Was mit Arbeit passiert, die ein Absturz oder Beenden unterbrochen hat.",
     "restartResumeWhen": "Unterbrochene Sitzungen",
     "restartResumeWhenDesc": "Vor dem Fortsetzen fragen, selbst fortsetzen oder in Ruhe lassen. Fortsetzen startet in jeder Sitzung einen neuen Durchlauf.",
+    "restartResumeCrash": "Nach einem unerwarteten Ende",
+    "restartResumeCrashDesc": "Gilt, wenn der vorherige Lauf ohne Herunterfahren endete. Bei einer Absturzschleife schaust du besser selbst in die Sitzung.",
     "restartResumeAsk": "Fragen",
     "restartResumeResume": "Fortsetzen",
     "restartResumeOff": "Aus",

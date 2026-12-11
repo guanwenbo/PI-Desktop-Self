@@ -970,6 +970,8 @@ export const es = {
     "restartResumeCaption": "Qué ocurre con el trabajo que interrumpió un cierre o un fallo.",
     "restartResumeWhen": "Sesiones interrumpidas",
     "restartResumeWhenDesc": "Preguntar antes de continuar, continuarlas por su cuenta o dejarlas como están. Continuar inicia un turno nuevo en cada sesión.",
+    "restartResumeCrash": "Tras un cierre inesperado",
+    "restartResumeCrashDesc": "Se usa cuando la ejecución anterior terminó sin cerrarse. Ante un bucle de fallos, conviene revisar la sesión tú mismo.",
     "restartResumeAsk": "Preguntar",
     "restartResumeResume": "Continuar",
     "restartResumeOff": "Desactivado",

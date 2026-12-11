@@ -969,6 +969,8 @@ export const ptBR = {
     restartResumeCaption: "O que acontece com o trabalho interrompido por um fechamento ou falha.",
     restartResumeWhen: "Sessões interrompidas",
     restartResumeWhenDesc: "Perguntar antes de continuar, continuar sozinho ou deixar como está. Continuar inicia um novo turno em cada sessão.",
+    restartResumeCrash: "Após um encerramento inesperado",
+    restartResumeCrashDesc: "Usado quando a execução anterior terminou sem fechar. Num ciclo de falhas, vale olhar a sessão você mesmo.",
     restartResumeAsk: "Perguntar",
     restartResumeResume: "Continuar",
     restartResumeOff: "Desativado",

@@ -76,7 +76,13 @@ export function AgentBehaviorSettings({
           title={t("settings.restartResumeWhen")}
           description={t("settings.restartResumeWhenDesc")}
         >
-          <RestartResumeRow />
+          <RestartResumeRow field="policy" />
+        </SettingsRow>
+        <SettingsRow
+          title={t("settings.restartResumeCrash")}
+          description={t("settings.restartResumeCrashDesc")}
+        >
+          <RestartResumeRow field="unsettledPolicy" />
         </SettingsRow>
       </SettingsCard>
 
