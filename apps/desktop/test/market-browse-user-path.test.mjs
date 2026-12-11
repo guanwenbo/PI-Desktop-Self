@@ -165,11 +165,15 @@ window.marketProbe = async () => {
   await frame();
   check(popularRun(), "a stale next page joined the new list: " + cards().slice(0, 30).join(","));
 
-  // A failed page pauses automatic loading until the user retries.
-  failNext = (c) => c.sort === "popular" && c.page === 2;
+  // A failed page pauses automatic loading until the user retries. The failure
+  // is armed against a *new* generation: by this point the popular list has
+  // already auto-loaded every page, so there is no next page left to fail.
+  failNext = (c) => c.sort === "name" && c.page > 1;
+  await click(byText(".plugins-sort-btn", label("sortName")), "name sort missing");
+  await until(() => lastCall().sort === "name" && lastCall().page === 1 && settled(), "name page one not re-requested");
   await scrollEnd();
   const retry = () => byText(".plugins-load-more button", label("loadMoreRetry"));
-  await until(() => retry(), "retry did not appear");
+  await until(() => retry(), "retry did not appear; calls=" + JSON.stringify(browseCalls.slice(-3)));
   const before = browseCalls.length;
   await scrollEnd();
   await new Promise((r) => setTimeout(r, 100));
