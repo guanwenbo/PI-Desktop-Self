@@ -1,0 +1,24 @@
+crates/host-core/src/workspace_sync/apply.rs
+  h_b98c004121ae66 23-30,149-164,170,183,200,208,220-225,227,238-300
+crates/host-core/Cargo.toml
+  h_b98c004121ae66 34
+crates/host-core/src/workspace_sync/run_tests.rs
+  h_b98c004121ae66 432-494
+crates/host-core/src/rpc/mod.rs
+  h_b98c004121ae66 570-572,575,577,579-583,6107-6118
+docs/spec/03-runtime/22-config-sync.md
+  h_b98c004121ae66 312-321
+Cargo.lock
+  h_b98c004121ae66 600
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ae597f3f7ad96fd69ad3a92e418b22d47125412c",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
