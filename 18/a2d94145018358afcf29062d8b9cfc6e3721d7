@@ -1,0 +1,16 @@
+crates/host-core/src/consult.rs
+  h_b98c004121ae66 1-290
+crates/host-core/src/main.rs
+  h_b98c004121ae66 9-13
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "18a2d94145018358afcf29062d8b9cfc6e3721d7",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
