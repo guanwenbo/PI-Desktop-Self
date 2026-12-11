@@ -1,0 +1,16 @@
+apps/desktop/src/hooks/use-session-delete-progress.ts
+  h_b98c004121ae66 3-44,50,54,61
+apps/desktop/test/session-delete-progress.test.mjs
+  h_b98c004121ae66 1-49
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1eb3d000ea9b1317b60d2530c4efde43b3ac47b2",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
