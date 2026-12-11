@@ -1,0 +1,18 @@
+crates/host-core/src/main.rs
+  h_b98c004121ae66 29
+crates/host-core/src/rpc/mod.rs
+  h_b98c004121ae66 2797-2807
+crates/host-core/src/session_auto_resume.rs
+  h_b98c004121ae66 1-194
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8e600115351cc665774ef126988886e56da7a388",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
