@@ -1,0 +1,36 @@
+.github/workflows/ci.yml
+  h_b98c004121ae66 189-191
+apps/desktop/src/features/settings/agent-sections.tsx
+  h_b98c004121ae66 127,319
+docs/spec/03-runtime/07-process-model.md
+  h_b98c004121ae66 362-366
+docs/spec/04-ux/09-interaction-patterns.md
+  h_b98c004121ae66 649-650
+docs/spec/06-delivery/e2e/release-and-platform.md
+  h_b98c004121ae66 1090-1092,1098-1100,1125-1134
+package.json
+  h_b98c004121ae66 69
+patches/builder-util-runtime@9.7.0.patch
+  h_b98c004121ae66 1-11
+pnpm-lock.yaml
+  h_b98c004121ae66 211,6452,6549,6559,6985,7002,7015
+pnpm-workspace.yaml
+  h_b98c004121ae66 65
+scripts/e2e-updater.mjs
+  h_b98c004121ae66 1-186
+scripts/e2e/updater-main.mjs
+  h_b98c004121ae66 1-132
+scripts/e2e/updater-renderer.jsx
+  h_b98c004121ae66 1-88
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9515d7f94cda550083c13c5a5a953fb50d4bd645",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
