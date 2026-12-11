@@ -57,9 +57,15 @@ impl Database {
                 .execute_batch("ALTER TABLE messages ADD COLUMN streaming INTEGER");
         }
         let tx = self.conn.unchecked_transaction()?;
+        // A turn still marked running means the previous host process died
+        // mid-turn. Recording that as `aborted` made it indistinguishable from a
+        // user Stop, which left nothing to base a resume offer on; `interrupted`
+        // keeps the two apart. Historical rows keep `aborted` — for them the
+        // truth is genuinely unknown.
         tx.execute(
             "UPDATE turns
-         SET status = 'aborted', error_code = COALESCE(error_code, 'TURN_ABORTED'),
+         SET status = 'interrupted',
+             error_code = COALESCE(error_code, 'TURN_INTERRUPTED_BY_RESTART'),
              ended_at = ?1
          WHERE status = 'running'",
             params![now],

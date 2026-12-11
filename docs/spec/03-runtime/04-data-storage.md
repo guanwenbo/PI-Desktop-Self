@@ -867,7 +867,7 @@ The persistence half of [10-session-state-machine](10-session-state-machine.md)
 CREATE TABLE turns (
   id            TEXT PRIMARY KEY,
   session_id    TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
-  status        TEXT NOT NULL DEFAULT 'running', -- running | completed | aborted | error
+  status        TEXT NOT NULL DEFAULT 'running', -- running | interrupted | completed | aborted | error
   provider_id   TEXT,                            -- snapshot at run time, no FK
   model_id      TEXT,                            -- snapshot at run time
   error_code    TEXT,
@@ -1976,9 +1976,11 @@ columns for anything the host filters, joins, sums, or indexes.
    UI-projection loss
 2. Transcript load for a 5k-message session is one sequential file read; no
    message-content SQL on the hot path
-3. Kill -9 during a running turn: boot marks the turn `aborted`, transcript
-   intact up to the last fsync'd message line; a torn trailing line is
-   skipped on read
+3. Kill -9 during a running turn: boot marks the turn `interrupted` with
+   `TURN_INTERRUPTED_BY_RESTART`, transcript intact up to the last fsync'd
+   message line; a torn trailing line is skipped on read. A user Stop writes
+   `aborted` / `TURN_ABORTED` instead, so a reader can still tell the two apart
+   after the fact
 4. Kill -9 between file append and index commit: the message still renders
    after restart; search misses it only until the next transcript rewrite
 5. Opening a pre-v7 database archives it as `pi.sqlite.v6.bak` and starts a
