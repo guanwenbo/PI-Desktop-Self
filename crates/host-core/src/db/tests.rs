@@ -2528,8 +2528,5 @@ fn boot_marks_a_running_turn_interrupted_not_aborted() {
     // A user Stop writes TURN_ABORTED. A restart must stay distinguishable, or
     // nothing can later decide whether the interrupted work may be resumed.
     assert_eq!(status, "interrupted");
-    assert_eq!(
-        error_code.as_deref(),
-        Some("TURN_INTERRUPTED_BY_RESTART")
-    );
+    assert_eq!(error_code.as_deref(), Some("TURN_INTERRUPTED_BY_RESTART"));
 }

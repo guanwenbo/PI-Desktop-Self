@@ -15,6 +15,9 @@ use crate::db::Database;
 pub const RUN_MARKER_KEY: &str = "session.autoResume.run";
 /// Settings key holding the user's auto-resume policy.
 pub const SETTINGS_KEY: &str = "session.autoResume";
+/// Settings key holding the report of the last launch's decision, so a reload
+/// or the next restart can still show what became of each session.
+pub const REPORT_KEY: &str = "session.autoResume.report";
 
 /// Matches `DEFAULT_AUTO_RESUME_SETTINGS.settleMs` on the TypeScript side. Used
 /// only to classify the previous run, never to change the stored setting.
@@ -46,7 +49,20 @@ pub fn state(db: &Database, now: i64) -> Result<Value> {
         "previousRun": previous_run,
         "settings": settings,
         "candidates": candidates(db)?,
+        // The last launch's decision, so a reload still shows outcomes and a
+        // session the user dismissed is not offered again.
+        "report": db.get_setting(REPORT_KEY)?.unwrap_or(Value::Null),
     }))
+}
+
+/// Persist the report of one launch's decision.
+///
+/// It doubles as the "already answered" record: the reader treats `dismissed`
+/// and `failed` entries as sessions it must not offer again. Settings storage
+/// rather than a table of its own — it is one small document per launch, not
+/// queryable index data.
+pub fn set_report(db: &Database, report: &Value) -> Result<()> {
+    db.set_setting(REPORT_KEY, report)
 }
 
 /// A run that started less than `settle_ms` before this boot died inside its
@@ -74,7 +90,7 @@ fn candidates(db: &Database) -> Result<Vec<Value>> {
     let mut stmt = db
         .conn()
         .prepare_cached(
-            "SELECT t.session_id, t.status
+            "SELECT t.session_id, t.status, s.title
                FROM turns t
                JOIN sessions s ON s.id = t.session_id AND s.deleted_at IS NULL
               WHERE t.status IN ('running', 'interrupted')
@@ -88,11 +104,15 @@ fn candidates(db: &Database) -> Result<Vec<Value>> {
         .context("prepare auto-resume candidates")?;
     let rows = stmt
         .query_map([], |row| {
+            // The card names a session by its title; an untitled one keeps the
+            // placeholder the sidebar shows, so the reader decides the label.
+            let title: Option<String> = row.get(2)?;
             Ok(json!({
                 "sessionId": row.get::<_, String>(0)?,
                 // `running` here means a turn this process already started;
                 // the planner treats it as live work and skips it.
                 "latestTurn": row.get::<_, String>(1)?,
+                "title": title,
             }))
         })
         .context("query auto-resume candidates")?
@@ -190,5 +210,40 @@ mod tests {
         let state = state_at(&db, 1_003);
         assert_eq!(state["settings"]["policy"], json!("resume"));
         assert!(state["previousRun"].get("settledAt").is_none());
+    }
+
+    #[test]
+    fn candidates_carry_the_session_title() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = Database::open(&dir.path().join("pi.sqlite")).unwrap();
+        seed(&db, "titled", &["interrupted"]);
+        db.conn()
+            .execute(
+                "UPDATE sessions SET title = 'Fix the flaky test' WHERE id = 'titled'",
+                [],
+            )
+            .unwrap();
+
+        let state = state_at(&db, 1_000_000);
+        let candidate = &state["candidates"][0];
+        // The card names a session by its title instead of asking for it
+        // separately, so the plan arrives with everything it displays.
+        assert_eq!(candidate["title"], json!("Fix the flaky test"));
+    }
+
+    #[test]
+    fn the_launch_report_round_trips_through_the_snapshot() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = Database::open(&dir.path().join("pi.sqlite")).unwrap();
+        let report = json!({
+            "runId": "run-3",
+            "startedAt": "2026-01-01T00:00:00Z",
+            "finishedAt": "2026-01-01T00:00:05Z",
+            "entries": [{ "sessionId": "s1", "outcome": "dismissed", "at": "2026-01-01T00:00:04Z" }],
+        });
+        set_report(&db, &report).unwrap();
+        // Read back with the next launch's snapshot: the reader needs it to know
+        // which sessions were already answered for.
+        assert_eq!(state_at(&db, 1_000)["report"], report);
     }
 }

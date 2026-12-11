@@ -2805,6 +2805,23 @@ async fn handle_request(
                 .map_err(|e| rpc_err(1000, e.to_string(), "INTERNAL"))?;
             Ok(snapshot)
         }
+        // The launch's decision, written once the outcomes are known. Small,
+        // single-document state, so settings storage serves it; nothing queries
+        // inside it.
+        "session.autoResume.report" => {
+            let report = params.get("report").cloned().unwrap_or(Value::Null);
+            if !report.is_object() {
+                return Err(rpc_err(
+                    1001,
+                    "report must be an object",
+                    "INVALID_ARGUMENT",
+                ));
+            }
+            let st = state.lock().await;
+            crate::session_auto_resume::set_report(&st.db, &report)
+                .map_err(|e| rpc_err(1000, e.to_string(), "INTERNAL"))?;
+            Ok(json!({ "stored": true }))
+        }
         "session.create" => {
             let thinking_level = thinking_level_param(&params)?;
             let fast_mode = fast_mode_param(&params)?.unwrap_or(false);
