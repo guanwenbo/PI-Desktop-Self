@@ -1,0 +1,18 @@
+packages/agent-runtime/src/delegation-history.ts
+  h_b98c004121ae66 78-79,499-500,574-578,641
+packages/agent-runtime/src/runtime.ts
+  h_b98c004121ae66 735-743
+packages/plugin-sdk/src/index.ts
+  h_b98c004121ae66 1326-1327
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "77ce7c53aa07f7444409a293a86beebd1c29ed31",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
