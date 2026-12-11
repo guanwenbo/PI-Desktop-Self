@@ -732,7 +732,15 @@ function formatDelegationHeartbeat(record: DelegationRecord): string {
   if (record.lastToolName) parts.push(`last tool ${record.lastToolName}`);
   // The status alone cannot say who ended a stop, and this line is the only
   // place the parent model reads it while polling.
-  if (record.stopReason) parts.push(`stopped by ${record.stopReason}`);
+  // Only a run that actually stopped: a settled record can still carry a reason
+  // from an attempt it recovered from, and `running` has not stopped at all.
+  if (
+    record.stopReason &&
+    record.status !== "running" &&
+    record.status !== "completed"
+  ) {
+    parts.push(`stopped by ${record.stopReason}`);
+  }
   return parts.join(", ");
 }
 
