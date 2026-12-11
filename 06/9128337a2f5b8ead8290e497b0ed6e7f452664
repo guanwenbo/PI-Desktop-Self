@@ -1,0 +1,26 @@
+apps/desktop/src/stores/runtime/session-runtime.ts
+  h_b98c004121ae66 364-368
+apps/desktop/src/stores/slices/events-slice.ts
+  h_b98c004121ae66 383-385,706-710
+crates/host-core/src/db/migrations.rs
+  h_b98c004121ae66 60-64,67-68
+crates/host-core/src/db/tests.rs
+  h_b98c004121ae66 2497-2535
+docs/spec/03-runtime/04-data-storage.md
+  h_b98c004121ae66 870,1979-1983
+packages/host-runtime/src/turn-events.ts
+  h_b98c004121ae66 225-233
+packages/shared/src/errors.ts
+  h_b98c004121ae66 131-132
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "069128337a2f5b8ead8290e497b0ed6e7f452664",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
