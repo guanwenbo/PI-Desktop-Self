@@ -16,8 +16,8 @@ import type {
   RacpLimits,
   RacpOperation,
   RacpPermissionMode,
-  RacpPlanningState,
   RacpPolicy,
+  RacpPlanningState,
   RacpRequestContext,
   RacpRole,
   RacpSession,
@@ -163,6 +163,7 @@ type SessionState = {
   remoteSubscribers: number;
 };
 
+
 type IdempotencyEntry = {
   turnId: string;
   inputHash: string;
@@ -226,6 +227,26 @@ export class AgentHost {
   /** Restore persisted queue records; every restored session starts held. */
   async start(): Promise<void> {
     await this.queue.restore();
+    this.hub.startExpiring();
+  }
+
+  dispose(): void {
+    this.hub.dispose();
+  }
+
+  /**
+   * Release what the Host keeps for a deleted session: its event log and turn
+   * records. Callers do this after the session is gone and its runtime disposed.
+   */
+  forgetSession(sessionId: string): void {
+    this.hub.forget(sessionId);
+    const state = this.states.get(sessionId);
+    if (!state) return;
+    this.states.delete(sessionId);
+    for (const turnId of state.turns.keys()) this.turnIndex.delete(turnId);
+    for (const [runtimeTurnId, turnId] of this.runtimeAliases) {
+      if (state.turns.has(turnId)) this.runtimeAliases.delete(runtimeTurnId);
+    }
   }
 
   // -------------------------------------------------------------------------
@@ -454,10 +475,9 @@ export class AgentHost {
 
   unsubscribe(subscriptionId: string, sessionId?: string): boolean {
     const removed = this.hub.unsubscribe(subscriptionId);
-    if (removed && sessionId) {
-      const state = this.state(sessionId);
-      state.remoteSubscribers = Math.max(0, state.remoteSubscribers - 1);
-    }
+    // A forgotten session stays forgotten when its last subscriber leaves.
+    const state = sessionId ? this.states.get(sessionId) : undefined;
+    if (removed && state) state.remoteSubscribers = Math.max(0, state.remoteSubscribers - 1);
     return removed;
   }
 

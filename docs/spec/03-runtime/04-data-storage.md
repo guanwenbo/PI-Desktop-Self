@@ -91,6 +91,13 @@ with sessions is omitted from `detachedPaths` and remains readable as a standalo
 legacy group; removing a root from group membership never deletes sessions or files.
 Existing path projects are projected as legacy single-root groups at read time;
 their path-scoped memory and filesystem instructions remain readable.
+Replacing the sole root of a legacy or stored single-root group is an explicit
+project relocation, not a detach. The host retains the original project id and
+updates its canonical path in the same transaction as the group edit, moves the
+old path's `projectMemory` key and bound scheduled-task `workspacePath`, and
+absorbs only an empty target project row. Existing chats and scheduled tasks
+therefore retain their owner. A target that already owns chats, tasks, or memory
+project. Multi-root detachment keeps the existing standalone-project behavior.
 5. **Plan/Goal checkpoints are immutable host artifacts** with recorded path,
    hash, and size; the existing approval row also carries execution fields.
    Startup interruption is the process-epoch fence and no work is replayed.
@@ -2073,6 +2080,11 @@ and host error, so one unclassifiable head cannot starve every session's writes
 (D656). A restarted host is a new generation and retries the head at once.
 Quarantined appends are never replayed automatically, and `session.delete`
 drops that session's quarantined appends too.
+Before archiving, the outbox saves the rejection reason, timestamp, and a
+unique transfer ID with the queued snapshot. It removes that snapshot only
+after the dead-letter file has been replaced successfully. On restart, a
+pending transfer finishes using the same ID, even without a host. A later
+enqueue with the same message key remains independent.
 Every outbox and dead-letter snapshot, including an empty array, is written
 to its sibling temporary file before replacing the committed file by rename.
 Interrupted writes leave the previous committed snapshot readable; a failed

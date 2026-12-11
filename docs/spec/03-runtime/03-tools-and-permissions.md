@@ -274,8 +274,10 @@ before the host sees the call (D273):
 | `Glob` / `Grep` | `pattern` | `query` |
 
 Both spellings are optional in the schema and the runtime requires exactly one;
-a call naming neither fails with `INVALID_ARGUMENT`. When a call carries both,
-the canonical name wins. `Bash.timeout` accepts up to 100000000 in the schema so a
+a call naming neither fails with `INVALID_ARGUMENT`. Several spellings with the
+same value count as one argument. Spellings with different values fail with
+`INVALID_ARGUMENT` before execution, and the message quotes every value, so
+the runtime never silently picks one (D690). `Bash.timeout` accepts up to 100000000 in the schema so a
 millisecond value validates: a value above the honoured 21,600-second ceiling
 is read as milliseconds and converted to seconds, then clamped to 21,600
 seconds (D273 / D329). In-range values, including 600 and 1800, are seconds.
@@ -319,6 +321,11 @@ the workspace root, Bash's working directory, or any implicit directory walk.
 
 ## 4b. Session scratch directory (D114)
 
+After durable session deletion, the Host detaches the session's scratch directory
+from its original path. A blocking worker removes the detached tree outside the
+shared Host state lock, one tree at a time. The scratch sweep schedules remaining
+detached trees for cleanup after an interrupted run.
+
 Temporary/intermediate files an agent produces (one-off scripts, downloaded
 data, drafts) must not dirty the user's project or its git status. Each
 session gets a scratch directory outside the workspace:
@@ -328,8 +335,10 @@ session gets a scratch directory outside the workspace:
 ```
 
 Native disk-file pastes retain main-registered live paths and byte sizes; they
-do not copy or read file contents, including referenced images. Subsequent reads
-use normal tool permissions. See [local file references](../../adr/composer-local-file-references.md).
+do not copy or read file contents. Native image files within the import bounds
+are the exception: they are copied into session scratch like picker imports so
+vision models receive the image. Subsequent reads of referenced files use
+normal tool permissions. See [local file references](../../adr/composer-local-file-references.md).
 
 Generated clipboard files and images pasted into the composer are materialized by
 Electron main below `<data_dir>/scratch/<sessionId>/pasted/` before their

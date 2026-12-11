@@ -130,6 +130,7 @@ export const de = {
     "detail":
       "Dies ist ein gefährlicher Desktop-Vorgang. Das Plugin hat das Risiko bestätigt; ob er ausgeführt wird, entscheiden Sie. Lehnen Sie ab, wenn Sie ihn nicht erwartet haben.",
     "allowOnce": "Einmal erlauben",
+    "allowSession": "Erlauben bis zum Beenden",
     "deny": "Ablehnen",
   },
   "pluginFsConsent": {
@@ -217,6 +218,7 @@ export const de = {
     "versionLabel": "Version {{version}}",
     "currentBadge": "Aktuelles",
     "availableBadge": "Verfügbares Update",
+    download: "Update herunterladen",
     "manualHint": "Laden Sie die neue Version von der Release-Seite herunter.",
     "error": "Konnte nicht nach Updates suchen: {{message}}",
     "dismiss": "Verwerfen",
@@ -285,6 +287,7 @@ export const de = {
     "branchTitle": "{{title}} (Verzweigung)",
     "deleteTask": "Löschen",
     "deleteTaskConfirm": "Löschen?",
+    "deletingTask": "Wird gelöscht · {{title}}…",
     batchArchive: "{{count}} Sitzungen archivieren",
     batchDelete: "{{count}} Sitzungen löschen",
     batchDeleteConfirm: "{{count}} Sitzungen löschen?",
@@ -546,6 +549,8 @@ export const de = {
     "compactionRowSummary": "Zusammenfassung ≈{{tokens}} Token",
     "compactionRowNoSummary": "keine Zusammenfassung generiert",
     "compactionRowSummaryFailed": "Zusammenfassung fehlgeschlagen · aktueller Kontext beibehalten",
+    "compactionViewSummary": "Ansehen",
+    "compactionCollapse": "Einklappen",
     "entryExtraExpand": "Block vollständig anzeigen",
     "entryExtraCollapse": "Block einklappen",
     "actionSlotMore": "Weitere Aktionen",
@@ -3302,7 +3307,12 @@ sklm: {
       "continue": "Weiter",
       "dismiss": "Verwerfen"
     }
-  }
+  },
+  rendererCrash: {
+    title: "PI-Desktop konnte nicht starten",
+    body: "Die Oberfläche stürzte beim Start wiederholt ab, daher wurden die automatischen Versuche gestoppt. Der Protokollordner enthält Details; falls das Problem bestehen bleibt, teile uns die Protokolle bitte mit.",
+    openLogs: "Protokollordner öffnen",
+  },
 } satisfies EnglishCatalog;
 
 export default de;

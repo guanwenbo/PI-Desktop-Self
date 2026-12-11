@@ -130,6 +130,7 @@ export const es = {
     "detail":
       "Esta es una operación de escritorio peligrosa. El plugin reconoció el riesgo; que se ejecute depende de ti. Deniégala si no la esperabas.",
     "allowOnce": "Permitir una vez",
+    "allowSession": "Permitir hasta salir",
     "deny": "Denegar",
   },
   "pluginFsConsent": {
@@ -217,6 +218,7 @@ export const es = {
     "versionLabel": "Versión {{version}}",
     "currentBadge": "Actual",
     "availableBadge": "Actualización disponible",
+    download: "Descargar actualización",
     "manualHint": "Descargue la nueva versión desde la página de lanzamientos.",
     "error": "No se pudieron buscar actualizaciones: {{message}}",
     "dismiss": "Descartar",
@@ -285,6 +287,7 @@ export const es = {
     "branchTitle": "{{title}} (rama)",
     "deleteTask": "Eliminar",
     "deleteTaskConfirm": "¿Eliminar?",
+    "deletingTask": "Eliminando {{title}}…",
     batchArchive: "Archivar {{count}} sesiones",
     batchDelete: "Eliminar {{count}} sesiones",
     batchDeleteConfirm: "¿Eliminar {{count}} sesiones?",
@@ -546,6 +549,8 @@ export const es = {
     "compactionRowSummary": "resumen ≈{{tokens}} tokens",
     "compactionRowNoSummary": "no se generó ningún resumen",
     "compactionRowSummaryFailed": "falló la generación del resumen · se conservó el contexto reciente",
+    "compactionViewSummary": "Ver resumen",
+    "compactionCollapse": "Contraer",
     "entryExtraExpand": "Mostrar el bloque completo",
     "entryExtraCollapse": "Contraer el bloque",
     "actionSlotMore": "Más acciones",
@@ -3300,7 +3305,12 @@ sklm: {
       "continue": "Continuar",
       "dismiss": "Descartar"
     }
-  }
+  },
+  rendererCrash: {
+    title: "PI-Desktop no pudo iniciarse",
+    body: "La interfaz fallaba repetidamente al iniciarse, así que se detuvieron los reintentos automáticos. La carpeta de registros contiene los detalles; si el problema continúa, compártenos los registros.",
+    openLogs: "Abrir carpeta de registros",
+  },
 } satisfies EnglishCatalog;
 
 export default es;

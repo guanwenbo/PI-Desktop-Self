@@ -574,15 +574,19 @@ folder/mixed-selection behavior. No system clipboard contents are changed.
   ten seconds before its first tool call.
 - **Steps**: 1) Send a prompt and let the reply stream for ~5 s. 2) Quit the
   app (Cmd+Q / tray Quit) mid-stream, relaunch, and open the session. 3) Repeat
-  the send, then kill the agent sidecar process mid-stream and observe the
-  transcript. 4) Repeat the send, press Stop mid-stream, then reopen the
+  the send, then kill the agent sidecar process mid-stream or during a tool
+  call. Repeat with the session in the background and reselect it. 4) Repeat
+  the send, press Stop mid-stream, then reopen the
   session from the sidebar and inspect `sessions/<id>.jsonl` and
   `sessions/<id>.inflight.json`. 5) Repeat the send and let it finish normally.
 - **Expected**: 2) The session shows the user prompt followed by the streamed
   text up to at most 1.5 s before the quit, as an `aborted` assistant row under
   an `aborted` turn; nothing earlier in the session is missing or truncated. 3)
-  The streaming row settles to `aborted` in place with its text, the same row
-  is present after a reload, and no `.inflight.json` remains. 4) The partial
+  The streaming row settles to `aborted` in place with its text. The session
+  timer, running badge, and tool spinner stop, and a localized crash error
+  appears. The recovered reply and one crash card remain after a reload, and
+  no `.inflight.json` remains. A follow-up prompt can run on the restarted
+  sidecar. 4) The partial
   reply is visible immediately after Stop and after reopening; the transcript
   file was not rewritten (its earlier lines are byte-identical) and the
   checkpoint file is gone once the aborted final row landed. 5) The completed
@@ -656,19 +660,24 @@ folder/mixed-selection behavior. No system clipboard contents are changed.
   `session-message-outbox.dead-letter.json` holds that key with its payload and
   error, and that `session-message-outbox.json` drops below the cap. 5) Restart
   the app and confirm the quarantined append is not replayed. 6) Optional:
-  delete the failing session and confirm its dead letter is dropped.
+  delete the failing session and confirm its dead letter is dropped. Repeat in
+  an isolated profile with a process exit immediately before and immediately
+  after the dead-letter rename. Reopen and enqueue a new snapshot with the
+  same key.
 - **Expected**: The failing append is paused four times with a growing backoff
   and quarantined on the fifth consecutive failure, then skipped. Later
   appends from every session drain, no enqueue is rejected with `outbox is
   full`, and the queued outbox file empties. The dead letter survives a
-  restart without being replayed.
+  restart without being replayed. At either interruption point the rejected
+  snapshot is archived once, and the new snapshot still reaches the host.
 - **Specs linked**: `03-runtime/04-data-storage.md`,
   `03-runtime/06-host-rpc-protocol.md`, ADR 0041, D318, D444, D597, D656
 - **Acceptance**: F (persistence)
 - **Milestone**: M2
-- **Status**: Unit-covered (`persistence-outbox.test.mjs` bounded retry,
-  quarantine, dead-letter persistence and cap tests); desktop journey
-  outstanding
+- **Status**: Bounded retry, dead-letter retention and capacity are covered by
+  `persistence-outbox.test.mjs`. Process interruption and filesystem errors
+  are covered by `persistence-outbox-quarantine.test.mjs`. The full desktop
+  journey is outstanding.
 
 ## E2E-SESSION-outbox-empty-snapshot-is-atomic
 
@@ -1560,6 +1569,13 @@ folder/mixed-selection behavior. No system clipboard contents are changed.
 - **Milestone**: M2
 - **Status**: Unit-covered (`sidebar-floating-menu.test.mjs`,
   `sidebar-navigation.test.mjs`); rendered viewport scenario Draft
+
+For the large-scratch variant, give a disposable session a scratch tree with
+many small files. Delay the Host deletion response to verify that the same
+row displays a localized deleting label and refuses repeated deletion. Confirm
+that the row leaves after acknowledgement and that another Host read responds
+while the detached scratch tree is physically removed. Restart with a detached
+tree left on disk and verify that the Host resumes its cleanup.
 
 ## E2E-021a: Rename session title persists without changing activity
 
@@ -3200,9 +3216,13 @@ must keep splitting are covered by `markdown-blocks.test.mjs`.
   paste a screenshot and a large text selection.
 - **Expected**: Native disk files retain original paths and exact byte sizes;
   removable inline cards show human-readable size. No source contents cross
-  paste IPC or enter scratch/content-addressed snapshots. Small and large disk
-  files use the same reference flow; screenshots and generated text retain their
-  existing scratch/image behavior. Dispatch refreshes size, preserves metadata
+  paste IPC or enter scratch/content-addressed snapshots. Small and large
+  non-image disk files use the same reference flow. Native raster image files
+  within the import bounds (for example a screenshot tool's temporary PNG) are
+  copied into session scratch, attach as image chips and reach vision models as
+  image bytes even after the source is deleted; oversized images and SVGs keep
+  the reference flow. Screenshots and generated text retain their existing
+  scratch/image behavior. Dispatch refreshes size, preserves metadata
   through messages and model history, and clearly rejects unavailable or
   redirected sources. Forged ids/paths, another project and remote contexts are
   refused. Agent reads use normal permissions; referencing an external file does
@@ -3215,7 +3235,9 @@ must keep splitting are covered by `markdown-blocks.test.mjs`.
   drives real React hooks, native disk-backed `File` objects, preload IPC,
   selection tokens, reference registration, prompt preparation and Composer
   history. A sparse 64 MiB + 1 byte source and a small file outside the project
-  retain size cards without renderer byte reads or scratch writes. The fixture
+  retain size cards without renderer byte reads or scratch writes, while a
+  native PNG in the same selection is imported to scratch and prepared as inline
+  image data. The fixture
   edits the large source before send and verifies refreshed size in model context.
   A second Electron process recalls the stored metadata and dispatches through
   the persisted reference records. Native clipboard metadata and provider
@@ -3225,6 +3247,16 @@ must keep splitting are covered by `markdown-blocks.test.mjs`.
   Restore the saved selection before focusing the original control so selection
   updates cannot steal its final focus. Stale session/project previews restore
   neither focus nor selection (`composer-image-preview-focus.test.mjs`).
+- **Native pasteboard coverage (macOS)**: `pnpm test:e2e:composer-paste-image-file`
+  runs the built Desktop with a real Host, agent sidecar and preload IPC, writes
+  a temporary PNG outside the project to the general pasteboard as a file URL
+  (the PixPin/Finder shape from issue #2529), and pastes with a real paste
+  command. It asserts an image chip, deletes the source before send, then
+  verifies the local vision-capable Chat Completions fixture receives the exact
+  PNG as an `image_url` part with no local file reference context, and that the
+  transcript stores `attachments/<sha256>`. Only the model endpoint is a local
+  fixture. The pasteboard is shared with the desktop session, so the script
+  retries a paste only when Chromium saw an empty pasteboard.
 
 ## E2E-COMPOSER-deep-file-mentions: `@` reaches deep files in a large workspace
 
@@ -3545,6 +3577,23 @@ must keep splitting are covered by `markdown-blocks.test.mjs`.
 - **Status**: Automated Electron fixture and unit regressions implemented; run
   the candidate Electron gate per `AGENTS.md` §16 before landing, and validate
   additional OS/hardware combinations and real conversations manually.
+
+## E2E-CHAT-compaction-summary: Inspect a checkpoint in the transcript
+
+- **Preconditions**: A session has two summarized checkpoints, a retained-tail
+  fallback and an unsummarized checkpoint. A live mark starts without text.
+- **Steps**: Open the two summaries by pointer and keyboard. Scroll a long
+  summary while pinned and while reading older messages. Press Escape inside
+  one panel. Supply text for the live mark through normal session hydration,
+  then leave and revisit the session. Repeat in light and dark themes.
+- **Expected**: Only usable text has a disclosure. Each button controls its own
+  labelled Markdown panel; closing one returns focus without closing the other.
+  Recorded metadata is shown without placeholders. Inner scrolling does not
+  steal the transcript's position, and all summaries are collapsed on return.
+- **Specs linked**: `04-ux/08-component-spec.md` §8.4a; `04-ux/09-interaction-patterns.md` §3A.
+- **Acceptance**: C (conversation), Quality (keyboard and scroll behavior).
+- **Milestone**: M5.
+- **Status**: Automated by `node --test apps/desktop/test/compaction-summary-user-path.test.mjs`.
 
 ## E2E-164: Context compaction preserves the active task boundary
 

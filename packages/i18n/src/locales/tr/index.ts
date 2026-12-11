@@ -138,6 +138,7 @@ export const tr = {
     detail:
       "Bu tehlikeli bir masaüstü işlemidir. Eklenti riski kabul etti; çalışıp çalışmayacağına siz karar verirsiniz. Beklemiyorsanız reddedin.",
     allowOnce: "Bir kez izin ver",
+    allowSession: "Çıkışa kadar izin ver",
     deny: "Reddet",
   },
   pluginFsConsent: {
@@ -226,6 +227,7 @@ export const tr = {
     versionLabel: "Sürüm {{version}}",
     currentBadge: "Geçerli",
     availableBadge: "Kullanılabilir güncelleme",
+    download: "Güncellemeyi indir",
     manualHint: "Yeni sürümü yayınlar sayfasından indirin.",
     error: "Güncellemeler denetlenemedi: {{message}}",
     dismiss: "Kapat",
@@ -294,6 +296,7 @@ export const tr = {
     branchTitle: "{{title}} (dal)",
     deleteTask: "Sil",
     deleteTaskConfirm: "Silinsin mi?",
+    deletingTask: "Siliniyor · {{title}}…",
     batchArchive: "{{count}} oturumu arşivle",
     batchDelete: "{{count}} oturumu sil",
     batchDeleteConfirm: "{{count}} oturum silinsin mi?",
@@ -558,6 +561,8 @@ export const tr = {
     compactionRowSummary: "özet ≈{{tokens}} token",
     compactionRowNoSummary: "özet oluşturulmadı",
     compactionRowSummaryFailed: "özet oluşturulamadı · son bağlam korundu",
+    compactionViewSummary: "Özeti göster",
+    compactionCollapse: "Daralt",
     scrollToBottom: "En sona atla",
     minimap: "Sohbet özeti",
     resultNeedsAttention: "Bu görevin ilgiye ihtiyacı var",
@@ -3336,6 +3341,11 @@ importConfirm: "İçe aktarılan uzantılar ajan sürecinde, ajanın kendi araç
       continue: "Devam et",
       dismiss: "Kapat",
     },
+  },
+  rendererCrash: {
+    title: "PI-Desktop başlatılamadı",
+    body: "Arayüz işlemi başlangıçta sürekli çöktüğü için otomatik yeniden denemeler durduruldu. Ayrıntılar günlük klasöründe; sorun sürerse lütfen günlükleri bizimle paylaşın.",
+    openLogs: "Günlük klasörünü aç",
   },
 } satisfies EnglishCatalog;
 

@@ -139,6 +139,7 @@ and transient 5xx envelopes retain their existing classifications.
 | `TOOL_BINARY_CONTENT` | no | `Read` refused to dump a binary file into the model context |
 | `TOOL_NOT_FOUND` | no | unknown tool |
 | `TOOL_DENIED` | no | permission denied / mode forbidden |
+| `TOOL_CONTEXT_CHANGED` | no | session mode or workspace changed during admission; start a new authorized call |
 | `TOOL_TIMEOUT` | yes | tool execution timeout |
 | `TOOL_FAILED` | maybe | tool executed but failed |
 | `FILE_NOT_FOUND` | no | Read/Write/Edit target path does not exist (distinct from `TOOL_DENIED`) |

@@ -41,6 +41,12 @@ type RuntimeSession = {
   [key: string]: unknown;
 };
 
+function nativeTurnRunning(session: RuntimeSession): boolean {
+  const capabilities = session.capabilities;
+  return typeof capabilities === "object" && capabilities !== null &&
+    (capabilities as { canStop?: unknown }).canStop === true;
+}
+
 let scannedImportSessions = new Map<string, ExternalSessionSummary>();
 let scannedModelConfigs = new Map<string, ModelConfigImportDraft>();
 
@@ -109,6 +115,8 @@ export type SessionIpcDependencies = {
   stripWinLongPrefix: (path: string) => string;
   /** Resolves the definition snapshot attached to a mode selection. */
   modeCatalog: Pick<ModeCatalogService, "snapshotFor">;
+  /** Runs after a session was deleted locally and its runtime disposed. */
+  onSessionDeleted?: (sessionId: string) => void;
 };
 
 export function registerSessionIpc({
@@ -128,6 +136,7 @@ export function registerSessionIpc({
   forgetTranscriptRewriteHistory,
   stripWinLongPrefix,
   modeCatalog,
+  onSessionDeleted,
 }: SessionIpcDependencies): void {
   let host: HostProcess | null = null;
   let sidecar: AgentSidecar | null = null;
@@ -226,7 +235,15 @@ export function registerSessionIpc({
       : { sessions: [] as RuntimeSession[] };
     return {
       ...result,
-      runningSessionIds: [...activeTurns.keys()],
+      // Native Pi turns run in the sidecar and are absent from activeTurns; a
+      // reloaded renderer must still see them as running to offer Stop.
+      runningSessionIds: [
+        ...activeTurns.keys(),
+        ...native.sessions.flatMap((session) =>
+          typeof session.id === "string" && !activeTurns.has(session.id) && nativeTurnRunning(session)
+            ? [session.id]
+            : []),
+      ],
       sessions: [
         ...result.sessions.map((session) => ({
           ...enrichSession(session, providers, defaults),
@@ -451,6 +468,7 @@ export function registerSessionIpc({
           .catch(() => undefined);
       }
       sessionProjects.delete(id);
+      onSessionDeleted?.(id);
       logger.app("session", "info", "session deleted", { sessionId: id });
       return res;
     } finally {

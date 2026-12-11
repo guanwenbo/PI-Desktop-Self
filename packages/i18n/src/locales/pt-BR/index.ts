@@ -129,6 +129,7 @@ export const ptBR = {
     arguments: "Argumentos: {args}",
     detail: "Esta é uma operação perigosa de desktop. O plugin reconheceu o risco; a execução depende de você. Negue se não a estava esperando.",
     allowOnce: "Permitir uma vez",
+    allowSession: "Permitir até sair",
     deny: "Negar"
   },
   pluginFsConsent: {
@@ -216,6 +217,7 @@ export const ptBR = {
     versionLabel: "Versão {{version}}",
     currentBadge: "Atual",
     availableBadge: "Atualização disponível",
+    download: "Baixar atualização",
     manualHint: "Baixe a nova versão na página de lançamentos.",
     error: "Não foi possível verificar atualizações: {{message}}",
     dismiss: "Dispensar",
@@ -284,6 +286,7 @@ export const ptBR = {
     branchTitle: "{{title}} (ramificação)",
     deleteTask: "Excluir",
     deleteTaskConfirm: "Excluir?",
+    deletingTask: "Excluindo {{title}}…",
     batchArchive: "Arquivar {{count}} sessões",
     batchDelete: "Excluir {{count}} sessões",
     batchDeleteConfirm: "Excluir {{count}} sessões?",
@@ -548,6 +551,8 @@ export const ptBR = {
     compactionRowSummary: "resumo ≈{{tokens}} tokens",
     compactionRowNoSummary: "Nenhum resumo gerado",
     compactionRowSummaryFailed: "Falha ao gerar o resumo · contexto recente mantido",
+    compactionViewSummary: "Ver resumo",
+    compactionCollapse: "Recolher",
     scrollToBottom: "Ir para a mensagem mais recente",
     minimap: "Visão geral da conversa",
     resultNeedsAttention: "Esta tarefa requer atenção",
@@ -3271,7 +3276,12 @@ export const ptBR = {
       continue: "Continuar",
       dismiss: "Dispensar"
     }
-  }
+  },
+  rendererCrash: {
+    title: "O PI-Desktop não pôde ser iniciado",
+    body: "A interface continuava falhando na inicialização, então as tentativas automáticas foram interrompidas. A pasta de registros tem os detalhes; se o problema persistir, compartilhe os registros conosco.",
+    openLogs: "Abrir pasta de registros",
+  },
 } satisfies EnglishCatalog;
 
 export default ptBR;

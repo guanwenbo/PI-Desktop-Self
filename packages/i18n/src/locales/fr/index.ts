@@ -130,6 +130,7 @@ export const fr = {
     "detail":
       "Il s'agit d'une opération de bureau dangereuse. Le plugin a reconnu le risque ; son exécution dépend de vous. Refusez si vous ne l'attendiez pas.",
     "allowOnce": "Autoriser une fois",
+    "allowSession": "Autoriser jusqu'à quitter",
     "deny": "Refuser",
   },
   "pluginFsConsent": {
@@ -217,6 +218,7 @@ export const fr = {
     "versionLabel": "Version {{version}}",
     "currentBadge": "Actuel",
     "availableBadge": "Mise à jour disponible actuelle",
+    download: "Télécharger la mise à jour",
     "manualHint": "Téléchargez la nouvelle version à partir de la page des versions.",
     "error": "Impossible de vérifier les mises à jour : {{message}}",
     "dismiss": "Ignorer",
@@ -285,6 +287,7 @@ export const fr = {
     "branchTitle": "{{title}} (branche)",
     "deleteTask": "Supprimer",
     "deleteTaskConfirm": "Supprimer ?",
+    "deletingTask": "Suppression de {{title}}…",
     batchArchive: "Archiver {{count}} sessions",
     batchDelete: "Supprimer {{count}} sessions",
     batchDeleteConfirm: "Supprimer {{count}} sessions ?",
@@ -546,6 +549,8 @@ export const fr = {
     "compactionRowSummary": "résumé ≈{{tokens}} jetons",
     "compactionRowNoSummary": "aucun résumé généré",
     "compactionRowSummaryFailed": "échec de la génération du résumé · contexte récent conservé",
+    "compactionViewSummary": "Voir le résumé",
+    "compactionCollapse": "Replier",
     "entryExtraExpand": "Afficher tout le bloc",
     "entryExtraCollapse": "Replier le bloc",
     "actionSlotMore": "Plus d'actions",
@@ -3300,7 +3305,12 @@ sklm: {
       "continue": "Continuer",
       "dismiss": "Ignorer"
     }
-  }
+  },
+  rendererCrash: {
+    title: "PI-Desktop n'a pas pu démarrer",
+    body: "L'interface plantait de façon répétée au démarrage : les tentatives automatiques ont été arrêtées. Le dossier des journaux contient les détails ; si le problème persiste, partagez-les avec nous.",
+    openLogs: "Ouvrir le dossier des journaux",
+  },
 } satisfies EnglishCatalog;
 
 export default fr;

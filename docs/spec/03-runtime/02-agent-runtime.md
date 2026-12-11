@@ -623,12 +623,17 @@ and testable.
 
 **Model-facing surface.** `new_context` takes no parameters and starts a new
 context window at the next turn boundary; it never clears or resets environment
-state. Two budget reminders are appended to the current turn's system prompt,
-each at most once per checkpoint window and reset when a checkpoint is
+state. Two budget reminders are appended to the tail of the current turn's
+request, each at most once per checkpoint window and reset when a checkpoint is
 installed: one when the remaining budget falls to
 `clamp(hardLimit * 0.15, 8k, 32k)`, asking the model to start closing out, and
 one at 2,000 tokens remaining, telling it to write down whatever must survive.
-Neither reminder is persisted or shown in the transcript.
+A reminder never rewrites the request prefix (issue #2458): where the model
+keeps mid-conversation system messages in place it is a `context_budget` system
+section that expires at the next checkpoint; elsewhere, because pi-ai folds
+every system update into the leading system message, it is a request-only user
+message that is neither persisted nor carried into the next run. Neither
+reminder is shown in the transcript.
 
 The hard boundary is the model context window minus request headroom. Automatic
 compaction starts at 90% of `hardLimit`; this deterministic margin is not
@@ -1043,7 +1048,7 @@ intentional override.
 job controls are always declared and belong to the Agent core set rather than
 the on-demand catalog of §7.1. Execution of all four is restricted to Agent mode:
 
-- `Task(agent, task, description?, model?, resume?)` — validates its arguments (an
+- `Task(agent, task, description?, model?, thinkingLevel?, resume?)` — validates its arguments (an
   unknown `agent`, an empty `task`, an unresolvable model pin and a definition
   whose tools are all unavailable each return a tool error explaining the
   failure rather than throwing), starts the delegate **in the background**, and
@@ -1077,6 +1082,11 @@ the on-demand catalog of §7.1. Execution of all four is restricted to Agent mod
   The Task definition catalog displays each default model and treats omitting
   or repeating that key as keeping the default. See
   [ADR subagent-model-opt-in](../../adr/subagent-model-opt-in.md).
+  `Task.thinkingLevel` accepts the canonical levels and `omit`. Resolution is
+  `Task.thinkingLevel` → definition level → parent session level, followed by
+  clamping against the resolved model. `omit` sends no provider override and
+  stays in force across fallback models. A resume cannot change the thinking
+  level.
   When a model key is not pre-resolved, the runtime asks Electron main to resolve it
   on-demand via the `provider.resolveSubagentModel` RPC. The started `Task`
   result details record the effective `modelId` and resolved `thinkingLevel`
@@ -1831,10 +1841,11 @@ uses at most one non-empty file in this order: `AGENTS.override.md`, `AGENTS.md`
 root to the target directory, so the closest file appears last and takes
 precedence. The initial chain targets the project root. Before a `Read`,
 `Write`, `Edit`, or `BrowserPreview` call, the sidecar asks Electron main to
-resolve the target path and replaces the active instruction section with that
-path's complete chain before the tool executes. This keeps rules lazy and
-prevents sibling-directory rules from persisting after the agent moves to a
-different file tree.
+resolve the target path's complete chain before the tool executes. This keeps
+rules lazy. A delegate replaces its instruction section with that chain. The
+parent keeps its system prompt, so the cached request prefix survives, and
+receives the chain's new or changed entries with the next tool result; the
+block names the directories they apply to.
 
 The session-bound project root is passed with the runtime launch metadata and
 registered by Electron main before each prompt or compaction request. The
@@ -1847,8 +1858,8 @@ effect without a stale cross-message cache.
 Path-specific resolution is best-effort and has a 2-second deadline. If the
 resolver or its host RPC is unavailable or exceeds that deadline, the file
 tool continues with the runtime's base/root chain rather than waiting for the
-general host RPC timeout. A failed resolution never leaves a previously
-resolved sibling-directory chain active.
+general host RPC timeout. A failed resolution delivers nothing new, and a
+delegate never keeps a previously resolved sibling-directory chain active.
 
 All discovery stays within the session project root. A target path outside the
 project root, or the root path itself, resolves to the root's own chain instead
@@ -1863,7 +1874,12 @@ notice; project files after a truncated one are not loaded. Source paths are
 labelled under `# Project instructions`.
 The sidecar never reads workspace instructions directly. A changed root chain
 recreates an idle runtime on its next prompt; nested instructions are resolved
-again when a relevant file tool runs. The resolver's timeout and fallback
+again when a relevant file tool runs. The parent's system prompt keeps the chain
+it started with: entries of a resolved chain that are new or changed reach the
+model once, in a `<project-instructions>` block appended to the next tool
+result, and compaction makes them eligible again (ADR
+project-instruction-updates, #2795). Delegates still switch their own prompt to
+the chain of the path they touch. The resolver's timeout and fallback
 are operational safeguards; they do not emit a separate timing log record.
 
 Settings provides dedicated management for the fixed global path. The Projects
@@ -1906,6 +1922,29 @@ parent and child path instruction preparation only updates their own prompt.
 
 Selecting another project tab affects only the visible shell workspace. It
 does not dispose, abort, or re-root a runtime belonging to another session.
+
+### 8.1 Idle runtime release (#2798)
+
+The sidecar keeps a runtime for each session it serves, and a runtime holds the
+session's model context in memory: messages, inlined images, and delegation
+records. Runtimes that sit idle are released. A sweep runs every minute and
+releases a runtime idle for 30 minutes, the age at which cache warming stops, so
+a released session had nothing left to keep warm. There is no count limit: the
+live runtimes are those of sessions used in the last 30 minutes. A runtime is
+never released while it runs a turn, compacts, or waits for delegates; while an
+`agent.prompt`, `agent.executeApprovedPlan`, or `agent.compact` request for its
+session is in flight; while it is the foreground cache-warming session; or while
+it holds trusted extensions or a plugin agent, whose in-memory state and
+commands a rebuild would lose.
+
+A released session rebuilds from its transcript on its next request, the
+restore an app restart performs, so that request extends the session's previous
+request byte for byte and the provider's prompt cache still applies. Release
+keeps pi-ai's per-session provider state (message-thread continuation,
+strict-tool fallback); `agent.disposeSession` clears it whether or not a runtime
+is live. Until it rebuilds, a released session reports the idle status, and
+requests that need a live turn (`agent.steer`, `asktool.resolve`,
+`agent.stopSubagents`) behave as for a session that has not run since launch.
 
 ## 9. Abort semantics
 
@@ -2033,6 +2072,10 @@ Pi Models collection. Effective binding projection is shared by launch, delegate
 and compaction. Dispatch thinking normalization uses the resolved physical Pi
 model; native null/unsupported mappings remain unavailable without mutating
 saved preferences. Agent bookkeeping and omitted request reasoning are distinct.
+
+For a repeated operation ID with equal total tokens, a partial snapshot
+preserves observed cache and reasoning counts when it omits those fields.
+Known pricing can still be filled in without charging the operation twice.
 
 Every physical stream attempt has an operation identity before dispatch. Usage
 survives stream/result projection and events through Host/remote/renderer paths;

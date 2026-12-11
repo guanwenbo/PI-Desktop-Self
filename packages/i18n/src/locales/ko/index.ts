@@ -138,6 +138,7 @@ export const ko = {
     detail:
       "위험한 데스크톱 작업입니다. 플러그인은 위험을 확인했지만 실행 여부는 사용자가 결정합니다. 예상하지 못한 작업이라면 거부하세요.",
     allowOnce: "한 번 허용",
+    allowSession: "종료할 때까지 허용",
     deny: "거부",
   },
   pluginFsConsent: {
@@ -226,6 +227,7 @@ export const ko = {
     versionLabel: "버전 {{version}}",
     currentBadge: "현재",
     availableBadge: "업데이트 가능",
+    download: "업데이트 다운로드",
     manualHint: "릴리스 페이지에서 새 버전을 다운로드하세요.",
     error: "업데이트를 확인할 수 없습니다: {{message}}",
     dismiss: "닫기",
@@ -294,6 +296,7 @@ export const ko = {
     branchTitle: "{{title}} (브랜치)",
     deleteTask: "삭제",
     deleteTaskConfirm: "삭제할까요?",
+    deletingTask: "삭제 중 · {{title}}…",
     batchArchive: "{{count}}개 세션 보관",
     batchDelete: "{{count}}개 세션 삭제",
     batchDeleteConfirm: "{{count}}개 세션을 삭제하시겠습니까?",
@@ -558,6 +561,8 @@ export const ko = {
     compactionRowSummary: "요약 약 {{tokens}}토큰",
     compactionRowNoSummary: "생성된 요약 없음",
     compactionRowSummaryFailed: "요약 생성 실패 · 최근 컨텍스트 유지됨",
+    compactionViewSummary: "요약 보기",
+    compactionCollapse: "접기",
     scrollToBottom: "최신 항목으로 이동",
     minimap: "대화 개요",
     resultNeedsAttention: "이 작업을 확인해야 합니다",
@@ -3343,6 +3348,11 @@ importConfirm: "가져온 확장은 에이전트 프로세스 안에서 에이�
       continue: "계속",
       dismiss: "닫기",
     },
+  },
+  rendererCrash: {
+    title: "PI-Desktop를 시작할 수 없습니다",
+    body: "인터페이스가 시작 시 반복해서 충돌하여 자동 재시도를 중지했습니다. 자세한 내용은 로그 폴더에 있습니다. 문제가 계속되면 로그를 공유해 주세요.",
+    openLogs: "로그 폴더 열기",
   },
 } satisfies EnglishCatalog;
 

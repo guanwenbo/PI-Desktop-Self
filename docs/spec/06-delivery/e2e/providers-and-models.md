@@ -1077,7 +1077,9 @@ with only Host API controlled. Running-turn configuration remains queued.
     size without waiting for another turn; the provider usage rows in its
     panel still describe the last real request. The next request's reported
     usage replaces the estimate, and reopening the session after a restart
-    shows the same estimate (#2015; unit coverage in
+    shows the same estimate. Repeat after a failed or stopped reply that
+    reported usage. Its tokens remain in the provider breakdown while the ring
+    shows the new checkpoint estimate (#2015, #2410; unit coverage in
     `apps/desktop/test/compaction-context-usage.test.mjs`).
   - The `new_context` call appears as a normal tool activity row, returns
     immediately, and the checkpoint is created at the following turn boundary
@@ -1128,7 +1130,11 @@ with only Host API controlled. Running-turn configuration remains queued.
     the full transcript and carries the existing summary forward instead of
     reporting that there is no new context to compact.
   - The budget reminders appear at most once each per checkpoint window, never
-    in the transcript, and never in a persisted system prompt.
+    in the transcript, and never in a persisted system prompt. On a model
+    without mid-conversation system messages (for example a local OpenAI
+    compatible endpoint) the leading system message of the request that carries
+    a reminder is byte-identical to the previous request's, so the provider's
+    prefix cache stays warm.
   - Idle `/compact` succeeds and shows its own informational toast on top of the
     compaction warning, because the user asked for it. Compaction failures
     surface once through `CONTEXT_COMPACTION_FAILED` without duplicate error
@@ -2246,6 +2252,8 @@ conversation content or credentials. A skipped test remains NOT RUN, not PASS.
   downloads, multiple artifacts, text/response IDs and physical usage provenance.
 - Shared/Main/Host tests replay parent, delegate and image records, including late
   old-turn usage, and assert one ledger entry per physical operation.
+- Replay an equal-total snapshot without optional cache fields. The Host keeps
+  the existing cache counts and can still add pricing to the same operation.
 - Production sidecar hosted-search E2E covers seven scenarios with offline
   providers, delegation and persisted restore. Standalone OAuth tests execute
   actual login modules outside the repository with mocked external I/O.

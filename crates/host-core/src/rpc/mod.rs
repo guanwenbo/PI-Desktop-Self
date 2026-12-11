@@ -850,7 +850,7 @@ fn permission_parent_param(params: &Value) -> Result<Option<String>, JsonRpcErro
 /// reaps — so deletion neither blocks on a task settling nor fails with it.
 fn drop_session_side_data(st: &AppState, id: &str) {
     st.background_tasks.stop_session_running(id);
-    scratch::remove_session_dir(&st.data_dir, id);
+    scratch::retire_session_dir(&st.data_dir, id);
     visualizations::remove_session_dir(&st.data_dir, id);
     review::remove_session(&st.data_dir, id);
     st.hashline.drop_session(id);
@@ -2173,11 +2173,25 @@ async fn handle_request(
                 .map(str::to_string)
                 .collect::<Vec<_>>();
             let primary = params.get("primary").and_then(Value::as_str);
-            let st = state.lock().await;
+            let mut st = state.lock().await;
+            let active_group = match st.workspace.path.as_deref() {
+                Some(path) => st
+                    .db
+                    .project_group_for_path(path)
+                    .map_err(|e| rpc_err(1000, e.to_string(), "INTERNAL"))?,
+                None => None,
+            };
             let group = st
                 .db
                 .update_project_group(group_id, name, &folders, primary)
                 .map_err(|e| rpc_err(1002, e.to_string(), "INVALID_PARAMS"))?;
+            if active_group.is_some_and(|current| {
+                current.id == group_id
+                    && current.roots.len() == 1
+                    && current.primary_path != group.primary_path
+            }) {
+                st.workspace.set(PathBuf::from(&group.primary_path));
+            }
             Ok(json!({ "group": group }))
         }
         "project.group.rename" => {
@@ -2315,47 +2329,68 @@ async fn handle_request(
                     return Err(rpc_err(1008, "project has running sessions", "CONFLICT"));
                 }
             }
-            // Check for a running session before changing group membership.
-            // A busy project must remain in its original group.
-            // Once the project is known to be idle, detach its root as part of
-            // this delete because the group editor keeps its primary root
-            // fixed and preserves chats on detached non-primary roots (#1358).
-            // If the primary is removed, the first remaining root becomes primary. A
-            // single-folder group is just a wrapper around one project, so
-            // deleting that project also removes the now-empty group record.
-            if let Some(group) = st
-                .db
-                .stored_project_group_for_path(&path)
-                .map_err(|e| rpc_err(1000, e.to_string(), "INTERNAL"))?
-            {
-                if group.roots.len() > 1 {
-                    st.db
-                        .remove_project_from_group(&group.id, &path)
-                        .map_err(|e| rpc_err(1000, e.to_string(), "INTERNAL"))?;
-                } else {
-                    st.db
-                        .delete_project_group_record(&group.id)
-                        .map_err(|e| rpc_err(1000, e.to_string(), "INTERNAL"))?;
-                }
-            }
-            crate::scheduled::project::pause(&st.db, &path)
-                .map_err(|e| rpc_err(1000, e.to_string(), "INTERNAL"))?;
-            let mut sessions_removed = 0;
-            for id in &session_ids {
-                if sessions::delete_session(&st.db, id)
+            // Commit every database mutation (group record, scheduled task
+            // pause, session rows, project row, project memory) atomically in
+            // one transaction so a mid-delete failure rolls back cleanly and
+            // leaves the project retryable. Transcript files and in-memory
+            // side data are removed only after the commit succeeds.
+            let (removed, deleted_session_ids) = {
+                let tx = st
+                    .db
+                    .conn()
+                    .unchecked_transaction()
+                    .map_err(|e| rpc_err(1000, e.to_string(), "INTERNAL"))?;
+                // Once the project is known to be idle, detach its root as part of
+                // this delete because the group editor keeps its primary root
+                // fixed and preserves chats on detached non-primary roots (#1358).
+                // If the primary is removed, the first remaining root becomes primary. A
+                // single-folder group is just a wrapper around one project, so
+                // deleting that project also removes the now-empty group record.
+                if let Some(group) = st
+                    .db
+                    .stored_project_group_for_path(&path)
                     .map_err(|e| rpc_err(1000, e.to_string(), "INTERNAL"))?
                 {
-                    drop_session_side_data(&st, id);
-                    sessions_removed += 1;
+                    if group.roots.len() > 1 {
+                        st.db
+                            .remove_project_from_group(&group.id, &path)
+                            .map_err(|e| rpc_err(1000, e.to_string(), "INTERNAL"))?;
+                    } else {
+                        st.db
+                            .delete_project_group_record(&group.id)
+                            .map_err(|e| rpc_err(1000, e.to_string(), "INTERNAL"))?;
+                    }
                 }
+                crate::scheduled::project::pause_in_tx(&st.db, &path)
+                    .map_err(|e| rpc_err(1000, e.to_string(), "INTERNAL"))?;
+                let mut deleted_session_ids = Vec::new();
+                for id in &session_ids {
+                    if st
+                        .db
+                        .delete_session_row(id)
+                        .map_err(|e| rpc_err(1000, e.to_string(), "INTERNAL"))?
+                    {
+                        deleted_session_ids.push(id.clone());
+                    }
+                }
+                let removed = st
+                    .db
+                    .delete_project(&path)
+                    .map_err(|e| rpc_err(1000, e.to_string(), "INTERNAL"))?;
+                st.db
+                    .delete_project_memory(&path)
+                    .map_err(|e| rpc_err(1000, e.to_string(), "INTERNAL"))?;
+                tx.commit()
+                    .map_err(|e| rpc_err(1000, e.to_string(), "INTERNAL"))?;
+                (removed, deleted_session_ids)
+            };
+            // Defer irreversible filesystem and in-memory side-data cleanup
+            // until the database transaction has committed.
+            for id in &deleted_session_ids {
+                transcripts::remove_session_files(st.db.data_dir(), id);
+                drop_session_side_data(&st, id);
             }
-            let removed = st
-                .db
-                .delete_project(&path)
-                .map_err(|e| rpc_err(1000, e.to_string(), "INTERNAL"))?;
-            st.db
-                .delete_project_memory(&path)
-                .map_err(|e| rpc_err(1000, e.to_string(), "INTERNAL"))?;
+            let sessions_removed = deleted_session_ids.len();
             Ok(json!({ "removed": removed, "sessionsRemoved": sessions_removed }))
         }
         "project.memory.get" => {
@@ -6486,6 +6521,54 @@ mod tests {
         .unwrap();
         assert_eq!(updated["group"]["name"], "Adjusted");
         assert_eq!(updated["group"]["roots"].as_array().unwrap().len(), 2);
+    }
+
+    #[tokio::test]
+    async fn project_group_update_rpc_relocates_the_active_single_root_workspace() {
+        let data_dir = tempfile::tempdir().unwrap();
+        let old = data_dir.path().join("old");
+        let new = data_dir.path().join("new");
+        fs::create_dir(&old).unwrap();
+        let mut app_state = AppState::open(data_dir.path()).unwrap();
+        app_state.handshook = true;
+        app_state.workspace.set(&old);
+        let state = Arc::new(Mutex::new(app_state));
+        let created = handle_request(
+            state.clone(),
+            "project.group.create",
+            json!({ "name": "Movable", "folders": [old] }),
+            mpsc::unbounded_channel().0,
+        )
+        .await
+        .unwrap();
+        let group_id = created["group"]["id"].as_str().unwrap();
+        fs::rename(&old, &new).unwrap();
+
+        handle_request(
+            state.clone(),
+            "project.group.update",
+            json!({
+                "groupId": group_id,
+                "name": "Movable",
+                "folders": [new],
+                "primary": new,
+            }),
+            mpsc::unbounded_channel().0,
+        )
+        .await
+        .unwrap();
+        let workspace = handle_request(
+            state,
+            "workspace.get",
+            json!({}),
+            mpsc::unbounded_channel().0,
+        )
+        .await
+        .unwrap();
+        assert_eq!(
+            workspace["workspace"]["path"],
+            json!(crate::db::canonical_project_path(&new.to_string_lossy()).unwrap())
+        );
     }
 
     #[tokio::test]

@@ -560,6 +560,37 @@ journeys cover successful reads, saves and directory browsing.
   `sidebar-preferences.test.mjs`); rendered scenario Draft, with primary
   promotion covered by `node scripts/e2e-project-edit.mjs`
 
+## E2E-PROJECT-relocate-single-root-with-existing-sessions
+
+- **Preconditions**: A legacy or stored single-root local project has an idle
+  saved chat, a scheduled task, and project memory. Its directory can be
+  renamed outside the app. A second independent project can occupy the
+  replacement path for the conflict variant.
+- **Steps**: 1) Rename the only project directory outside the app. 2) Open Edit
+  project, add the replacement, promote it to Primary, remove the stale row,
+  and save once. 3) Reopen the original chat and run a workspace-dependent
+  Read or Bash call. 4) Inspect project memory, the scheduled task, the project
+  list, and the binding after restart. 5) Repeat with an empty shadow project
+  previously opened at the replacement path. 6) Repeat with a non-empty
+  independent target project and verify that saving is rejected.
+- **Expected**: The original project id and stored group id survive, its path
+  becomes the canonical replacement, and the existing chat, scheduled task, and
+  path-scoped memory remain available without recreating the session. The old
+  workspace call succeeds at the replacement path. An empty shadow row is
+  absorbed, leaving one project. A target with its own chats, tasks, or memory
+  blocks the operation with both projects and the original group unchanged.
+  Multi-root detachment still preserves a removed root's chats as a standalone
+  project; no automatic directory-move detection or implicit project merge is
+  introduced.
+- **Specs linked**: `03-runtime/04-data-storage.md`,
+  `03-runtime/06-host-rpc-protocol.md` (Projects),
+  `04-ux/08-component-spec.md` (project editor).
+- **Acceptance**: C (project and chat interaction), D (workspace identity),
+  F (persistence), Quality.
+- **Milestone**: M5
+- **Status**: Host integration-covered by the four
+  `single_root_replacement_*` regressions and the active-workspace RPC regression; full UI scenario Draft
+
 ## E2E-048c: Detach a project folder with chats and delete it
 
 - **Preconditions**: One retained logical project has a primary folder and an
@@ -1032,10 +1063,13 @@ journeys cover successful reads, saves and directory browsing.
   is outside the project root, or targets the root itself, keeps the root chain
   rather than clearing the project instructions; instruction files are still
   read only from inside the root. A fixture-backed sidecar run verifies that a
-  nested read applies nested rules and a following attachment read restores the
-  root rules without loading an outside `AGENTS.md`. If path-specific resolution exceeds its
+  nested read delivers the nested rules with its result, the system prompt keeps
+  the root rules, and a following attachment read adds nothing and never loads
+  an outside `AGENTS.md`. Within one turn, reads in different directories and a
+  root `AGENTS.md` edited mid-turn leave the provider-bound system messages
+  unchanged; each new or edited entry arrives once in a tool result (#2795). If path-specific resolution exceeds its
   two-second deadline or the host is unavailable, the
-  file tool continues with the base chain and does not retain a sibling
+  file tool continues with the base chain and delivers no sibling
   directory's rules. Repeated file tools in the same directory during one
   prompt reuse one path-resolution claim; the next prompt resolves again so
   changed instruction files are observed. The resolver uses the session-bound
@@ -2139,10 +2173,10 @@ are withdrawn with ADR 0165.
 ## E2E-234: Workspace security denylist and ignore layers
 
 - **Preconditions**: A project containing `.env`, `.env.example`,
-  `server.pem`, `keys/id_rsa`, `notes.txt`, `node_modules/pkg/index.js`,
-  `generated/out.txt`, `debug.log`, and a root `.pi-desktopignore` with
-  `generated/`. Every file contains the word `needle`. The session is Agent
-  in `auto` permission mode.
+  `server.pem`, `.npmrc`, `keys/id_rsa`, `notes.txt`,
+  `node_modules/pkg/index.js`, `generated/out.txt`, `debug.log`, and a root
+  `.pi-desktopignore` with `generated/`. Every file contains the word `needle`.
+  The session is Agent in `auto` permission mode.
 - **Steps**: 1) Ask for `Read` of `.env`, then of `.env.example`. 2) Ask for
   `Write` to `keys/id_rsa`. 3) Run an unscoped `Grep` and `Glob` for `needle`.
   4) Run `Grep` with `path: node_modules/pkg` and with `path: generated`.
@@ -2151,9 +2185,9 @@ are withdrawn with ADR 0165.
 - **Expected**: Steps 1 and 2 fail with `WORKSPACE_PATH_DENIED`, the
   `.env.example` read succeeds, and no `keys/id_rsa` file is created. The
   unscoped search lists `notes.txt` and `.env.example` only: `.env`,
-  `server.pem`, `node_modules`, `generated`, and `debug.log` are absent. The
-  explicit-path searches return one hit each. The in-process walker and the
-  `rg` fast path produce the same file set.
+  `server.pem`, `.npmrc`, `node_modules`, `generated`, and `debug.log` are
+  absent. The explicit-path searches return one hit each. The in-process
+  walker and the `rg` fast path produce the same file set.
 - **Specs linked**: `03-runtime/15-workspace-ignore-rules.md`,
   `03-runtime/08-error-codes.md` §3.3, D032
 - **Acceptance**: B (workspace tools), Security
@@ -2378,6 +2412,27 @@ are withdrawn with ADR 0165.
   through successful recovery. Terminal failure and Stop retain their existing
   closure behavior. Covered by the parameterized runtime overflow user-path test.
 
+## E2E-SIDECAR-idle-runtime-release-keeps-cache-prefix: Idle runtimes are released and rebuild without a cache reset (#2798)
+
+- Fixture: production AgentSidecar and isolated Host, official Pi Flash binding
+  with thinking, and a child-process fetch boundary redirected to local HTTP/SSE.
+  The harness persists assistant and tool rows by Electron main's rules.
+- Run a two-turn session whose first turn reads a workspace file, so its history
+  holds thinking, a tool call, and a tool result; its runtime is kept.
+- Run the same first turn in a second session. While the first session has a
+  turn in flight, release idle runtimes: only the second session is released,
+  stderr records the release, and the sidecar reports one live runtime.
+- Send the second session its next prompt. The sidecar rebuilds its runtime from
+  the transcript, and the first request of the new turn extends the last request
+  of the earlier turn byte for byte with the same tool declarations, as the kept
+  session's does.
+- Automated: `pnpm test:e2e:sidecar-idle-release` with built
+  shared/host-runtime/agent-runtime and the candidate Host binary;
+  `idle-runtimes.test.ts` covers the TTL, in-flight requests, pins, and release
+  races; `pi-anthropic-message-threads.test.ts` covers the message thread a
+  rebuilt runtime continues. The release RPC used by the fixture exists only
+  under `PI_DESKTOP_PLAN_UI_PROBE=1`.
+
 ## E2E-262: Transcript positioned file references open and scroll the host file viewer
 
 - **Preconditions:** Isolated Electron/Chromium, an active workspace and session,
@@ -2427,6 +2482,21 @@ are withdrawn with ADR 0165.
 - Repeat with UTF-16BE Chinese text. Ordinary binary files remain rejected.
 - Automated coverage: `read_powershell_utf16le_log`,
   `read_and_edit_utf16be_chinese_text`, and the existing binary/CRLF tool tests.
+
+## Edit parse diagnostics name corrective operations
+
+- Submit an empty `PUT`, a unified-diff hunk, a Markdown heading, a colon-
+  terminated `CUT`, an orphan body row, and an invalid `PUT` locator against a
+  read file. Follow them with a valid range `PUT` as a control.
+- Expected: every malformed payload fails before writing with
+  `EDIT_PARSE_FAILED`; the result names a concrete replacement `PUT`, `CUT`, or
+  gap-insert form. A unified-diff hunk is identified explicitly, and foreign
+  patch/Markdown wrappers are never silently stripped. The valid control edit
+  succeeds. The tool description says to delete with `CUT`, not an empty `PUT`,
+  and not to paste unified-diff or Markdown wrappers into `ops`.
+- Automated coverage: `cargo test -p host-core
+  tools::hashline::parse::tests` and `cargo test -p host-core
+  tool_defs_advertise_the_scoping_parameters`; no real provider is used.
 
 ## Delegate mutation recovery isolation
 

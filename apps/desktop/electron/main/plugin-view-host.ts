@@ -265,7 +265,16 @@ export class PluginViewHost {
     // gone — never when the host merely drops the cached surface around it.
     const senderId = view.webContents.id;
     this.senders.register(senderId, request.pluginId);
-    view.webContents.once("destroyed", () => this.senders.release(senderId));
+    // Electron may destroy the contents under us (crash, window teardown). The
+    // cached entry would otherwise keep a dead surface forever, so a later open
+    // must find nothing and build a fresh view. Electron clears the getter
+    // before emitting "destroyed", so nothing here may read `webContents`.
+    view.webContents.once("destroyed", () => {
+      this.senders.release(senderId);
+      if (this.views.get(key) !== entry) return;
+      if (this.visibleKey === key) this.detachVisible();
+      this.views.delete(key);
+    });
     view.webContents.once("did-finish-load", () => {
       entry.loaded = true;
     });
@@ -444,7 +453,9 @@ export class PluginViewHost {
     if (!entry) return;
     if (this.visibleKey === key) this.detachVisible();
     this.views.delete(key);
-    if (!entry.view.webContents.isDestroyed()) entry.view.webContents.close();
+    // Electron clears the getter before emitting "destroyed".
+    const page = entry.view.webContents;
+    if (page && !page.isDestroyed()) page.close();
   }
 
   /**
