@@ -1,0 +1,56 @@
+apps/desktop/electron/main/ipc/session-resume-ipc.ts
+  h_b98c004121ae66 21-24
+apps/desktop/electron/main/session-auto-resume.ts
+  h_b98c004121ae66 2-6,10,55-58,321-356
+apps/desktop/src/components/settings/RestartResumeRow.tsx
+  h_b98c004121ae66 1-69
+apps/desktop/src/features/settings/pages/AgentBehaviorSettings.tsx
+  h_b98c004121ae66 12,14,71-82
+apps/desktop/src/lib/api.ts
+  h_b98c004121ae66 21,103,1271-1275
+apps/desktop/test/session-auto-resume.test.mjs
+  h_b98c004121ae66 34-35,44-48,61,238-279
+crates/host-core/src/rpc/mod.rs
+  h_b98c004121ae66 2825-2840
+crates/host-core/src/session_auto_resume.rs
+  h_b98c004121ae66 68-129,311-343
+docs/spec/03-runtime/06-host-rpc-protocol.md
+  h_b98c004121ae66 346-353
+docs/spec/03-runtime/10-session-state-machine.md
+  h_b98c004121ae66 109-112
+packages/host-runtime/src/session-auto-resume.ts
+  h_b98c004121ae66 155-157,160-168
+packages/i18n/src/locales/de/index.ts
+  h_b98c004121ae66 969-975
+packages/i18n/src/locales/en/index.ts
+  h_b98c004121ae66 981-987
+packages/i18n/src/locales/es/index.ts
+  h_b98c004121ae66 969-975
+packages/i18n/src/locales/fr/index.ts
+  h_b98c004121ae66 969-975
+packages/i18n/src/locales/ko/index.ts
+  h_b98c004121ae66 978-984
+packages/i18n/src/locales/pt-BR/index.ts
+  h_b98c004121ae66 968-974
+packages/i18n/src/locales/tr/index.ts
+  h_b98c004121ae66 978-984
+packages/i18n/src/locales/zh-CN/index.ts
+  h_b98c004121ae66 974-980
+packages/i18n/src/locales/zh-TW/index.ts
+  h_b98c004121ae66 974-980
+packages/shared/src/protocol.ts
+  h_b98c004121ae66 112-114
+packages/shared/src/types/sessions.ts
+  h_b98c004121ae66 283-288
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e07b0afde6b8b3eb69b45efd3fd58a15386a6537",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
