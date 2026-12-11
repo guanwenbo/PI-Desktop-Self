@@ -1,0 +1,16 @@
+apps/desktop/test/turn-outcome-card.test.mjs
+  h_b98c004121ae66 23-24,27
+docs/spec/03-runtime/08-error-codes.md
+  h_b98c004121ae66 109
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0873580cc48144219fe6aa418ec58378eff93445",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
