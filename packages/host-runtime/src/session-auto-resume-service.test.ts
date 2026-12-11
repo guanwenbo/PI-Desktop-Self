@@ -12,12 +12,58 @@ describe("auto-resume snapshot mapping", () => {
       settings: { policy: "ask" },
       candidates: [{ sessionId: "s1", latestTurn: "interrupted" }],
     };
-    expect(decideAutoResume(snapshot)).toEqual({
+    expect(decideAutoResume(snapshot)).toMatchObject({
       action: "ask",
       sessionIds: ["s1"],
       unsettled: false,
       overSelectionLimit: false,
+      sessions: [{ sessionId: "s1" }],
     });
+  });
+
+  it("carries the session title so the card can name the row", () => {
+    const snapshot: AutoResumeSnapshot = {
+      previousRun: { startedAt: 1, settledAt: 2 },
+      candidates: [
+        { sessionId: "s1", latestTurn: "interrupted", title: "Fix the flaky test" },
+      ],
+    };
+    expect(decideAutoResume(snapshot).sessions).toEqual([
+      { sessionId: "s1", title: "Fix the flaky test" },
+    ]);
+  });
+
+  it("does not offer a session the stored report already answered", () => {
+    // The interrupted turn stays in the transcript, so without the report the
+    // same session would be offered on every launch.
+    const snapshot: AutoResumeSnapshot = {
+      previousRun: { startedAt: 1, settledAt: 2 },
+      candidates: [
+        { sessionId: "closed", latestTurn: "interrupted" },
+        { sessionId: "fresh", latestTurn: "interrupted" },
+      ],
+      report: {
+        runId: "run-1",
+        startedAt: "2026-01-01T00:00:00Z",
+        entries: [{ sessionId: "closed", outcome: "dismissed", at: "t" }],
+      },
+    };
+    expect(decideAutoResume(snapshot).sessionIds).toEqual(["fresh"]);
+  });
+
+  it("does not offer a session whose earlier attempt failed", () => {
+    // A retry that keeps failing would nag on every launch, so a failure is
+    // recorded like a dismissal: the user can still open the session by hand.
+    const snapshot: AutoResumeSnapshot = {
+      previousRun: { startedAt: 1, settledAt: 2 },
+      candidates: [{ sessionId: "broke", latestTurn: "interrupted" }],
+      report: {
+        runId: "run-2",
+        startedAt: "2026-01-01T00:00:00Z",
+        entries: [{ sessionId: "broke", outcome: "failed", at: "t" }],
+      },
+    };
+    expect(decideAutoResume(snapshot).sessionIds).toEqual([]);
   });
 
   it("treats a running turn as live work and never resumes it", () => {
@@ -32,19 +78,21 @@ describe("auto-resume snapshot mapping", () => {
   });
 
   it("survives a host payload with nothing in it", () => {
-    expect(decideAutoResume({})).toEqual({
+    expect(decideAutoResume({})).toMatchObject({
       action: "off",
       sessionIds: [],
       unsettled: false,
       overSelectionLimit: false,
+      sessions: [],
     });
     expect(
       decideAutoResume({ previousRun: null, settings: null, candidates: null }),
-    ).toEqual({
+    ).toMatchObject({
       action: "off",
       sessionIds: [],
       unsettled: false,
       overSelectionLimit: false,
+      sessions: [],
     });
   });
 

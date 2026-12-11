@@ -1,10 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
   DEFAULT_AUTO_RESUME_SETTINGS,
+  RESUME_CONTINUATION,
+  dismissedEntries,
   isUnsettledRun,
   normalizeAutoResumeSettings,
   planAutoResume,
   resumableSessions,
+  resumeSessions,
+  settledSessionIds,
 } from "./session-auto-resume.js";
 
 const interrupted = (sessionId: string) =>
@@ -153,5 +157,126 @@ describe("auto-resume settings", () => {
     expect(settings.settleMs).toBe(0);
     expect(settings.concurrency).toBe(3);
     expect(settings.selectionLimit).toBe(5);
+  });
+});
+
+describe("sessions already answered for", () => {
+  it("absorbs a dismissed or failed session and nothing else", () => {
+    const settled = settledSessionIds([
+      { sessionId: "closed", outcome: "dismissed", at: "t" },
+      { sessionId: "broke", outcome: "failed", at: "t" },
+      { sessionId: "started", outcome: "resumed", at: "t" },
+      { sessionId: "skipped", outcome: "skipped", at: "t" },
+    ]);
+    expect([...settled]).toEqual(["closed", "broke"]);
+  });
+
+  it("does not offer a session the user already closed", () => {
+    const decision = planAutoResume({
+      previous: { startedAt: 1, settledAt: 2 },
+      candidates: [interrupted("closed"), interrupted("fresh")],
+      forgotten: new Set(["closed"]),
+    });
+    expect(decision.sessionIds).toEqual(["fresh"]);
+  });
+
+  it("offers nothing when every candidate was already answered", () => {
+    const decision = planAutoResume({
+      previous: { startedAt: 1, settledAt: 2 },
+      settings: { policy: "resume" },
+      candidates: [interrupted("closed")],
+      forgotten: new Set(["closed"]),
+    });
+    expect(decision.action).toBe("off");
+    expect(decision.sessionIds).toEqual([]);
+  });
+});
+
+describe("resuming interrupted sessions", () => {
+  it("starts every session from the recorded continuation text", async () => {
+    const started: Array<{ sessionId: string; content: string }> = [];
+    const entries = await resumeSessions({
+      sessionIds: ["a", "b"],
+      concurrency: 2,
+      start: async (session) => {
+        started.push(session);
+      },
+      now: () => "2026-01-01T00:00:00Z",
+    });
+    // The model request must be reproducible from the log: the same text for
+    // every session, carried by the row the host records.
+    expect(started).toEqual([
+      { sessionId: "a", content: RESUME_CONTINUATION },
+      { sessionId: "b", content: RESUME_CONTINUATION },
+    ]);
+    expect(entries.map((entry) => entry.outcome)).toEqual(["resumed", "resumed"]);
+  });
+
+  it("warns the model to re-check interrupted tool calls", () => {
+    expect(RESUME_CONTINUATION).toContain("restarted");
+    expect(RESUME_CONTINUATION).toContain("check its outcome");
+    expect(RESUME_CONTINUATION).toContain("Subagents");
+  });
+
+  it("runs at most `concurrency` starts at once and keeps the order", async () => {
+    let inFlight = 0;
+    let peak = 0;
+    const order: string[] = [];
+    const entries = await resumeSessions({
+      sessionIds: ["a", "b", "c", "d", "e"],
+      concurrency: 2,
+      start: async ({ sessionId }) => {
+        inFlight += 1;
+        peak = Math.max(peak, inFlight);
+        await new Promise((resolve) => setTimeout(resolve, 1));
+        inFlight -= 1;
+        order.push(sessionId);
+      },
+      now: () => "2026-01-01T00:00:00Z",
+    });
+    expect(peak).toBe(2);
+    expect(order).toEqual(["a", "b", "c", "d", "e"]);
+    expect(entries).toHaveLength(5);
+  });
+
+  it("records a failed start instead of dropping the session or aborting the rest", async () => {
+    const seen: string[] = [];
+    const entries = await resumeSessions({
+      sessionIds: ["a", "b"],
+      concurrency: 1,
+      start: async ({ sessionId }) => {
+        if (sessionId === "a") throw new Error("host unavailable");
+      },
+      now: () => "2026-01-01T00:00:00Z",
+      onEntry: (entry) => seen.push(`${entry.sessionId}:${entry.outcome}`),
+    });
+    expect(entries).toEqual([
+      {
+        sessionId: "a",
+        outcome: "failed",
+        at: "2026-01-01T00:00:00Z",
+        error: "host unavailable",
+      },
+      { sessionId: "b", outcome: "resumed", at: "2026-01-01T00:00:00Z" },
+    ]);
+    // The card learns about a row as it settles, not only at the end.
+    expect(seen).toEqual(["a:failed", "b:resumed"]);
+  });
+
+  it("treats a zero concurrency as one instead of hanging", async () => {
+    const entries = await resumeSessions({
+      sessionIds: ["a"],
+      concurrency: 0,
+      start: async () => {},
+      now: () => "t",
+    });
+    expect(entries).toHaveLength(1);
+  });
+
+  it("records the sessions the user refused", () => {
+    expect(dismissedEntries(["a", "b"], () => "t")).toEqual([
+      { sessionId: "a", outcome: "dismissed", at: "t" },
+      { sessionId: "b", outcome: "dismissed", at: "t" },
+    ]);
   });
 });
