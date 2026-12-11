@@ -6,6 +6,11 @@ mod background_tasks;
 mod computer;
 mod config_sync;
 mod data_relocation;
+
+/// Adaptive consultation policy: compiled for tests until the agent loop uses
+/// it. See the module documentation for what is and is not decided here.
+#[cfg(test)]
+mod consult;
 mod db;
 mod file_batches;
 mod file_resources;
