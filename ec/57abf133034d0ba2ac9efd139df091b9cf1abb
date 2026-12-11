@@ -1,0 +1,58 @@
+apps/desktop/src/components/Sidebar.tsx
+  h_b98c004121ae66 314-316,1848,1851-1885,1887-1889,1891-1900
+apps/desktop/src/stores/app-state.ts
+  h_b98c004121ae66 394-395
+apps/desktop/src/stores/slices/interaction-slice.ts
+  h_b98c004121ae66 252-254,263,273
+apps/desktop/test/project-cloud-sync-feedback.test.mjs
+  h_b98c004121ae66 1-62
+packages/i18n/src/locales/de/index.ts
+  h_b98c004121ae66 1277-1278
+packages/i18n/src/locales/en/index.ts
+  h_b98c004121ae66 1590-1591
+packages/i18n/src/locales/es/index.ts
+  h_b98c004121ae66 1277-1278
+packages/i18n/src/locales/fr/index.ts
+  h_b98c004121ae66 1277-1278
+packages/i18n/src/locales/ko/index.ts
+  h_b98c004121ae66 1283-1284
+packages/i18n/src/locales/pt-BR/index.ts
+  h_b98c004121ae66 1554-1555
+packages/i18n/src/locales/tr/index.ts
+  h_b98c004121ae66 1281-1282
+packages/i18n/src/locales/zh-CN/index.ts
+  h_b98c004121ae66 1274-1275
+packages/i18n/src/locales/zh-TW/index.ts
+  h_b98c004121ae66 1272-1273
+packages/shared/src/changelog-de.ts
+  h_b98c004121ae66 4-10
+packages/shared/src/changelog-en.ts
+  h_b98c004121ae66 4-10
+packages/shared/src/changelog-es.ts
+  h_b98c004121ae66 4-10
+packages/shared/src/changelog-fr.ts
+  h_b98c004121ae66 4-10
+packages/shared/src/changelog-ko.ts
+  h_b98c004121ae66 4-10
+packages/shared/src/changelog-pt-BR.ts
+  h_b98c004121ae66 4-10
+packages/shared/src/changelog-tr.ts
+  h_b98c004121ae66 4-10
+packages/shared/src/changelog-zh-CN.ts
+  h_b98c004121ae66 4-10
+packages/shared/src/changelog-zh-TW.ts
+  h_b98c004121ae66 4-10
+packages/shared/src/changelog.test.ts
+  h_b98c004121ae66 37,45
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ec57abf133034d0ba2ac9efd139df091b9cf1abb",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
