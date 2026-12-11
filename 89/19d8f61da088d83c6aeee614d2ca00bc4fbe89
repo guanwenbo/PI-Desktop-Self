@@ -1,0 +1,20 @@
+docs/spec/07-plugins/03-plugin-api.md
+  h_b98c004121ae66 692-693,696-702
+packages/agent-runtime/src/runtime.test.ts
+  h_b98c004121ae66 11405-11409,11411-11413,11438-11440,11444,11447
+packages/agent-runtime/src/runtime.ts
+  h_b98c004121ae66 119,616-618,664-666,733-735,744-750,758-761,5847-5848,5850-5851,5882-5884,5897-5899,6141,6277,6429,10148,10292
+packages/shared/src/types/messages.ts
+  h_b98c004121ae66 306-322
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8919d8f61da088d83c6aeee614d2ca00bc4fbe89",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
