@@ -427,3 +427,4 @@ git history.
 | project-instruction-updates | [Deliver mid-session project instructions with tool results](project-instruction-updates.md) | Accepted (#2795; amends 0037) |
 | task-thinking-override | [Per-delegation thinking override on Task](task-thinking-override.md) | Accepted |
 | 0348 | [A restart offers to resume what it interrupted](0348-restart-resume-offer.md) | Accepted for implementation |
+| 0349 | [One session read model, with versioned projections](0349-session-read-model-and-projections.md) | Proposed |
