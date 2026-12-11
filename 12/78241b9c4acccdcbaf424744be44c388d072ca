@@ -1,0 +1,14 @@
+apps/desktop/test/market-browse-user-path.test.mjs
+  h_b98c004121ae66 55-56,84,170-178,181,184-188,194-199
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1278241b9c4acccdcbaf424744be44c388d072ca",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
