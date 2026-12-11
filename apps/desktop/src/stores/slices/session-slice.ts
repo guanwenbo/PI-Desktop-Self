@@ -35,6 +35,10 @@ import {
   type SessionMeta,
 } from "../../lib/sidebar-preferences";
 import { api } from "../../lib/api";
+import {
+  forgetLastViewedSession,
+  rememberLastViewedSession,
+} from "../../lib/last-viewed-session";
 import { dropAskDraft } from "../../lib/pending-asks";
 import { isRemoteSession, safeSessionSummary, sessionAllows } from "../../lib/remote-session-safety";
 import { createRefreshCoordinator } from "../../lib/refresh-coordinator";
@@ -423,6 +427,9 @@ export function createSessionSlice({
           },
       ) => {
         const record = opts?.record !== false;
+        // What the next launch opens: the user's own last view, not the
+        // most-recent session by timestamp.
+        rememberLastViewedSession(id);
         const commit = (state: AppState) => ({
           ...(state.activeSessionId === id ? {} : switchWorkPanelSession(state, id)),
           ...retainSessionPane(state, id, messages),

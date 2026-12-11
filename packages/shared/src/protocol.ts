@@ -103,6 +103,15 @@ export const IPC = {
     notificationSetViewingSession: "pi-desktop/notification/setViewingSession",
     agentPrompt: "pi-desktop/agent/prompt",
     agentSteer: "pi-desktop/agent/steer",
+    /** The recovery card's current offer, progress, or last report. */
+    sessionResumeGet: "pi-desktop/session/resume/get",
+    /** Start the listed interrupted sessions; the host records each outcome. */
+    sessionResumeResume: "pi-desktop/session/resume/resume",
+    /** Refuse the offer. Remembered, so the same sessions are not offered again. */
+    sessionResumeDismiss: "pi-desktop/session/resume/dismiss",
+    /** Auto-resume policy, readable without disturbing a launch's decision. */
+    sessionResumeSettings: "pi-desktop/session/resume/settings",
+    sessionResumeSettingsSet: "pi-desktop/session/resume/settings/set",
     speechTranscribe: "pi-desktop/speech/transcribe",
     speechSynthesize: "pi-desktop/speech/synthesize",
     speechGetStatus: "pi-desktop/speech/getStatus",
@@ -553,6 +562,8 @@ export const IPC = {
     traySessionActivated: "pi-desktop/tray/event/sessionActivated",
     notificationChanged: "pi-desktop/notification/event/changed",
     sessionsChanged: "pi-desktop/session/event/changed",
+    /** The recovery card changed: a new offer, one more outcome, or a report. */
+    sessionResumeChanged: "pi-desktop/session/resume/event/changed",
     remoteInteractions: "pi-desktop/remote/event/interactions",
     notificationActivated: "pi-desktop/notification/event/activated",
     notificationSound: "pi-desktop/notification/event/sound",

@@ -1,5 +1,5 @@
 import { expandMcpInvocation } from "../composer-mcp";
-import { IPC, ErrorCodes, compactionRecordId, composeMentionPrompt, findSkillMentions, isGlobalPermissionMode, isRpcTimeoutError, type AgentEventEnvelope, type AgentPromptRequest, type AgentSteerRequest, type UiMessage, type AgentQueuePushRequest, type AgentStopRequest, type AgentStopSubagentsRequest, type AskToolResolution, type GlobalPermissionMode, type MessageUsage, type PendingInteractiveRequests, type PlanExecutionFinishStatus, type PlanResolutionResult, type PlanResolveRequest, type VoiceOrigin } from "@pi-desktop/shared";
+import { IPC, ErrorCodes, compactionRecordId, composeMentionPrompt, findSkillMentions, isGlobalPermissionMode, isRpcTimeoutError, type AgentEventEnvelope, type AgentPromptRequest, type AgentSteerRequest, type AutoResumeOrigin, type UiMessage, type AgentQueuePushRequest, type AgentStopRequest, type AgentStopSubagentsRequest, type AskToolResolution, type GlobalPermissionMode, type MessageUsage, type PendingInteractiveRequests, type PlanExecutionFinishStatus, type PlanResolutionResult, type PlanResolveRequest, type VoiceOrigin } from "@pi-desktop/shared";
 import type { FinishTurn } from "../runtime/plans";
 import { modeContinuationOrigin, type ModeRunCoordinator, type PreparedModeTurn } from "../runtime/mode-runs";
 import { goalPromptMode, goalStartRequested } from "../runtime/goal-start";
@@ -79,6 +79,31 @@ function parseVoiceOrigin(value: unknown): VoiceOrigin | undefined {
     throw Object.assign(new Error("voiceOrigin is invalid"), { errorCode: ErrorCodes.INVALID_ARGUMENT });
   }
   return { callId: origin.callId, operationId: origin.operationId };
+}
+/**
+ * Main-trusted origin of a restart-resume turn. Read strictly: a malformed
+ * value must fail the prompt rather than produce a row that claims to be user
+ * input when it is not.
+ */
+function parseAutoResumeOrigin(value: unknown): AutoResumeOrigin | undefined {
+  if (value === undefined) return undefined;
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    throw Object.assign(new Error("autoResume is invalid"), { errorCode: ErrorCodes.INVALID_ARGUMENT });
+  }
+  const origin = value as Record<string, unknown>;
+  const keys = Object.keys(origin);
+  if (
+    keys.length !== 3 ||
+    !keys.includes("reason") ||
+    !keys.includes("runId") ||
+    !keys.includes("resumedAt") ||
+    origin.reason !== "host-restart" ||
+    typeof origin.runId !== "string" || !origin.runId.trim() || origin.runId.length > 128 ||
+    typeof origin.resumedAt !== "string" || !origin.resumedAt.trim() || origin.resumedAt.length > 64
+  ) {
+    throw Object.assign(new Error("autoResume is invalid"), { errorCode: ErrorCodes.INVALID_ARGUMENT });
+  }
+  return { reason: "host-restart", runId: origin.runId, resumedAt: origin.resumedAt };
 }
 
 /** Register prompt, agent lifecycle, queue, approval and plan channels. */
@@ -211,6 +236,9 @@ export function registerAgentIpc({
     const startGoal = goalStartRequested(req);
     if (!sidecar) throw new Error("sidecar unavailable");
     const voiceOrigin = parseVoiceOrigin(req.voiceOrigin);
+    // Only a Host-started resume carries this; a renderer prompt cannot forge
+    // user input, and a malformed value fails the request instead of the row.
+    const autoResume = parseAutoResumeOrigin(req.autoResume);
     if (req.sessionId.startsWith("native-pi:")) {
       if (startGoal) rejectNativeAgentOperation(req.sessionId);
       // Desktop-managed MCP servers are not installed in native Pi sessions.
@@ -557,6 +585,7 @@ export function registerAgentIpc({
           }
         : {}),
       ...(voiceOrigin ? { voiceOrigin } : {}),
+      ...(autoResume ? { autoResume } : {}),
       ...(slashCommand ? { command: slashCommand } : {}),
       ...(skillMentions ? { skillMentions } : {}),
       ...(agentMentions ? { agentMentions } : {}),

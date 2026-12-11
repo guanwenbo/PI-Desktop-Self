@@ -1,4 +1,5 @@
 import { forgetTranscriptReadingState } from "../../lib/transcript-reading-position";
+import { forgetLastViewedSession } from "../../lib/last-viewed-session";
 import i18n from "i18next";
 import type { ProjectWorkspace } from "@pi-desktop/shared";
 import { api } from "../../lib/api";
@@ -601,6 +602,8 @@ export function createProjectSlice({
         }
         throw error;
       }
+      // A relaunch must not chase the session this delete removed.
+      forgetLastViewedSession(id);
       void api.pluginViewClose("pi.browser", "browser", { sessionId: id })
         .catch((error) => get().showToast(String(error), { variant: "error" }));
       clearLocalSessionState({ get, set, runtime, withoutRecordKey }, id);

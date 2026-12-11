@@ -361,7 +361,11 @@ export function createSessionRuntime({ get, set }: StoreAccess): SessionRuntime 
         break;
       }
       case "error":
-        return settleTranscriptAfterError(current, event.error.code === "TURN_ABORTED");
+        return settleTranscriptAfterError(
+          current,
+          event.error.code === "TURN_ABORTED" ||
+            event.error.code === "TURN_INTERRUPTED_BY_RESTART",
+        );
       default:
         return current;
     }

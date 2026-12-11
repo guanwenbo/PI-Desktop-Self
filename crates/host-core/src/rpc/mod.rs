@@ -2794,6 +2794,76 @@ async fn handle_request(
                 .collect::<Result<Vec<_>, _>>()?;
             Ok(json!({ "sessions": sessions }))
         }
+        // Supplies the three inputs the auto-resume planner needs; the policy
+        // decision itself lives in packages/host-runtime so there is one
+        // implementation of it. Reading this rotates the run marker, so it is
+        // meant to be called once per launch.
+        "session.autoResume.state" => {
+            let st = state.lock().await;
+            let now = chrono::Utc::now().timestamp_millis();
+            let snapshot = crate::session_auto_resume::state(&st.db, now)
+                .map_err(|e| rpc_err(1000, e.to_string(), "INTERNAL"))?;
+            Ok(snapshot)
+        }
+        // The launch's decision, written once the outcomes are known. Small,
+        // single-document state, so settings storage serves it; nothing queries
+        // inside it.
+        "session.autoResume.report" => {
+            let report = params.get("report").cloned().unwrap_or(Value::Null);
+            if !report.is_object() {
+                return Err(rpc_err(
+                    1001,
+                    "report must be an object",
+                    "INVALID_ARGUMENT",
+                ));
+            }
+            let st = state.lock().await;
+            crate::session_auto_resume::set_report(&st.db, &report)
+                .map_err(|e| rpc_err(1000, e.to_string(), "INTERNAL"))?;
+            Ok(json!({ "stored": true }))
+        }
+        // The policy is readable at any time. Unlike `state`, this must not
+        // rotate the run marker: a settings visit would otherwise rewrite what
+        // the next launch sees as "the previous run".
+        "session.autoResume.settings" => {
+            let st = state.lock().await;
+            let settings = crate::session_auto_resume::settings(&st.db)
+                .map_err(|e| rpc_err(1000, e.to_string(), "INTERNAL"))?;
+            Ok(settings)
+        }
+        "session.autoResume.settings.set" => {
+            let patch = params.get("settings").cloned().unwrap_or(Value::Null);
+            let st = state.lock().await;
+            let settings = crate::session_auto_resume::set_settings(&st.db, &patch)
+                .map_err(|e| rpc_err(1001, e.to_string(), "INVALID_ARGUMENT"))?;
+            Ok(settings)
+        }
+        // Derived session state for the ids a caller names. Reads self-heal, so
+        // "not computed yet" can never be reported as "no state".
+        "session.projections.get" => {
+            let ids = params
+                .get("sessionIds")
+                .and_then(Value::as_array)
+                .map(|items| {
+                    items
+                        .iter()
+                        .filter_map(Value::as_str)
+                        .map(str::to_string)
+                        .collect::<Vec<_>>()
+                })
+                .unwrap_or_default();
+            if ids.len() > 500 {
+                return Err(rpc_err(
+                    1001,
+                    "at most 500 session ids per call",
+                    "INVALID_ARGUMENT",
+                ));
+            }
+            let st = state.lock().await;
+            let payload = crate::session_data::projections_value(&st.db, &ids)
+                .map_err(|e| rpc_err(1000, e.to_string(), "INTERNAL"))?;
+            Ok(payload)
+        }
         "session.create" => {
             let thinking_level = thinking_level_param(&params)?;
             let fast_mode = fast_mode_param(&params)?.unwrap_or(false);
@@ -6003,6 +6073,52 @@ mod tests {
             deleted,
             json!({"ok": true, "deleted": false, "deletedCount": 0})
         );
+    }
+
+    #[tokio::test]
+    async fn projections_rpc_reports_derived_state_and_omits_unknown_ids() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = AppState::open(dir.path()).unwrap();
+        app.handshook = true;
+        let session = sessions::create_session(&app.db, None, None, None, None, None).unwrap();
+        let state = Arc::new(Mutex::new(app));
+        let tx = mpsc::unbounded_channel().0;
+        let result = handle_request(
+            state.clone(),
+            "session.projections.get",
+            json!({ "sessionIds": [session.id] }),
+            tx.clone(),
+        )
+        .await
+        .unwrap();
+        let rows = result["sessions"].as_array().unwrap();
+        assert_eq!(rows.len(), 1);
+        // A session that never ran a turn reports no latest turn, not an error.
+        assert_eq!(rows[0]["latestTurn"], json!(null));
+        assert!(rows[0]["title"].is_string());
+
+        // Unknown and deleted sessions are omitted, so a caller cannot mistake
+        // them for a session with nothing to do.
+        let missing = handle_request(
+            state.clone(),
+            "session.projections.get",
+            json!({ "sessionIds": ["never-existed"] }),
+            tx.clone(),
+        )
+        .await
+        .unwrap();
+        assert!(missing["sessions"].as_array().unwrap().is_empty());
+
+        let oversized: Vec<String> = (0..501).map(|index| format!("s{index}")).collect();
+        let rejected = handle_request(
+            state,
+            "session.projections.get",
+            json!({ "sessionIds": oversized }),
+            tx,
+        )
+        .await
+        .unwrap_err();
+        assert!(rejected.message.contains("at most 500"), "{rejected:?}");
     }
 
     #[tokio::test]

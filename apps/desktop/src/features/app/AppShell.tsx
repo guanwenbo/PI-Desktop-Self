@@ -8,7 +8,6 @@ import {
 } from "react";
 import { ConversationTopbar } from "../../components/ConversationTopbar";
 import { ExtensionPromptHost } from "../../components/ExtensionPromptDialog";
-import { PluginRendererHost } from "../../plugins/renderer-host/PluginRendererHost";
 import {
   IconNewSession,
   IconPanel,
@@ -17,6 +16,7 @@ import {
 import { LifecycleConfirmationDialog } from "../../components/LifecycleConfirmationDialog";
 import { ProjectCreateDialog } from "../../components/ProjectCreateDialog";
 import { SearchDialog } from "../../components/SearchDialog";
+import { SessionResumeCard } from "../../components/SessionResumeCard";
 import { Sidebar } from "../../components/Sidebar";
 import { StartupRecovery } from "../../components/StartupRecovery";
 import { ToastHost } from "../../components/Toast";
@@ -27,6 +27,7 @@ import { useCopyTex } from "../../hooks/use-copy-tex";
 import { api } from "../../lib/api";
 import { PortalVisibilityProvider } from "../../lib/portal-visibility";
 import { workPanelLayout } from "../../lib/work-panel-resize";
+import { PluginRendererHost } from "../../plugins/renderer-host/PluginRendererHost";
 import { LiveVoiceStatusHost } from "../voice/live/LiveVoiceStatusHost";
 import { CollapsedTitlebarActions, RoutePending } from "./chrome";
 import { useAppShellRuntime } from "./useAppShellRuntime";
@@ -385,6 +386,10 @@ export function AppShell() {
         <WindowControls />
       ) : null}
       <ProjectCreateDialog />
+      {/* A restart that interrupted work offers to continue it here, above the
+          shell, because it is a decision about sessions — not about the page
+          the user happens to be on. */}
+      <SessionResumeCard />
       <LifecycleConfirmationDialog />
       {splash}
       {startupRecovery}

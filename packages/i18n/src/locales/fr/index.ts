@@ -966,6 +966,15 @@ export const fr = {
     "dismiss": "Ignorer"
   },
   "settings": {
+    "restartResume": "Après un redémarrage",
+    "restartResumeCaption": "Ce qu’il advient du travail interrompu par un arrêt ou un plantage.",
+    "restartResumeWhen": "Sessions interrompues",
+    "restartResumeWhenDesc": "Demander avant de reprendre, les reprendre automatiquement ou les laisser telles quelles. Reprendre démarre un nouveau tour dans chaque session.",
+    "restartResumeCrash": "Après un arrêt inattendu",
+    "restartResumeCrashDesc": "Utilisé lorsque l’exécution précédente s’est terminée sans se fermer. En cas de boucle de plantage, mieux vaut regarder la session vous-même.",
+    "restartResumeAsk": "Demander",
+    "restartResumeResume": "Reprendre",
+    "restartResumeOff": "Désactivé",
     scheduledTasks: "Tâches planifiées",
     scheduledTasksDesc: "Désactiver masque les tâches planifiées et empêche de nouvelles exécutions. Les tâches existantes et leur historique sont conservés.",
     storage: {
@@ -3310,6 +3319,26 @@ sklm: {
     title: "PI-Desktop n'a pas pu démarrer",
     body: "L'interface plantait de façon répétée au démarrage : les tentatives automatiques ont été arrêtées. Le dossier des journaux contient les détails ; si le problème persiste, partagez-les avec nous.",
     openLogs: "Ouvrir le dossier des journaux",
+  },
+  sessionResume: {
+    titleAsk: "Travail interrompu",
+    titleRunning: "Reprise des sessions interrompues",
+    titleDone: "Travail interrompu",
+    bodyAsk: "PI Desktop a redémarré alors que ces sessions travaillaient encore. Reprendre continue chacune dans un nouveau tour.",
+    bodyUnsettled: "L’exécution précédente s’est terminée de façon inattendue. Ne reprenez que ce dont vous avez encore besoin.",
+    bodyRunning: "Chaque session continue dans un nouveau tour. Vous pouvez continuer à travailler.",
+    bodyDone: "Ce qu’il est advenu de chaque session à ce démarrage.",
+    resumeSelected: "Reprendre {{count}}",
+    resumeAll: "Tout reprendre",
+    notNow: "Pas maintenant",
+    close: "Fermer",
+    outcomeResumed: "Reprise",
+    outcomeFailed: "Démarrage impossible",
+    outcomeDismissed: "Ignorée",
+    outcomeSkipped: "Non démarrée",
+    failedHint: "Ouvrez la session pour en voir la raison.",
+    checkboxAria: "Reprendre {{title}}",
+    resumedNotice: "Reprise après un redémarrage",
   },
 } satisfies EnglishCatalog;
 

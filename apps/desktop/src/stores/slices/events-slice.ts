@@ -380,7 +380,9 @@ export function createEventsSlice({
             envelope.sessionId,
           ),
           latestTurnResults:
-            event.type === "error" && event.error.code === "TURN_ABORTED"
+            event.type === "error" &&
+            (event.error.code === "TURN_ABORTED" ||
+              event.error.code === "TURN_INTERRUPTED_BY_RESTART")
               ? withoutRecordKey(state.latestTurnResults, envelope.sessionId)
               : event.type === "agent_end" &&
                   state.latestTurnResults[envelope.sessionId]?.status === "failed"
@@ -701,7 +703,11 @@ export function createEventsSlice({
           });
           break;
         case "error": {
-          const aborted = event.error.code === "TURN_ABORTED";
+          // A host restart ends a turn without a failure, exactly like a Stop:
+          // both settle the transcript rather than painting an error.
+          const aborted =
+            event.error.code === "TURN_ABORTED" ||
+            event.error.code === "TURN_INTERRUPTED_BY_RESTART";
           set((state) => {
             const last = state.messages[state.messages.length - 1];
             const hasErrorMessage =

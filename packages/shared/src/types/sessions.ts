@@ -1,10 +1,11 @@
 /** Shared public types grouped by the owning application domain. */
-import type { RemoteWorkspace } from "./workspace.js";
+
 import type { Mode } from "./common.js";
+import type { UiMessage } from "./messages.js";
 import type { SessionThinkingLevel, ThinkingLevel } from "./models.js";
 import type { PermissionMode } from "./permissions.js";
-import type { UiMessage } from "./messages.js";
 import type { PlanHistoryEntry, PlanningState } from "./plans.js";
+import type { RemoteWorkspace } from "./workspace.js";
 import type { SessionWorktreeSummary } from "./worktree.js";
 
 /**
@@ -274,4 +275,50 @@ export type SessionSearchContextRequest = {
   messageId: string;
   query: string;
   direction?: "around" | "before" | "after";
+};
+
+/** What became of one session in a restart-resume run. */
+export type SessionResumeOutcome = "resumed" | "failed" | "dismissed" | "skipped";
+
+/** What the app does with work a restart interrupted: `ask` is the default. */
+export type AutoResumePolicy = "resume" | "ask" | "off";
+
+/**
+ * The policy as the settings surface reads and writes it. `unsettledPolicy`
+ * applies when the previous run died inside its settle window — the crash-loop
+ * case, where resuming on the ordinary policy would repeat whatever broke it.
+ */
+export type SessionResumeSettings = {
+  policy: AutoResumePolicy;
+  unsettledPolicy: AutoResumePolicy;
+};
+
+export type SessionResumeRow = {
+  sessionId: string;
+  /** Host-stored session title; absent means the shell's untitled label. */
+  title?: string;
+  /** Set once the row has an outcome; absent while it is still pending. */
+  outcome?: SessionResumeOutcome;
+  /** Transport or provider message, present only for a failed attempt. */
+  error?: string;
+};
+
+/**
+ * What the recovery card shows: the offer, its progress, or the report of the
+ * run that already happened. Owned by Electron main, because the decision is
+ * made once per launch and must outlive a renderer reload.
+ */
+export type SessionResumeState = {
+  /** One per launch; the origin of every turn this decision starts. */
+  runId: string;
+  /**
+   * `idle`: nothing to show. `pending`: waiting for the user. `running`: the
+   * listed sessions are being started. `done`: finished, outcomes available.
+   */
+  phase: "idle" | "pending" | "running" | "done";
+  /** The previous host run died before it settled, so the guard applied. */
+  unsettled: boolean;
+  /** Too many sessions to name individually: the card offers all or nothing. */
+  overSelectionLimit: boolean;
+  sessions: SessionResumeRow[];
 };
