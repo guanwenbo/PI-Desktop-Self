@@ -1,0 +1,16 @@
+docs/adr/0349-session-read-model-and-projections.md
+  h_b98c004121ae66 47-52,57-67
+docs/adr/README.md
+  h_b98c004121ae66 430
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6f7b6b360a4e6a0c20ab05daa494710a633f5c63",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
