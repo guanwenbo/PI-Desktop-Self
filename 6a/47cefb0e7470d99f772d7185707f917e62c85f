@@ -1,0 +1,56 @@
+apps/desktop/package.json
+  h_b98c004121ae66 39-40,171-172
+docs/adr/0297-provider-hosted-web-search-adapter-capability.md
+  h_b98c004121ae66 28-36
+packages/agent-runtime/package.json
+  h_b98c004121ae66 34-36
+packages/agent-runtime/src/image-generation/binding.ts
+  h_b98c004121ae66 2,40-52,57,59,64,74,87,89-90
+packages/agent-runtime/src/native-pi-session.test.ts
+  h_b98c004121ae66 6-11,517-518,533
+packages/agent-runtime/src/pi-upstream-1.5-identity.test.ts
+  h_b98c004121ae66 6,19-23
+packages/agent-runtime/src/provider-recovery-flow.test.ts
+  h_b98c004121ae66 8-16
+packages/agent-runtime/src/runtime.test.ts
+  h_b98c004121ae66 11,268-281
+packages/agent-runtime/src/runtime.ts
+  h_b98c004121ae66 59,10271-10273
+packages/agent-runtime/src/session-affinity.test.ts
+  h_b98c004121ae66 562-563,566
+packages/i18n/src/locales/de/index.ts
+  h_b98c004121ae66 1924
+packages/i18n/src/locales/en/index.ts
+  h_b98c004121ae66 1941
+packages/i18n/src/locales/es/index.ts
+  h_b98c004121ae66 1924
+packages/i18n/src/locales/fr/index.ts
+  h_b98c004121ae66 1924
+packages/i18n/src/locales/ko/index.ts
+  h_b98c004121ae66 1937
+packages/i18n/src/locales/pt-BR/index.ts
+  h_b98c004121ae66 1896
+packages/i18n/src/locales/tr/index.ts
+  h_b98c004121ae66 1931
+packages/i18n/src/locales/zh-CN/index.ts
+  h_b98c004121ae66 1919
+packages/i18n/src/locales/zh-TW/index.ts
+  h_b98c004121ae66 1919
+packages/shared/src/provider-presets.ts
+  h_b98c004121ae66 342-351
+pnpm-lock.yaml
+  h_b98c004121ae66 191-193,234-235,237-238,435-436,438-439,441-442,539,558,580,706-707,710-711,714-715,718-719,722-723,726-727,730-731,734-735,738-739,742-743,746-747,750-751,754-755,758-759,766-767,770-771,774-775,970-972,975-977,981-982,985-987,991-992,995-996,999-1000,1003-1004,1363-1365,1399-1400,1789-1790,1793-1794,1797-1798,1805-1806,1809-1810,1813-1815,2371-2372,2539-2542,2997-2998,3044-3045,3424-3427,3432-3433,3675-3677,3788-3789,3795,3806-3807,3933-3934,4193-4194,4337-4340,4770,4773,4777-4781,4783-4785,4787,4790,4792-4793,4795-4798,4801,4803-4806,4809,4811-4816,4819-4832,4835,4837-4841,4844-4855,4858,4860-4863,4866,4868-4873,4876,4878-4882,4885,4887-4889,4892,4894-4896,4899,4901-4906,4909,4911-4917,4920,4922-4924,4929-4933,4936,4938-4942,4945,4947,4950,4952,5149-5183,5185-5195,5201,5209,5211,5213-5216,5220,5227,5235,5237,5239-5242,5246,5253,5261,5265,5267-5272,5276,5282-5283,5288,5295,5302,5304-5305,5307,5309,5311,5567,5569,5571,5614,5924,5926,5929,5931-5932,5935,5937-5938,5943-5944,5947,5949-5950,5953,5955-5956,5959-5961,6571,6739-6744,7021,7314,7324,7386,7390,7572,7723,7728,7830-7831,7834,8322,8324,8431,8433-8435,8439,8441-8443,8445-8451,8568,8897,9033-9034
+pnpm-workspace.yaml
+  h_b98c004121ae66 19-26,31-35,71-77
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6a47cefb0e7470d99f772d7185707f917e62c85f",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
