@@ -1,0 +1,28 @@
+apps/desktop/src/lib/last-viewed-session.ts
+  h_b98c004121ae66 1-53
+apps/desktop/src/stores/app-store.ts
+  h_b98c004121ae66 14-17,426-431,450-470
+apps/desktop/src/stores/slices/project-slice.ts
+  h_b98c004121ae66 2,605-606
+apps/desktop/src/stores/slices/session-slice.ts
+  h_b98c004121ae66 38-41,430-432
+apps/desktop/test/bootstrap-sidebar-recovery.test.mjs
+  h_b98c004121ae66 51-53
+apps/desktop/test/session-restore-bootstrap.test.mjs
+  h_b98c004121ae66 1-121
+docs/spec/06-delivery/04-e2e-test-plan.md
+  h_b98c004121ae66 20671-20691
+docs/spec/08-meta/decisions-log.md
+  h_b98c004121ae66 471
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "62655f7647f162b9c935015646ff6117ddef61a5",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
