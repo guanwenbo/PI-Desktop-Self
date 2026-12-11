@@ -1,0 +1,18 @@
+apps/desktop/src/components/Sidebar.tsx
+  h_b98c004121ae66 315-317,1854,1903-1907,2512-2523
+apps/desktop/src/styles/sessions.css
+  h_b98c004121ae66 1177-1194
+apps/desktop/test/project-cloud-sync-feedback.test.mjs
+  h_b98c004121ae66 7-9,12-15,46,48-49,51-54,56-70,75-84
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c1aafa0afc7bdd40a9e6dc5636a83668fde0e419",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
