@@ -3347,6 +3347,26 @@ importConfirm: "İçe aktarılan uzantılar ajan sürecinde, ajanın kendi araç
     body: "Arayüz işlemi başlangıçta sürekli çöktüğü için otomatik yeniden denemeler durduruldu. Ayrıntılar günlük klasöründe; sorun sürerse lütfen günlükleri bizimle paylaşın.",
     openLogs: "Günlük klasörünü aç",
   },
+  sessionResume: {
+    titleAsk: "Kesilen iş",
+    titleRunning: "Kesilen oturumlar sürdürülüyor",
+    titleDone: "Kesilen iş",
+    bodyAsk: "PI Desktop bu oturumlar hâlâ çalışırken yeniden başladı. Sürdürmek her birini yeni bir turda devam ettirir.",
+    bodyUnsettled: "Önceki çalışma beklenmedik şekilde sona erdi. Yalnızca hâlâ ihtiyacın olanı sürdür.",
+    bodyRunning: "Her oturum yeni bir turda devam eder. Bu sırada çalışmaya devam edebilirsin.",
+    bodyDone: "Bu başlatmada her oturumun sonucu.",
+    resumeSelected: "{{count}} tanesini sürdür",
+    resumeAll: "Tümünü sürdür",
+    notNow: "Şimdi değil",
+    close: "Kapat",
+    outcomeResumed: "Sürdürüldü",
+    outcomeFailed: "Başlatılamadı",
+    outcomeDismissed: "Atlandı",
+    outcomeSkipped: "Başlatılmadı",
+    failedHint: "Nedenini görmek için oturumu aç.",
+    checkboxAria: "{{title}} sürdür",
+    resumedNotice: "Yeniden başlatmadan sonra sürdürüldü",
+  },
 } satisfies EnglishCatalog;
 
 export default tr;

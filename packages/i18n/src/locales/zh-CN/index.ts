@@ -3385,6 +3385,26 @@ sklm: {
     body: "界面进程在启动时反复崩溃，已停止自动重试。日志文件夹中有详细信息；若问题持续，请将日志反馈给我们。",
     openLogs: "打开日志文件夹",
   },
+  sessionResume: {
+    titleAsk: "有被中断的工作",
+    titleRunning: "正在续跑被中断的会话",
+    titleDone: "被中断的工作",
+    bodyAsk: "这些会话还在工作时 PI Desktop 重启了。续跑会让每个会话在新的一轮里接着做。",
+    bodyUnsettled: "上一次运行异常结束，请只续跑你仍然需要的会话。",
+    bodyRunning: "每个会话都在新的一轮里继续，你可以同时做别的事。",
+    bodyDone: "本次启动中每个会话的结果。",
+    resumeSelected: "续跑 {{count}} 个",
+    resumeAll: "全部续跑",
+    notNow: "暂不",
+    close: "关闭",
+    outcomeResumed: "已续跑",
+    outcomeFailed: "无法启动",
+    outcomeDismissed: "已跳过",
+    outcomeSkipped: "未启动",
+    failedHint: "打开会话查看原因。",
+    checkboxAria: "续跑 {{title}}",
+    resumedNotice: "重启后自动续跑",
+  },
 } satisfies EnglishCatalog;
 
 export default zhCN;

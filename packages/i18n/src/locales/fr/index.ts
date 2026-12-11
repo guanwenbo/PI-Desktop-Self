@@ -3311,6 +3311,26 @@ sklm: {
     body: "L'interface plantait de façon répétée au démarrage : les tentatives automatiques ont été arrêtées. Le dossier des journaux contient les détails ; si le problème persiste, partagez-les avec nous.",
     openLogs: "Ouvrir le dossier des journaux",
   },
+  sessionResume: {
+    titleAsk: "Travail interrompu",
+    titleRunning: "Reprise des sessions interrompues",
+    titleDone: "Travail interrompu",
+    bodyAsk: "PI Desktop a redémarré alors que ces sessions travaillaient encore. Reprendre continue chacune dans un nouveau tour.",
+    bodyUnsettled: "L’exécution précédente s’est terminée de façon inattendue. Ne reprenez que ce dont vous avez encore besoin.",
+    bodyRunning: "Chaque session continue dans un nouveau tour. Vous pouvez continuer à travailler.",
+    bodyDone: "Ce qu’il est advenu de chaque session à ce démarrage.",
+    resumeSelected: "Reprendre {{count}}",
+    resumeAll: "Tout reprendre",
+    notNow: "Pas maintenant",
+    close: "Fermer",
+    outcomeResumed: "Reprise",
+    outcomeFailed: "Démarrage impossible",
+    outcomeDismissed: "Ignorée",
+    outcomeSkipped: "Non démarrée",
+    failedHint: "Ouvrez la session pour en voir la raison.",
+    checkboxAria: "Reprendre {{title}}",
+    resumedNotice: "Reprise après un redémarrage",
+  },
 } satisfies EnglishCatalog;
 
 export default fr;

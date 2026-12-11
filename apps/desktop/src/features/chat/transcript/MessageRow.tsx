@@ -277,6 +277,13 @@ export const MessageRow = memo(function MessageRow({
     >
       <div className="message-col">
         {message.sessionMessage ? <SessionMessageOrigin origin={message.sessionMessage} /> : null}
+        {/* A turn the host started to continue interrupted work: the row must
+            not read as something the user typed. */}
+        {message.autoResume ? (
+          <div className="session-message-origin" data-auto-resume={message.autoResume.reason}>
+            <span className="session-message-kind">{t("sessionResume.resumedNotice")}</span>
+          </div>
+        ) : null}
         {isUser || displayed ? (
           <div className="message-bubble">
             {editing && editableUserMessage ? (

@@ -99,6 +99,7 @@ import type {
   ProviderUpdateInput,
   Result,
   SessionDetail,
+  SessionResumeState,
   SessionSearchPage,
   SessionSearchContext,
   SessionSearchContextRequest,
@@ -1259,6 +1260,18 @@ export const api = {
     invoke<AgentPromptResponse>(IPC.invoke.agentSteer, req),
   prompt: (req: AgentPromptRequest) =>
     invoke<AgentPromptResponse>(IPC.invoke.agentPrompt, req),
+  /** The recovery card's current offer, progress, or last report. */
+  sessionResume: () => invoke<SessionResumeState>(IPC.invoke.sessionResumeGet),
+  resumeSessions: (sessionIds: string[]) =>
+    invoke<SessionResumeState>(IPC.invoke.sessionResumeResume, sessionIds),
+  dismissSessionResume: () =>
+    invoke<SessionResumeState>(IPC.invoke.sessionResumeDismiss),
+  onSessionResumeChanged: (listener: (state: SessionResumeState) => void) => {
+    if (!window.piDesktop?.on) return () => undefined;
+    return window.piDesktop.on(IPC.event.sessionResumeChanged, (payload) =>
+      listener(payload as SessionResumeState),
+    );
+  },
   speechStatus: () => invoke<SpeechStatus>(IPC.invoke.speechGetStatus),
   speechTranscribe: (req: SpeechTranscribeRequest) =>
     invoke<{ text: string }>(IPC.invoke.speechTranscribe, req),

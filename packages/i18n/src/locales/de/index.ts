@@ -3313,6 +3313,26 @@ sklm: {
     body: "Die Oberfläche stürzte beim Start wiederholt ab, daher wurden die automatischen Versuche gestoppt. Der Protokollordner enthält Details; falls das Problem bestehen bleibt, teile uns die Protokolle bitte mit.",
     openLogs: "Protokollordner öffnen",
   },
+  sessionResume: {
+    titleAsk: "Unterbrochene Arbeit",
+    titleRunning: "Unterbrochene Sitzungen werden fortgesetzt",
+    titleDone: "Unterbrochene Arbeit",
+    bodyAsk: "PI Desktop wurde neu gestartet, während diese Sitzungen noch liefen. Fortsetzen führt jede in einem neuen Durchlauf weiter.",
+    bodyUnsettled: "Der vorherige Lauf endete unerwartet. Setze nur fort, was du noch brauchst.",
+    bodyRunning: "Jede Sitzung läuft in einem neuen Durchlauf weiter. Du kannst weiterarbeiten.",
+    bodyDone: "Was in diesem Start aus jeder Sitzung geworden ist.",
+    resumeSelected: "{{count}} fortsetzen",
+    resumeAll: "Alle fortsetzen",
+    notNow: "Jetzt nicht",
+    close: "Schließen",
+    outcomeResumed: "Fortgesetzt",
+    outcomeFailed: "Konnte nicht starten",
+    outcomeDismissed: "Übersprungen",
+    outcomeSkipped: "Nicht gestartet",
+    failedHint: "Öffne die Sitzung, um den Grund zu sehen.",
+    checkboxAria: "{{title}} fortsetzen",
+    resumedNotice: "Nach einem Neustart fortgesetzt",
+  },
 } satisfies EnglishCatalog;
 
 export default de;

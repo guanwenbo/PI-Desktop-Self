@@ -3354,6 +3354,26 @@ importConfirm: "가져온 확장은 에이전트 프로세스 안에서 에이�
     body: "인터페이스가 시작 시 반복해서 충돌하여 자동 재시도를 중지했습니다. 자세한 내용은 로그 폴더에 있습니다. 문제가 계속되면 로그를 공유해 주세요.",
     openLogs: "로그 폴더 열기",
   },
+  sessionResume: {
+    titleAsk: "중단된 작업",
+    titleRunning: "중단된 세션을 다시 시작하는 중",
+    titleDone: "중단된 작업",
+    bodyAsk: "이 세션들이 아직 작업 중일 때 PI Desktop이 다시 시작되었습니다. 다시 시작하면 각 세션이 새 턴에서 이어집니다.",
+    bodyUnsettled: "이전 실행이 예기치 않게 종료되었습니다. 정말 필요한 세션만 다시 시작하세요.",
+    bodyRunning: "각 세션은 새 턴에서 이어집니다. 그동안 계속 작업할 수 있습니다.",
+    bodyDone: "이번 실행에서 각 세션이 어떻게 되었는지 보여줍니다.",
+    resumeSelected: "{{count}}개 다시 시작",
+    resumeAll: "모두 다시 시작",
+    notNow: "나중에",
+    close: "닫기",
+    outcomeResumed: "다시 시작됨",
+    outcomeFailed: "시작하지 못함",
+    outcomeDismissed: "건너뜀",
+    outcomeSkipped: "시작 안 함",
+    failedHint: "세션을 열어 원인을 확인하세요.",
+    checkboxAria: "{{title}} 다시 시작",
+    resumedNotice: "다시 시작 후 이어서 진행됨",
+  },
 } satisfies EnglishCatalog;
 
 export default ko;

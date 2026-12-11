@@ -3335,6 +3335,26 @@ sklm: {
     body: "介面程序在啟動時反覆崩潰，已停止自動重試。記錄資料夾中有詳細資訊；若問題持續，請將記錄回報給我們。",
     openLogs: "開啟記錄資料夾",
   },
+  sessionResume: {
+    titleAsk: "有被中斷的工作",
+    titleRunning: "正在續跑被中斷的工作階段",
+    titleDone: "被中斷的工作",
+    bodyAsk: "這些工作階段還在運作時 PI Desktop 重新啟動了。續跑會讓每個工作階段在新的回合裡接著做。",
+    bodyUnsettled: "上一次執行異常結束，請只續跑你仍然需要的工作階段。",
+    bodyRunning: "每個工作階段都在新的回合裡繼續，你可以同時做別的事。",
+    bodyDone: "本次啟動中每個工作階段的結果。",
+    resumeSelected: "續跑 {{count}} 個",
+    resumeAll: "全部續跑",
+    notNow: "暫不",
+    close: "關閉",
+    outcomeResumed: "已續跑",
+    outcomeFailed: "無法啟動",
+    outcomeDismissed: "已略過",
+    outcomeSkipped: "未啟動",
+    failedHint: "開啟工作階段查看原因。",
+    checkboxAria: "續跑 {{title}}",
+    resumedNotice: "重新啟動後自動續跑",
+  },
 } satisfies EnglishCatalog;
 
 export default zhTW;

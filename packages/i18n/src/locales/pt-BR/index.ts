@@ -3282,6 +3282,26 @@ export const ptBR = {
     body: "A interface continuava falhando na inicialização, então as tentativas automáticas foram interrompidas. A pasta de registros tem os detalhes; se o problema persistir, compartilhe os registros conosco.",
     openLogs: "Abrir pasta de registros",
   },
+  sessionResume: {
+    titleAsk: "Trabalho interrompido",
+    titleRunning: "Retomando sessões interrompidas",
+    titleDone: "Trabalho interrompido",
+    bodyAsk: "O PI Desktop reiniciou enquanto estas sessões ainda trabalhavam. Retomar continua cada uma em um novo turno.",
+    bodyUnsettled: "A execução anterior terminou de forma inesperada. Retome apenas o que você ainda precisa.",
+    bodyRunning: "Cada sessão continua em um novo turno. Você pode seguir trabalhando.",
+    bodyDone: "O que aconteceu com cada sessão nesta inicialização.",
+    resumeSelected: "Retomar {{count}}",
+    resumeAll: "Retomar tudo",
+    notNow: "Agora não",
+    close: "Fechar",
+    outcomeResumed: "Retomada",
+    outcomeFailed: "Não foi possível iniciar",
+    outcomeDismissed: "Ignorada",
+    outcomeSkipped: "Não iniciada",
+    failedHint: "Abra a sessão para ver o motivo.",
+    checkboxAria: "Retomar {{title}}",
+    resumedNotice: "Retomada após reiniciar",
+  },
 } satisfies EnglishCatalog;
 
 export default ptBR;

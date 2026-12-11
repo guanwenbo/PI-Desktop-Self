@@ -3456,6 +3456,26 @@ importConfirm: "Imported extensions run inside the agent process with the same a
     body: "The interface kept crashing on startup, so automatic retries were stopped. The log folder has the details; if this keeps happening, please share the logs with us.",
     openLogs: "Open log folder",
   },
+  sessionResume: {
+    titleAsk: "Interrupted work",
+    titleRunning: "Resuming interrupted sessions",
+    titleDone: "Interrupted work",
+    bodyAsk: "PI Desktop restarted while these sessions were still working. Resuming continues each one in a new turn.",
+    bodyUnsettled: "The previous run ended unexpectedly. Resume only what you still need.",
+    bodyRunning: "Each session continues in a new turn. You can keep working meanwhile.",
+    bodyDone: "What became of each session in this launch.",
+    resumeSelected: "Resume {{count}}",
+    resumeAll: "Resume all",
+    notNow: "Not now",
+    close: "Close",
+    outcomeResumed: "Resumed",
+    outcomeFailed: "Could not start",
+    outcomeDismissed: "Skipped",
+    outcomeSkipped: "Not started",
+    failedHint: "Open the session to see why.",
+    checkboxAria: "Resume {{title}}",
+    resumedNotice: "Resumed after a restart",
+  },
 } as const;
 
 type DeepStringify<T> = {

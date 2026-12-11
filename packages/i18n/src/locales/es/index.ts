@@ -3311,6 +3311,26 @@ sklm: {
     body: "La interfaz fallaba repetidamente al iniciarse, así que se detuvieron los reintentos automáticos. La carpeta de registros contiene los detalles; si el problema continúa, compártenos los registros.",
     openLogs: "Abrir carpeta de registros",
   },
+  sessionResume: {
+    titleAsk: "Trabajo interrumpido",
+    titleRunning: "Reanudando sesiones interrumpidas",
+    titleDone: "Trabajo interrumpido",
+    bodyAsk: "PI Desktop se reinició mientras estas sesiones seguían trabajando. Reanudar continúa cada una en un turno nuevo.",
+    bodyUnsettled: "La ejecución anterior terminó de forma inesperada. Reanuda solo lo que aún necesites.",
+    bodyRunning: "Cada sesión continúa en un turno nuevo. Puedes seguir trabajando.",
+    bodyDone: "Qué ocurrió con cada sesión en este inicio.",
+    resumeSelected: "Reanudar {{count}}",
+    resumeAll: "Reanudar todo",
+    notNow: "Ahora no",
+    close: "Cerrar",
+    outcomeResumed: "Reanudada",
+    outcomeFailed: "No se pudo iniciar",
+    outcomeDismissed: "Omitida",
+    outcomeSkipped: "Sin iniciar",
+    failedHint: "Abre la sesión para ver el motivo.",
+    checkboxAria: "Reanudar {{title}}",
+    resumedNotice: "Reanudada tras un reinicio",
+  },
 } satisfies EnglishCatalog;
 
 export default es;
