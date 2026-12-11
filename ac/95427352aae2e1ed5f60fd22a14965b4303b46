@@ -1,0 +1,16 @@
+apps/desktop/test/session-resume-card-user-path.test.mjs
+  h_b98c004121ae66 1-250
+docs/spec/06-delivery/04-e2e-test-plan.md
+  h_b98c004121ae66 20683-20691
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ac95427352aae2e1ed5f60fd22a14965b4303b46",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
