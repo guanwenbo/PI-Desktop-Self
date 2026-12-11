@@ -2,6 +2,13 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const ptBREntries: ChangelogEntry[] = [
   {
+    version: "0.29.1",
+    date: "2026-12-11",
+    highlights: [
+      "Enviar e baixar no menu de um projeto agora dizem na hora o que estão fazendo, mantêm o aviso até o fim e depois informam quantos arquivos se moveram — o primeiro envio de um projeto real leva minutos.",
+    ],
+  },
+  {
     version: "0.29.0",
     date: "2026-12-10",
     highlights: [

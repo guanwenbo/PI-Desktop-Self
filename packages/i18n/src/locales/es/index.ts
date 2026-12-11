@@ -1274,6 +1274,8 @@ sklm: {
       fileSyncMenu: "Sincronización en la nube",
       fileSyncMenuPush: "Enviar",
       fileSyncMenuPull: "Traer",
+      fileSyncMenuPushing: "Subiendo {{name}}…",
+      fileSyncMenuPulling: "Descargando {{name}}…",
       fileSyncMenuPushed: "{{count}} archivos enviados",
       fileSyncMenuPulled: "{{count}} archivos traídos",
       fileSyncMenuLocked: "Desbloquea la bóveda primero",

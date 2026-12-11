@@ -2,6 +2,13 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const koEntries: ChangelogEntry[] = [
   {
+    version: "0.29.1",
+    date: "2026-12-11",
+    highlights: [
+      "프로젝트 메뉴의 올리기와 내려받기가 이제 고르는 즉시 무엇을 하는지 알려 주고, 끝날 때까지 그 메시지를 유지한 뒤 몇 개 파일이 이동했는지 알려 줍니다. 실제 프로젝트의 첫 업로드는 몇 분 걸립니다.",
+    ],
+  },
+  {
     version: "0.29.0",
     date: "2026-12-10",
     highlights: [

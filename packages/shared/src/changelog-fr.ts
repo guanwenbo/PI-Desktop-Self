@@ -2,6 +2,13 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const frEntries: ChangelogEntry[] = [
   {
+    version: "0.29.1",
+    date: "2026-12-11",
+    highlights: [
+      "Envoyer et récupérer dans le menu d'un projet annoncent maintenant immédiatement ce qu'ils font, gardent ce message jusqu'à la fin, puis indiquent combien de fichiers ont bougé — un premier envoi d'un vrai projet prend des minutes.",
+    ],
+  },
+  {
     version: "0.29.0",
     date: "2026-12-10",
     highlights: [

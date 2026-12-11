@@ -391,7 +391,8 @@ export type AppState = {
   /** Forget a request's draft once it is resolved or dismissed. */
   dropAskDraft: (requestId: string) => void;
   resolvePlan: (resolution: PlanResolveRequest) => Promise<PlanResolutionResult>;
-  showToast: (message: string, options?: ToastOptions) => void;
+  /** Returns the toast id, so a long job can keep one toast and replace it. */
+  showToast: (message: string, options?: ToastOptions) => number;
   dismissToast: (id: number) => void;
   composerPrefill: ComposerPrefill | null;
   clearComposerPrefill: () => void;

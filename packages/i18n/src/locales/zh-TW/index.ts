@@ -1269,6 +1269,8 @@ sklm: {
       fileSyncMenu: "雲端同步",
       fileSyncMenuPush: "推送",
       fileSyncMenuPull: "拉取",
+      fileSyncMenuPushing: "正在推送 {{name}}…",
+      fileSyncMenuPulling: "正在拉取 {{name}}…",
       fileSyncMenuPushed: "已推送 {{count}} 個檔案",
       fileSyncMenuPulled: "已拉取 {{count}} 個檔案",
       fileSyncMenuLocked: "請先解鎖雲端同步保險庫",

@@ -2,6 +2,13 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const trEntries: ChangelogEntry[] = [
   {
+    version: "0.29.1",
+    date: "2026-12-11",
+    highlights: [
+      "Proje menüsündeki gönder ve çek artık seçtiğiniz anda ne yaptığını söylüyor, iş bitene kadar görünür kalıyor ve sonunda kaç dosyanın taşındığını bildiriyor — gerçek bir projenin ilk gönderimi dakikalar sürer.",
+    ],
+  },
+  {
     version: "0.29.0",
     date: "2026-12-10",
     highlights: [

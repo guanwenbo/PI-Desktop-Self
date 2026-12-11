@@ -311,6 +311,11 @@ export function Sidebar({
   const setProjectSort = useAppStore((s) => s.setProjectSort);
   const reorderProjects = useAppStore((s) => s.reorderProjects);
   const showToast = useAppStore((s) => s.showToast);
+  const dismissToast = useAppStore((s) => s.dismissToast);
+  /** Projects with a push or pull in flight: the row shows it, and a second
+   *  click on the same project is ignored. */
+  const [cloudSyncBusy, setCloudSyncBusy] = useState<Record<string, "push" | "pull">>({});
+  const cloudSyncInFlightRef = useRef<Set<string>>(new Set());
   const version = useAppStore((s) => s.version);
   const setSettingsTab = useAppStore((s) => s.setSettingsTab);
   const setSettingsAnchor = useAppStore((s) => s.setSettingsAnchor);
@@ -1842,32 +1847,65 @@ export function Sidebar({
 
   const syncProjectCloudNow = async (entry: ProjectEntry, direction: "push" | "pull") => {
     closeMenus(false);
-    const result = await syncProjectCloud(entry.path, direction);
-    if (result.ok) {
-      const count = direction === "push" ? result.pushed : result.pulled;
-      showToast(
-        t(
-          direction === "push"
-            ? "settings.configSync.fileSyncMenuPushed"
-            : "settings.configSync.fileSyncMenuPulled",
-          { count, defaultValue: direction === "push" ? "Pushed files" : "Pulled files" },
-        ),
-      );
+    if (cloudSyncInFlightRef.current.has(entry.path)) {
       return;
     }
-    const message =
-      result.reason === "locked"
-        ? t("settings.configSync.fileSyncMenuLocked", { defaultValue: "Unlock cloud sync first" })
-        : result.reason === "notConfigured"
-          ? t("settings.configSync.fileSyncMenuNotConfigured", {
-              defaultValue: "Set up cloud sync first",
+    cloudSyncInFlightRef.current.add(entry.path);
+    setCloudSyncBusy((current) => ({ ...current, [entry.path]: direction }));
+    // A first push of a real project takes minutes, so keep one toast on screen
+    // for the whole run and replace it with the outcome. Without this the click
+    // has no visible consequence until the run ends, which reads as "nothing
+    // happened".
+    const pending = showToast(
+      t(
+        direction === "push"
+          ? "settings.configSync.fileSyncMenuPushing"
+          : "settings.configSync.fileSyncMenuPulling",
+        {
+          name: entry.name,
+          defaultValue: direction === "push" ? "Pushing {{name}}…" : "Pulling {{name}}…",
+        },
+      ),
+      { duration: 0, sound: false },
+    );
+    try {
+      const result = await syncProjectCloud(entry.path, direction);
+      if (result.ok) {
+        const count = direction === "push" ? result.pushed : result.pulled;
+        showToast(
+          t(
+            direction === "push"
+              ? "settings.configSync.fileSyncMenuPushed"
+              : "settings.configSync.fileSyncMenuPulled",
+            { count, defaultValue: direction === "push" ? "Pushed files" : "Pulled files" },
+          ),
+        );
+        return;
+      }
+      const message =
+        result.reason === "locked"
+          ? t("settings.configSync.fileSyncMenuLocked", {
+              defaultValue: "Unlock cloud sync first",
             })
-          : result.reason === "conflict"
-            ? t("settings.configSync.fileSyncMenuConflict", {
-                defaultValue: "Resolve the conflicts in Settings → Cloud sync first",
+          : result.reason === "notConfigured"
+            ? t("settings.configSync.fileSyncMenuNotConfigured", {
+                defaultValue: "Set up cloud sync first",
               })
-            : result.message;
-    showToast(message, { variant: "warning" });
+            : result.reason === "conflict"
+              ? t("settings.configSync.fileSyncMenuConflict", {
+                  defaultValue: "Resolve the conflicts in Settings → Cloud sync first",
+                })
+              : result.message;
+      showToast(message, { variant: "warning" });
+    } finally {
+      dismissToast(pending);
+      cloudSyncInFlightRef.current.delete(entry.path);
+      setCloudSyncBusy((current) => {
+        const next = { ...current };
+        delete next[entry.path];
+        return next;
+      });
+    }
   };
 
   const projectMenuContent = useCallback(
@@ -2471,6 +2509,18 @@ export function Sidebar({
             <span>{entry.name}</span>
             {showRunBadge ? <ProjectRunBadge summary={runSummary} /> : null}
             {showRunCount ? <ProjectRunCount summary={runSummary} /> : null}
+            {cloudSyncBusy[entry.path] ? (
+              <span
+                className="sidebar-project-syncing"
+                role="status"
+                aria-label={t(
+                  cloudSyncBusy[entry.path] === "push"
+                    ? "settings.configSync.fileSyncMenuPushing"
+                    : "settings.configSync.fileSyncMenuPulling",
+                  { name: entry.name },
+                )}
+              />
+            ) : null}
             {entry.active ? <span className="sidebar-project-active-dot" aria-label={t("project.active", { defaultValue: "Active" })} /> : null}
           </TooltipButton>
           <span id={`${projectId}-path-description`} className="sr-only">

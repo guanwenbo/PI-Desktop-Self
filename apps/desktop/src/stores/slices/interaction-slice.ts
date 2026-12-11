@@ -249,6 +249,9 @@ export function createInteractionSlice({
       const duration =
         options?.duration ??
         (variant === "error" ? TOAST_ERROR_DURATION_MS : TOAST_DURATION_MS);
+      // The id is returned so a caller with a long-running job can keep one
+      // toast on screen and replace it with the result when the job ends.
+      const id = interactionRuntime.nextToastId();
       set((state) => {
         const kept = state.toasts.filter(
           (item) => item.message !== message || item.variant !== variant ||
@@ -257,7 +260,7 @@ export function createInteractionSlice({
         const next = [
           ...kept,
           {
-            id: interactionRuntime.nextToastId(),
+            id,
             message,
             variant,
             duration,
@@ -267,6 +270,7 @@ export function createInteractionSlice({
         ];
         return { toasts: next.slice(-TOAST_STACK_LIMIT) };
       });
+      return id;
     },
     dismissToast: (id) =>
       set((state) => ({

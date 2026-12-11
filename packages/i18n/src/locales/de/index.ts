@@ -1274,6 +1274,8 @@ sklm: {
       fileSyncMenu: "Cloud-Sync",
       fileSyncMenuPush: "Hochladen",
       fileSyncMenuPull: "Herunterladen",
+      fileSyncMenuPushing: "{{name}} wird hochgeladen…",
+      fileSyncMenuPulling: "{{name}} wird heruntergeladen…",
       fileSyncMenuPushed: "{{count}} Dateien hochgeladen",
       fileSyncMenuPulled: "{{count}} Dateien heruntergeladen",
       fileSyncMenuLocked: "Tresor zuerst entsperren",

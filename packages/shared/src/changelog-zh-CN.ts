@@ -2,6 +2,13 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const zhCNEntries: ChangelogEntry[] = [
   {
+    version: "0.29.1",
+    date: "2026-12-11",
+    highlights: [
+      "项目菜单里的推送和拉取现在一选中就说明正在做什么，并把这条提示保留到结束，然后报告移动了多少个文件——真实项目的首次推送要花几分钟。",
+    ],
+  },
+  {
     version: "0.29.0",
     date: "2026-12-10",
     highlights: [

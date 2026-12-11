@@ -1280,6 +1280,8 @@ sklm: {
       fileSyncMenu: "클라우드 동기화",
       fileSyncMenuPush: "올리기",
       fileSyncMenuPull: "내려받기",
+      fileSyncMenuPushing: "{{name}} 올리는 중…",
+      fileSyncMenuPulling: "{{name}} 내려받는 중…",
       fileSyncMenuPushed: "{{count}}개 파일을 올렸습니다",
       fileSyncMenuPulled: "{{count}}개 파일을 내려받았습니다",
       fileSyncMenuLocked: "보관함을 먼저 잠금 해제하세요",

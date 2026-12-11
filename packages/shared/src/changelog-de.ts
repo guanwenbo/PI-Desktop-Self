@@ -2,6 +2,13 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const deEntries: ChangelogEntry[] = [
   {
+    version: "0.29.1",
+    date: "2026-12-11",
+    highlights: [
+      "Hochladen und Herunterladen im Projektmenü sagen jetzt sofort, was sie tun, bleiben bis zum Ende sichtbar und melden danach, wie viele Dateien bewegt wurden — ein erster Upload eines echten Projekts dauert Minuten.",
+    ],
+  },
+  {
     version: "0.29.0",
     date: "2026-12-10",
     highlights: [
