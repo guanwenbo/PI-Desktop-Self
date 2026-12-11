@@ -1,0 +1,30 @@
+crates/host-core/src/db/migrations.rs
+  h_b98c004121ae66 9-15
+crates/host-core/src/main.rs
+  h_b98c004121ae66 31
+crates/host-core/src/rpc/mod.rs
+  h_b98c004121ae66 2841-2866,6078-6123
+crates/host-core/src/session_auto_resume.rs
+  h_b98c004121ae66 157-180,182
+crates/host-core/src/session_data.rs
+  h_b98c004121ae66 1-599
+docs/adr/0349-session-read-model-and-projections.md
+  h_b98c004121ae66 3-5
+docs/adr/README.md
+  h_b98c004121ae66 430
+docs/spec/03-runtime/04-data-storage.md
+  h_b98c004121ae66 884-914
+docs/spec/03-runtime/06-host-rpc-protocol.md
+  h_b98c004121ae66 354-360
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "836b07802ed7ccf55a2bf417bad43894b0a7bd9a",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
