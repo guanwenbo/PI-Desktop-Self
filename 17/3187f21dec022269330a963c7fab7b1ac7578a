@@ -1,0 +1,22 @@
+apps/desktop/electron/main/ipc/agent-ipc.ts
+  h_b98c004121ae66 2,83-107,239-241,588
+crates/host-core/src/plugin_sessions.rs
+  h_b98c004121ae66 279
+crates/host-core/src/sessions.rs
+  h_b98c004121ae66 238-242,465-467,634,778,837,4672-4697,4700,5668,6530,6686
+packages/shared/src/types/agent.ts
+  h_b98c004121ae66 6,46-51
+packages/shared/src/types/messages.ts
+  h_b98c004121ae66 14-27,145-149
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "173187f21dec022269330a963c7fab7b1ac7578a",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
