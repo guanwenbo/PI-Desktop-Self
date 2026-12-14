@@ -24,6 +24,11 @@ import { installStartupAnimationProtocol } from "../startup-animation-protocol";
 import { applyNetworkProxyFromAppSettings } from "../network-proxy";
 import { readCloseBehavior } from "../window-preferences";
 import { createAgentHostBridge, type AgentHostBridge } from "../agent-host-bridge";
+import {
+  activeSessionAutoResume,
+  createSessionAutoResume,
+  setActiveSessionAutoResume,
+} from "../session-auto-resume";
 import { createBackendRouter, type BackendRouter } from "../remote/backend-router";
 import { createRemoteHostsBoot, setActiveRemoteHostsBoot } from "./remote-hosts";
 import {
@@ -290,6 +295,23 @@ export function registerApplicationStartup(deps: StartupDependencies): void {
       },
       log: (level, message, data) => logger.app("runtime", level, message, { data }),
     });
+    // The launch decides once what a restart left unfinished. Building it here
+    // (not at module load) keeps the runner available to the IPC layer before
+    // the first window can ask, and lets the decision wait for the host.
+    setActiveSessionAutoResume(
+      createSessionAutoResume({
+        getHost,
+        startTurn: async ({ sessionId, content, origin }) => {
+          // The ordinary prompt path: a resumed turn is a normal turn seeded
+          // with a recorded message, not a private side channel.
+          await invokeIpc(IPC.invoke.agentPrompt, [
+            { sessionId, content, autoResume: origin },
+          ]);
+        },
+        publish: (view) => sendToRenderer(IPC.event.sessionResumeChanged, view),
+        log: (level, message, data) => logger.app("runtime", level, message, { data }),
+      }),
+    );
     const control = createMcpControlController({
       invoke: invokeIpc,
       channels: IPC.invoke,
@@ -317,6 +339,17 @@ export function registerApplicationStartup(deps: StartupDependencies): void {
       });
     }
     if (!bootError) planUiProbe.install();
+    if (!bootError) {
+      // Runs in the background: the window must not wait for a decision that
+      // may start turns. The card is pushed when it is ready.
+      void activeSessionAutoResume()
+        ?.start()
+        .catch((error: unknown) => {
+          logger.app("runtime", "warn", "session auto-resume failed", {
+            data: String(error),
+          });
+        });
+    }
     const scheduledRunner = createScheduledRunner({
       getHost,
       execute: (id) => invokeIpc(IPC.invoke.scheduledExecute, [id, true]),

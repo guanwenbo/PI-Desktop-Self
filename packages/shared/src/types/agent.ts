@@ -3,7 +3,7 @@ import type { AppError } from "../errors.js";
 import type { PlanExecution, PlanningStateEvent } from "./plans.js";
 import type { ContextCompactionFallback, ContextCompactionMark, ContextCompactionReason } from "./sessions.js";
 import type { AgentStatus } from "./sessions.js";
-import type { MessageUsage, ToolTokenUsage, UiMessage, VoiceOrigin } from "./messages.js";
+import type { AutoResumeOrigin, MessageUsage, ToolTokenUsage, UiMessage, VoiceOrigin } from "./messages.js";
 import type { PermissionDecision, Risk } from "./permissions.js";
 import type { ThinkingLevel } from "./models.js";
 import type { RacpPermissionMode } from "../racp.js";
@@ -43,6 +43,12 @@ export type AgentPromptRequest = {
   messageId?: string;
   /** Main-trusted source metadata for a Live Voice work admission. */
   voiceOrigin?: VoiceOrigin;
+  /**
+   * Main-trusted origin of a restart-resume turn. Only the auto-resume runner
+   * sets it; a renderer prompt that carries one is rejected rather than
+   * recorded, because the row must never claim to be user input.
+   */
+  autoResume?: AutoResumeOrigin;
   /**
    * Renderer snapshot of the chat session visible when the prompt was sent.
    * Electron installs it before asynchronous turn setup for notification

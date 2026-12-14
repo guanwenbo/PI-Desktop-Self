@@ -966,6 +966,15 @@ export const es = {
     "dismiss": "Descartar"
   },
   "settings": {
+    "restartResume": "Tras un reinicio",
+    "restartResumeCaption": "Qué ocurre con el trabajo que interrumpió un cierre o un fallo.",
+    "restartResumeWhen": "Sesiones interrumpidas",
+    "restartResumeWhenDesc": "Preguntar antes de continuar, continuarlas por su cuenta o dejarlas como están. Continuar inicia un turno nuevo en cada sesión.",
+    "restartResumeCrash": "Tras un cierre inesperado",
+    "restartResumeCrashDesc": "Se usa cuando la ejecución anterior terminó sin cerrarse. Ante un bucle de fallos, conviene revisar la sesión tú mismo.",
+    "restartResumeAsk": "Preguntar",
+    "restartResumeResume": "Continuar",
+    "restartResumeOff": "Desactivado",
     scheduledTasks: "Tareas programadas",
     scheduledTasksDesc: "Al desactivar, se ocultan las tareas programadas y se detienen las nuevas ejecuciones. Se conservan las tareas existentes y el historial.",
     storage: {
@@ -3310,6 +3319,26 @@ sklm: {
     title: "PI-Desktop no pudo iniciarse",
     body: "La interfaz fallaba repetidamente al iniciarse, así que se detuvieron los reintentos automáticos. La carpeta de registros contiene los detalles; si el problema continúa, compártenos los registros.",
     openLogs: "Abrir carpeta de registros",
+  },
+  sessionResume: {
+    titleAsk: "Trabajo interrumpido",
+    titleRunning: "Reanudando sesiones interrumpidas",
+    titleDone: "Trabajo interrumpido",
+    bodyAsk: "PI Desktop se reinició mientras estas sesiones seguían trabajando. Reanudar continúa cada una en un turno nuevo.",
+    bodyUnsettled: "La ejecución anterior terminó de forma inesperada. Reanuda solo lo que aún necesites.",
+    bodyRunning: "Cada sesión continúa en un turno nuevo. Puedes seguir trabajando.",
+    bodyDone: "Qué ocurrió con cada sesión en este inicio.",
+    resumeSelected: "Reanudar {{count}}",
+    resumeAll: "Reanudar todo",
+    notNow: "Ahora no",
+    close: "Cerrar",
+    outcomeResumed: "Reanudada",
+    outcomeFailed: "No se pudo iniciar",
+    outcomeDismissed: "Omitida",
+    outcomeSkipped: "Sin iniciar",
+    failedHint: "Abre la sesión para ver el motivo.",
+    checkboxAria: "Reanudar {{title}}",
+    resumedNotice: "Reanudada tras un reinicio",
   },
 } satisfies EnglishCatalog;
 

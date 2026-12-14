@@ -966,6 +966,15 @@ export const de = {
     "dismiss": "Verwerfen"
   },
   "settings": {
+    "restartResume": "Nach einem Neustart",
+    "restartResumeCaption": "Was mit Arbeit passiert, die ein Absturz oder Beenden unterbrochen hat.",
+    "restartResumeWhen": "Unterbrochene Sitzungen",
+    "restartResumeWhenDesc": "Vor dem Fortsetzen fragen, selbst fortsetzen oder in Ruhe lassen. Fortsetzen startet in jeder Sitzung einen neuen Durchlauf.",
+    "restartResumeCrash": "Nach einem unerwarteten Ende",
+    "restartResumeCrashDesc": "Gilt, wenn der vorherige Lauf ohne Herunterfahren endete. Bei einer Absturzschleife schaust du besser selbst in die Sitzung.",
+    "restartResumeAsk": "Fragen",
+    "restartResumeResume": "Fortsetzen",
+    "restartResumeOff": "Aus",
     scheduledTasks: "Geplante Aufgaben",
     scheduledTasksDesc: "Wenn deaktiviert, werden geplante Aufgaben ausgeblendet und keine neuen Ausführungen gestartet. Vorhandene Aufgaben und der Verlauf bleiben erhalten.",
     storage: {
@@ -3312,6 +3321,26 @@ sklm: {
     title: "PI-Desktop konnte nicht starten",
     body: "Die Oberfläche stürzte beim Start wiederholt ab, daher wurden die automatischen Versuche gestoppt. Der Protokollordner enthält Details; falls das Problem bestehen bleibt, teile uns die Protokolle bitte mit.",
     openLogs: "Protokollordner öffnen",
+  },
+  sessionResume: {
+    titleAsk: "Unterbrochene Arbeit",
+    titleRunning: "Unterbrochene Sitzungen werden fortgesetzt",
+    titleDone: "Unterbrochene Arbeit",
+    bodyAsk: "PI Desktop wurde neu gestartet, während diese Sitzungen noch liefen. Fortsetzen führt jede in einem neuen Durchlauf weiter.",
+    bodyUnsettled: "Der vorherige Lauf endete unerwartet. Setze nur fort, was du noch brauchst.",
+    bodyRunning: "Jede Sitzung läuft in einem neuen Durchlauf weiter. Du kannst weiterarbeiten.",
+    bodyDone: "Was in diesem Start aus jeder Sitzung geworden ist.",
+    resumeSelected: "{{count}} fortsetzen",
+    resumeAll: "Alle fortsetzen",
+    notNow: "Jetzt nicht",
+    close: "Schließen",
+    outcomeResumed: "Fortgesetzt",
+    outcomeFailed: "Konnte nicht starten",
+    outcomeDismissed: "Übersprungen",
+    outcomeSkipped: "Nicht gestartet",
+    failedHint: "Öffne die Sitzung, um den Grund zu sehen.",
+    checkboxAria: "{{title}} fortsetzen",
+    resumedNotice: "Nach einem Neustart fortgesetzt",
   },
 } satisfies EnglishCatalog;
 

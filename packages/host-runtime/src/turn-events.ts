@@ -222,7 +222,15 @@ export class TurnEventPipeline {
           details: event.error.details,
         });
         if (this.options.ownership.isStaleTerminalEvent(envelope)) return;
-        void finish(event.error.code === "TURN_ABORTED" ? "aborted" : "error", event.error.code);
+        // Both codes end a turn without the provider failing; only the cause
+        // differs, and the turn row already records which one it was.
+        void finish(
+          event.error.code === "TURN_ABORTED" ||
+            event.error.code === "TURN_INTERRUPTED_BY_RESTART"
+            ? "aborted"
+            : "error",
+          event.error.code,
+        );
         return;
       case "agent_end":
         if (this.options.ownership.isStaleTerminalEvent(envelope)) return;
