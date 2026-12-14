@@ -1,0 +1,136 @@
+apps/desktop/electron/main/bootstrap/startup.ts
+  h_b98c004121ae66 27-31,298-314,342-352
+apps/desktop/electron/main/ipc/agent-ipc.ts
+  h_b98c004121ae66 2,83-107,239-241,588
+apps/desktop/electron/main/ipc/register.ts
+  h_b98c004121ae66 29,490-493
+apps/desktop/electron/main/ipc/session-resume-ipc.ts
+  h_b98c004121ae66 1-25
+apps/desktop/electron/main/session-auto-resume.ts
+  h_b98c004121ae66 1-394
+apps/desktop/src/components/SessionResumeCard.tsx
+  h_b98c004121ae66 1-167
+apps/desktop/src/components/settings/RestartResumeRow.tsx
+  h_b98c004121ae66 1-85
+apps/desktop/src/features/app/AppShell.tsx
+  h_b98c004121ae66 19,30,389-392
+apps/desktop/src/features/chat/transcript/MessageRow.tsx
+  h_b98c004121ae66 280-286
+apps/desktop/src/features/settings/pages/AgentBehaviorSettings.tsx
+  h_b98c004121ae66 12,14,71-88
+apps/desktop/src/hooks/use-session-resume.ts
+  h_b98c004121ae66 1-51
+apps/desktop/src/lib/api.ts
+  h_b98c004121ae66 102-103,1264-1280
+apps/desktop/src/lib/last-viewed-session.ts
+  h_b98c004121ae66 1-53
+apps/desktop/src/stores/app-store.ts
+  h_b98c004121ae66 14-17,426-431,450-470
+apps/desktop/src/stores/runtime/session-runtime.ts
+  h_b98c004121ae66 364-368
+apps/desktop/src/stores/slices/events-slice.ts
+  h_b98c004121ae66 383-385,706-710
+apps/desktop/src/stores/slices/project-slice.ts
+  h_b98c004121ae66 2,605-606
+apps/desktop/src/stores/slices/session-slice.ts
+  h_b98c004121ae66 38-41,430-432
+apps/desktop/src/styles/overlays.css
+  h_b98c004121ae66 879-964
+apps/desktop/test/bootstrap-sidebar-recovery.test.mjs
+  h_b98c004121ae66 51-53
+apps/desktop/test/image-model-disclosure-user-path.test.mjs
+  h_b98c004121ae66 53-58
+apps/desktop/test/session-auto-resume.test.mjs
+  h_b98c004121ae66 1-292
+apps/desktop/test/session-restore-bootstrap.test.mjs
+  h_b98c004121ae66 1-121
+apps/desktop/test/session-resume-card-user-path.test.mjs
+  h_b98c004121ae66 1-250
+apps/desktop/test/turn-outcome-card.test.mjs
+  h_b98c004121ae66 23-24,27
+crates/host-core/src/db/migrations.rs
+  h_b98c004121ae66 9-15,67-71,74-75
+crates/host-core/src/db/tests.rs
+  h_b98c004121ae66 2497-2532
+crates/host-core/src/main.rs
+  h_b98c004121ae66 29,31
+crates/host-core/src/plugin_sessions.rs
+  h_b98c004121ae66 279
+crates/host-core/src/rpc/mod.rs
+  h_b98c004121ae66 2797-2866,6078-6123
+crates/host-core/src/session_auto_resume.rs
+  h_b98c004121ae66 1-343
+crates/host-core/src/session_data.rs
+  h_b98c004121ae66 1-599
+crates/host-core/src/sessions.rs
+  h_b98c004121ae66 238-242,465-467,634,778,837,4672-4697,4700,5668,6530,6686
+docs/adr/0348-restart-resume-offer.md
+  h_b98c004121ae66 1-82
+docs/adr/0349-session-read-model-and-projections.md
+  h_b98c004121ae66 1-93
+docs/adr/README.md
+  h_b98c004121ae66 429-430
+docs/spec/03-runtime/04-data-storage.md
+  h_b98c004121ae66 870,884-914,2010-2014
+docs/spec/03-runtime/06-host-rpc-protocol.md
+  h_b98c004121ae66 332-360
+docs/spec/03-runtime/08-error-codes.md
+  h_b98c004121ae66 109
+docs/spec/03-runtime/10-session-state-machine.md
+  h_b98c004121ae66 48-51,95-125,282-284
+docs/spec/06-delivery/04-e2e-test-plan.md
+  h_b98c004121ae66 20671-20700
+docs/spec/08-meta/decisions-log.md
+  h_b98c004121ae66 471
+packages/host-runtime/src/index.ts
+  h_b98c004121ae66 25-26
+packages/host-runtime/src/session-auto-resume-service.test.ts
+  h_b98c004121ae66 1-151
+packages/host-runtime/src/session-auto-resume-service.ts
+  h_b98c004121ae66 1-199
+packages/host-runtime/src/session-auto-resume.test.ts
+  h_b98c004121ae66 1-282
+packages/host-runtime/src/session-auto-resume.ts
+  h_b98c004121ae66 1-309
+packages/host-runtime/src/turn-events.ts
+  h_b98c004121ae66 225-233
+packages/i18n/src/locales/de/index.ts
+  h_b98c004121ae66 969-977,3325-3344
+packages/i18n/src/locales/en/index.ts
+  h_b98c004121ae66 981-989,3468-3487
+packages/i18n/src/locales/es/index.ts
+  h_b98c004121ae66 969-977,3323-3342
+packages/i18n/src/locales/fr/index.ts
+  h_b98c004121ae66 969-977,3323-3342
+packages/i18n/src/locales/ko/index.ts
+  h_b98c004121ae66 978-986,3366-3385
+packages/i18n/src/locales/pt-BR/index.ts
+  h_b98c004121ae66 968-976,3294-3313
+packages/i18n/src/locales/tr/index.ts
+  h_b98c004121ae66 978-986,3359-3378
+packages/i18n/src/locales/zh-CN/index.ts
+  h_b98c004121ae66 974-982,3397-3416
+packages/i18n/src/locales/zh-TW/index.ts
+  h_b98c004121ae66 974-982,3347-3366
+packages/shared/src/errors.ts
+  h_b98c004121ae66 131-132
+packages/shared/src/protocol.ts
+  h_b98c004121ae66 106-114,565-566
+packages/shared/src/types/agent.ts
+  h_b98c004121ae66 6,46-51
+packages/shared/src/types/messages.ts
+  h_b98c004121ae66 14-27,145-149
+packages/shared/src/types/sessions.ts
+  h_b98c004121ae66 2,4,8,279-324
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6758568704d2ff92ea0710a3c2e83d29ea437ca4",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
