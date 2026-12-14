@@ -75,6 +75,8 @@ export type DelegationChain = {
    * resumability gate so pruning finished delegation records cannot make a
    * stopped chain look reusable (ADR 0279). */
   latestStatus?: string;
+  /** Why the chain's latest run stopped, when its row recorded a reason. */
+  latestStopReason?: string;
   /** Latest activity timestamp, used for LRU eviction. */
   lastActivityAt: number;
 };
@@ -494,6 +496,8 @@ export type RebuiltTaskCall = {
   createdAt: number;
   /** Settled status this call's `Task` row recorded, when it recorded one. */
   status?: string;
+  /** Why this run stopped, when its row recorded a reason. */
+  stopReason?: string;
 };
 /**
  * Status a rebuilt chain carries after a restart (ADR 0279 §12). The settled
@@ -567,6 +571,11 @@ export function rebuildChainsFromTranscript(
       ...(task ? { task } : {}),
       ...(modelId ? { modelId } : {}),
       status: chainStatusFromDetail(details, row),
+      // A settled `Task` row is the only durable trace of why a delegate
+      // stopped; without this read the reason dies with the process.
+      ...(typeof details?.stopReason === "string"
+        ? { stopReason: details.stopReason }
+        : {}),
       createdAt: timestampMs(row.createdAt) || Date.now(),
     };
     // Settling a delegation rewrites its `Task` row in place, so a transcript
@@ -629,6 +638,7 @@ export function rebuildChainsFromTranscript(
       latestObjective: latest?.objective ?? root.objective,
       latestModelId: latest?.modelId,
       latestStatus: latest?.status,
+      latestStopReason: latest?.stopReason,
       lastActivityAt: latest?.createdAt ?? root.createdAt,
     });
   }

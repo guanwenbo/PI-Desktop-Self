@@ -11402,10 +11402,15 @@ describe("DesktopAgentRuntime subagents", () => {
     // TaskStop stops the still-running second delegate and reports "stopped".
     const stopped = await stop.execute("stop-1", { delegationIds: [secondId] });
     expect(stopped.details.stopped).toHaveLength(1);
-    expect((stopped.details.stopped as Array<{ status: string }>)[0].status).toBe(
-      "stopped",
-    );
+    // The status cannot say who stopped it; the reason has to survive into the
+    // same payload the UI and the parent model read.
+    expect(stopped.details.stopped).toMatchObject([
+      { delegationId: secondId, status: "stopped", stopReason: "user-task-stop" },
+    ]);
     expect((runtime as any).delegations.get(secondId).status).toBe("stopped");
+    expect((runtime as any).delegations.get(secondId).stopReason).toBe(
+      "user-task-stop",
+    );
     const afterStop = await wait.execute("wait-2", {
       delegationIds: [secondId],
     });
@@ -11430,14 +11435,16 @@ describe("DesktopAgentRuntime subagents", () => {
       const second = await start(runtime, "direct-B");
       const foreign = await start(other, "other-session");
       const stopped = await runtime.stopSubagents([first, first, foreign]);
-      expect(stopped.details.stopped).toMatchObject([{ delegationId: first, status: "stopped" }]);
+      expect(stopped.details.stopped).toMatchObject([
+        { delegationId: first, status: "stopped", stopReason: "user-task-stop" },
+      ]);
       expect((await runtime.stopSubagents([first])).details.stopped).toEqual([]);
       // Both remaining delegates must still be running to be selected by stop-all.
       expect((await runtime.stopSubagents()).details.stopped).toMatchObject([
-        { delegationId: second, status: "stopped" },
+        { delegationId: second, status: "stopped", stopReason: "user-task-stop" },
       ]);
       expect((await other.stopSubagents()).details.stopped).toMatchObject([
-        { delegationId: foreign, status: "stopped" },
+        { delegationId: foreign, status: "stopped", stopReason: "user-task-stop" },
       ]);
     } finally {
       subagentRuns.deferred = false;
