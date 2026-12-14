@@ -2,6 +2,16 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const enEntries: ChangelogEntry[] = [
   {
+    version: "0.31.0",
+    date: "2026-12-14",
+    highlights: [
+      "A restart no longer forgets what you were doing: if a session was still working when the app closed, the next launch offers to continue it, with every interrupted session selected and one line of outcome per session as the turns start.",
+      "A continued session opens a new turn that says what happened and asks the model to check whether an interrupted tool call actually took effect before repeating it, so a resumed turn does not re-run a write that already landed. The resumed message is marked, so it never reads as something you typed.",
+      "Settings → Agent behavior decides what a restart does — ask first, continue on its own, or leave it alone — separately for a normal restart and for one that follows an unexpected exit.",
+      "A relaunch reopens the session you were last looking at instead of an empty draft; a first launch, or one whose session was deleted since, still starts empty.",
+    ],
+  },
+  {
     version: "0.30.0",
     date: "2026-12-11",
     highlights: [
