@@ -1,0 +1,14 @@
+apps/desktop/resources/models.dev/api.json
+  h_b98c004121ae66 1
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "4a25a6959303493704b730f80f415bd73b43d65a",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
