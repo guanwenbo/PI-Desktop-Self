@@ -1,0 +1,72 @@
+Cargo.lock
+  h_b98c004121ae66 592
+Cargo.toml
+  h_b98c004121ae66 8
+README.md
+  h_b98c004121ae66 40
+README.zh-CN.md
+  h_b98c004121ae66 105
+apps/desktop/package.json
+  h_b98c004121ae66 3
+apps/desktop/resources/models.dev/api.json
+  h_b98c004121ae66 1
+apps/pi-host/package.json
+  h_b98c004121ae66 3
+docs/package.json
+  h_b98c004121ae66 3
+package.json
+  h_b98c004121ae66 4
+packages/agent-host/package.json
+  h_b98c004121ae66 3
+packages/agent-runtime/package.json
+  h_b98c004121ae66 3
+packages/computer-use/package.json
+  h_b98c004121ae66 3
+packages/host-runtime/package.json
+  h_b98c004121ae66 3
+packages/i18n/package.json
+  h_b98c004121ae66 3
+packages/plugin-devkit/package.json
+  h_b98c004121ae66 3
+packages/plugin-sdk/package.json
+  h_b98c004121ae66 3
+packages/racp/package.json
+  h_b98c004121ae66 3
+packages/shared/package.json
+  h_b98c004121ae66 3
+packages/shared/src/changelog-de.ts
+  h_b98c004121ae66 4-13
+packages/shared/src/changelog-en.ts
+  h_b98c004121ae66 4-13
+packages/shared/src/changelog-es.ts
+  h_b98c004121ae66 4-13
+packages/shared/src/changelog-fr.ts
+  h_b98c004121ae66 4-13
+packages/shared/src/changelog-ko.ts
+  h_b98c004121ae66 4-13
+packages/shared/src/changelog-pt-BR.ts
+  h_b98c004121ae66 4-13
+packages/shared/src/changelog-tr.ts
+  h_b98c004121ae66 4-13
+packages/shared/src/changelog-zh-CN.ts
+  h_b98c004121ae66 4-13
+packages/shared/src/changelog-zh-TW.ts
+  h_b98c004121ae66 4-13
+packages/shared/src/changelog.test.ts
+  h_b98c004121ae66 37,45
+packages/shared/src/protocol.ts
+  h_b98c004121ae66 5
+packages/voice-runtime/package.json
+  h_b98c004121ae66 3
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0549290c95a89cb6c98ce332ed3ae120986fbcb3",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
