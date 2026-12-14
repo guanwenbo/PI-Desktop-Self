@@ -2,6 +2,16 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const deEntries: ChangelogEntry[] = [
   {
+    version: "0.31.0",
+    date: "2026-12-14",
+    highlights: [
+      "Ein Neustart vergisst nicht mehr, woran du gearbeitet hast: lief beim Schließen noch eine Sitzung, bietet der nächste Start an, sie fortzusetzen — alle unterbrochenen Sitzungen sind ausgewählt, und jede zeigt ihr Ergebnis, sobald ihr Durchlauf startet.",
+      "Eine fortgesetzte Sitzung beginnt einen neuen Durchlauf, der sagt, was passiert ist, und das Modell bittet zu prüfen, ob ein unterbrochener Tool-Aufruf tatsächlich gewirkt hat, bevor es ihn wiederholt — ein bereits erfolgtes Schreiben wird also nicht doppelt ausgeführt. Die fortgesetzte Nachricht ist markiert und liest sich nie wie deine eigene Eingabe.",
+      "Unter Einstellungen → Agent-Verhalten entscheidest du, was ein Neustart tut — erst fragen, selbst fortsetzen oder in Ruhe lassen — getrennt für einen normalen Neustart und für einen nach einem unerwarteten Ende.",
+      "Beim erneuten Öffnen landest du in der Sitzung, die du zuletzt angesehen hast, statt in einem leeren Entwurf; beim ersten Start oder wenn diese Sitzung inzwischen gelöscht wurde, bleibt es beim leeren Entwurf.",
+    ],
+  },
+  {
     version: "0.30.0",
     date: "2026-12-11",
     highlights: [

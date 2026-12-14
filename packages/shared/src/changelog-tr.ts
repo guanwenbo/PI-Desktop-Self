@@ -2,6 +2,16 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const trEntries: ChangelogEntry[] = [
   {
+    version: "0.31.0",
+    date: "2026-12-14",
+    highlights: [
+      "Yeniden başlatma artık ne yaptığını unutmuyor: uygulama kapanırken bir oturum hâlâ çalışıyorsa sonraki açılış onu sürdürmeyi öneriyor; kesilen oturumların tümü seçili geliyor ve turlar başladıkça her oturum için tek satır sonuç gösteriliyor.",
+      "Sürdürülen oturum, ne olduğunu söyleyen yeni bir tur açar ve modelden kesilen bir araç çağrısının gerçekten etkili olup olmadığını tekrarlamadan önce denetlemesini ister; böylece zaten uygulanmış bir yazma yeniden çalışmaz. Sürdürülen ileti işaretlenir, senin yazdığın bir şey gibi okunmaz.",
+      "Ayarlar → Aracı davranışı bölümünde yeniden başlatmanın ne yapacağına karar verirsin — önce sor, kendi başına sürdür ya da dokunma — normal yeniden başlatma ile beklenmedik kapanma sonrası için ayrı ayrı.",
+      "Yeniden açtığında boş bir taslak yerine en son baktığın oturum açılır; ilk açılışta ya da o oturum silinmişse yine boş taslakla başlar.",
+    ],
+  },
+  {
     version: "0.30.0",
     date: "2026-12-11",
     highlights: [

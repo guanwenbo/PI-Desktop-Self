@@ -2,6 +2,16 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const esEntries: ChangelogEntry[] = [
   {
+    version: "0.31.0",
+    date: "2026-12-14",
+    highlights: [
+      "Reiniciar ya no olvida lo que estabas haciendo: si una sesión seguía trabajando al cerrar la aplicación, el siguiente arranque ofrece continuarla, con todas las sesiones interrumpidas seleccionadas y una línea de resultado por sesión en cuanto arrancan los turnos.",
+      "Una sesión continuada abre un turno nuevo que cuenta lo ocurrido y pide al modelo comprobar si una llamada a herramienta interrumpida llegó a surtir efecto antes de repetirla, para no rehacer una escritura que ya se aplicó. El mensaje continuado va marcado, así que nunca se lee como algo que escribiste tú.",
+      "En Ajustes → Comportamiento del agente decides qué hace un reinicio: preguntar, continuar solo o dejarlo estar, y por separado para un reinicio normal y para uno tras un cierre inesperado.",
+      "Al volver a abrir, recuperas la sesión que estabas mirando en lugar de un borrador vacío; en el primer arranque, o si esa sesión ya se borró, sigues empezando en vacío.",
+    ],
+  },
+  {
     version: "0.30.0",
     date: "2026-12-11",
     highlights: [

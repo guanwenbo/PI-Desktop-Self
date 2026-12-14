@@ -2,6 +2,16 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const frEntries: ChangelogEntry[] = [
   {
+    version: "0.31.0",
+    date: "2026-12-14",
+    highlights: [
+      "Un redémarrage n’oublie plus ce que vous faisiez : si une session travaillait encore à la fermeture, le lancement suivant propose de la reprendre, avec toutes les sessions interrompues sélectionnées et une ligne de résultat par session dès que les tours démarrent.",
+      "Une session reprise ouvre un nouveau tour qui explique ce qui s’est passé et demande au modèle de vérifier qu’un appel d’outil interrompu a réellement pris effet avant de le répéter, pour ne pas refaire une écriture déjà appliquée. Le message de reprise est signalé : il ne se lit jamais comme une saisie de votre part.",
+      "Dans Réglages → Comportement de l’agent, vous décidez de ce que fait un redémarrage — demander, reprendre seul ou ne rien faire — séparément pour un redémarrage normal et pour celui qui suit un arrêt inattendu.",
+      "Relancer rouvre la session que vous consultiez au lieu d’un brouillon vide ; au premier lancement, ou si cette session a été supprimée depuis, vous repartez d’un brouillon vide.",
+    ],
+  },
+  {
     version: "0.30.0",
     date: "2026-12-11",
     highlights: [
