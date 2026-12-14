@@ -45,6 +45,10 @@ host-owned state transition. A host restart interrupts every pending approval
 and queued/running execution field without replay; an already-approved
 interruption keeps the durable session in Agent.
 
+The same restart rule governs a turn. A restart never replays a queued or
+running *turn* by itself; it records the turn as `interrupted` and leaves any
+replay to the explicit auto-resume policy described in section 2.1.
+
 ## 1. Session status
 
 ```text
@@ -87,6 +91,37 @@ the `session:turnEnded` plugin event (see ADR 0252,
 A steering input is judged by the same identity: one that names a turn which was
 cancelled, has started finalizing, or no longer owns the session is refused as a
 turn that has ended.
+
+### 2.1 Restart-interrupted turns and auto-resume
+
+`turns.status` therefore has four terminal values: `completed`, `aborted`,
+`error`, and `interrupted`. `aborted` means the user stopped the turn;
+`interrupted` means the process died inside it and nobody decided. Boot writes
+`interrupted` with `TURN_INTERRUPTED_BY_RESTART` for every turn it finds
+`running`; historical rows keep `aborted`, because for them the truth is not
+recoverable and rewriting it would invent it.
+
+Only a session whose *latest* turn is `interrupted` is a resume candidate. A
+session the user cancelled, and one that later ran another turn, is never
+offered. Candidates are joined against this host's `sessions` table, so a remote
+session (owned by its paired host) and a native Pi session (absent from this
+database) can be neither offered nor resumed by a local launch: that decision
+belongs to the side that runs the turns. Resuming follows the stored policy
+(`session.autoResume.policy`, `resume` / `ask` / `off`), and the
+`unsettledPolicy` applies instead when the previous host run died inside its
+settle window — that is the crash-loop guard. The policy is host-owned so it
+applies before any renderer exists and survives plugin removal; the settings
+surface edits `policy` only, and `ask` is both the default and the fallback for
+a value the host cannot read.
+
+A resume is a normal turn, started from one recorded user message that carries
+its origin in the transcript's provenance channel:
+`meta.autoResume = { reason: "host-restart", runId, resumedAt }`, surfaced as
+`UiMessage.autoResume`. The continuation text tells the model the previous turn
+was interrupted, that an in-flight tool call may or may not have taken effect,
+and that subagents that were running will not report back. Nothing is injected
+invisibly: the model request stays reproducible from the log, and the row is
+never mistaken for something the user typed.
 
 ## 3. Transition rules
 
@@ -244,7 +279,9 @@ transcript-file line first, index transaction second.
     `plan_approvals` row
 12. Expiry uses `PLAN_APPROVAL_TIMEOUT`; startup interruption, shell failure,
     and process recovery are fail closed, and restart does not replay pending,
-    queued, or running work
+    queued, or running work on its own — a restart-interrupted turn is replayed
+    only under the auto-resume policy, as a new turn recorded with
+    `meta.autoResume`
 13. A Goal execution reports each acceptance criterion's outcome before ending
     the turn, and a scheduled/unattended Goal run is rejected with
     `PLAN_REQUIRES_INTERACTIVE_SESSION` exactly like Plan

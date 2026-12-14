@@ -20,9 +20,11 @@ test("terminal agent events retain a session-scoped result for the transcript", 
   assert.match(store, /latestTurnResults: Record<string, AgentTurnResult>/);
   assert.match(store, /status: event\.type === "error" \? "failed" : "completed"/);
   assert.match(store, /turnId:\s*\n\s*envelope\.turnId \?\?/);
+  // A turn nobody is waiting on any more must drop its recorded result: both a
+  // user Stop and a restart-interrupted turn end without a failure to show.
   assert.match(
     store,
-    /event\.type === "error" && event\.error\.code === "TURN_ABORTED"[\s\S]*?withoutRecordKey\(\s*state\.latestTurnResults/,
+    /event\.type === "error" &&\s*\(event\.error\.code === "TURN_ABORTED" \|\|[\s\S]*?withoutRecordKey\(\s*state\.latestTurnResults/,
   );
   assert.match(transcript, /<TurnOutcomeCard[\s\S]*?result=\{latestTurnResult\}/);
   assert.doesNotMatch(composer, /<TurnOutcomeCard/);

@@ -12,6 +12,10 @@ import {
 import { api } from "../lib/api";
 import { rememberProject } from "../lib/recent-projects";
 import {
+  forgetLastViewedSession,
+  readLastViewedSession,
+} from "../lib/last-viewed-session";
+import {
   RETAINED_SESSION_PANE_LIMIT,
   clearSessionPanes,
 } from "../lib/session-panes";
@@ -419,14 +423,12 @@ export const useAppStore = create<AppState>((set, get) => {
           branch: currentWorkspace.branch,
         });
       }
-      // Codex opens an empty draft home ("What can I help you build?") rather than
-      // restoring a prior transcript as the first paint. A live host plan is
-      // the exception: its owning session must be visible so approval can be
-      // restored after a renderer reload.
-      const livePlanSessionId = activePendingPlans[0]?.sessionId;
-      if (livePlanSessionId) {
-        await get().selectSession(livePlanSessionId);
-      } else {
+      // A live host plan wins the first paint: its owning session must be
+      // visible so approval can be restored after a renderer reload. Otherwise
+      // the launch reopens the session the user was last looking at — quitting
+      // is not a reason to lose your place — and only a first launch, or one
+      // whose session is gone, lands on the empty draft home.
+      const openEmptyDraft = () => {
         // App startup keeps the home composer unpersisted. Explicit New Task
         // actions use the durable empty-session slot below, but launch itself
         // must not create a history row merely because the app was opened.
@@ -445,6 +447,27 @@ export const useAppStore = create<AppState>((set, get) => {
             isRunning: false,
           };
         });
+      };
+      const livePlanSessionId = activePendingPlans[0]?.sessionId;
+      const rememberedSessionId = livePlanSessionId ? null : readLastViewedSession();
+      const restorableSessionId =
+        rememberedSessionId &&
+        hydratedSessions.some((session) => session.id === rememberedSessionId)
+          ? rememberedSessionId
+          : null;
+      if (livePlanSessionId) {
+        await get().selectSession(livePlanSessionId);
+      } else if (restorableSessionId) {
+        try {
+          await get().selectSession(restorableSessionId);
+        } catch {
+          // A session that cannot be read is not a launch failure: drop the
+          // record and open the empty draft it opened before this existed.
+          forgetLastViewedSession(restorableSessionId);
+          openEmptyDraft();
+        }
+      } else {
+        openEmptyDraft();
       }
     } catch (e) {
       // A superseded attempt reports nothing: its failure belongs to a wait the

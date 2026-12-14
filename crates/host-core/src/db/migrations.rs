@@ -6,6 +6,13 @@ const TASK_RUNS_KEEP: i64 = 100;
 impl Database {
     pub(crate) fn boot_maintenance(&self) -> Result<()> {
         let now = now_ms();
+        // Derived, recomputable session state (ADR 0349). Creating the table is
+        // idempotent and rewrites no row, so it needs no schema-version bump and
+        // no migration backup. Neither call can block boot: a read derives what
+        // the cache is missing, and a table that cannot be written only costs
+        // the next read its cache.
+        let _ = crate::session_data::ensure_schema(self);
+        let _ = crate::session_data::backfill(self, 200);
         let _ = self.conn.execute(
             "CREATE INDEX IF NOT EXISTS idx_turns_ended_at ON turns(ended_at DESC)",
             [],
@@ -57,9 +64,15 @@ impl Database {
                 .execute_batch("ALTER TABLE messages ADD COLUMN streaming INTEGER");
         }
         let tx = self.conn.unchecked_transaction()?;
+        // A turn still marked running means the previous host process died
+        // mid-turn. Recording that as `aborted` made it indistinguishable from a
+        // user Stop, which left nothing to base a resume offer on; `interrupted`
+        // keeps the two apart. Historical rows keep `aborted` — for them the
+        // truth is genuinely unknown.
         tx.execute(
             "UPDATE turns
-         SET status = 'aborted', error_code = COALESCE(error_code, 'TURN_ABORTED'),
+         SET status = 'interrupted',
+             error_code = COALESCE(error_code, 'TURN_INTERRUPTED_BY_RESTART'),
              ended_at = ?1
          WHERE status = 'running'",
             params![now],

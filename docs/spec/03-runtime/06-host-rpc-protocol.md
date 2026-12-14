@@ -329,6 +329,35 @@ to later refresh and inference; the vendor picker does not collect them.
   value for marketplace `curl --proxy` and does not put it on process env.
 
 ### Sessions
+- `session.autoResume.state` — the three inputs the restart-resume decision
+  needs: the previous host run (`previousRun`, with `settledAt` only when it
+  outlived its settle window), the stored policy, the sessions whose latest turn
+  is `interrupted` or `running` (`candidates`, each with its `title`), and the
+  stored `report` of the last launch. Reading it rotates the run marker to this
+  process, so it is answered once per launch; the policy matrix itself lives in
+  `packages/host-runtime`, not here.
+- `session.autoResume.report` — stores the launch's decision
+  (`runId`, `startedAt`, `finishedAt`, optional `acknowledged`, and `entries`
+  of `{ sessionId, outcome, at, title?, error? }` with outcome `resumed` /
+  `failed` / `dismissed` / `skipped`). It is one small document, kept in
+  settings storage: a reload — and the next launch — can still show what
+  happened, and `dismissed` / `failed` entries are what keep a session from
+  being offered again.
+- `session.autoResume.settings` / `session.autoResume.settings.set` — read and
+  write the policy (`policy`, `unsettledPolicy`, `settleMs`, `concurrency`,
+  `selectionLimit`). Reading does *not* rotate the run marker, so a settings
+  visit cannot change how the next launch classifies this one. A write merges
+  into the stored document — a caller that names one key cannot erase its
+  siblings — and refuses an unknown key, a policy outside
+  `resume` / `ask` / `off`, or a negative number instead of storing something
+  that would never take effect.
+- `session.projections.get` — `{ sessionIds }` (at most 500) returns the derived
+  state of each: `title`, `lastActivityAt`, `latestTurn` (`turns.status` of the
+  latest turn, or `null`), and the `seq` it describes. Reads self-heal — a row
+  that is missing, behind, or from an older projection version is recomputed for
+  the requested session before answering — so a partially backfilled cache can
+  never be reported as "no state". Unknown or deleted ids are omitted rather than
+  returned empty (ADR 0349).
 - `session.list` — returns summaries with host-authoritative `messageCount`
   alongside the existing session metadata
 - `session.create` — accepts optional `thinkingLevel` and optional

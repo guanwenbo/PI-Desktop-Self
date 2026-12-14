@@ -169,7 +169,7 @@ window.marketProbe = async () => {
   failNext = (c) => c.sort === "popular" && c.page === 2;
   await scrollEnd();
   const retry = () => byText(".plugins-load-more button", label("loadMoreRetry"));
-  await until(() => retry(), "retry did not appear");
+  await until(() => retry(), "retry did not appear; calls=" + JSON.stringify(browseCalls.slice(-3)));
   const before = browseCalls.length;
   await scrollEnd();
   await new Promise((r) => setTimeout(r, 100));
