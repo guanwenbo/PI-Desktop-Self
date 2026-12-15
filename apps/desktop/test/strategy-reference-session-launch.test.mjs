@@ -9,7 +9,7 @@ import { repositoryRoot } from "../../../scripts/e2e/boot.mjs";
 const root = repositoryRoot();
 const { build } = createRequire(join(root, "packages/agent-runtime/package.json"))("esbuild");
 
-test("strategy mode launch resolves, warns about, and binds the reference model (ADR 0348)", async () => {
+test("strategy mode launch resolves, warns about, and binds the reference model (ADR 0350)", async () => {
   const temp = await mkdtemp(join(root, "apps/desktop/.strategy-launch-test-"));
   const priorHome = process.env.HOME;
   process.env.HOME = temp;

@@ -1,4 +1,4 @@
-# ADR 0348: Strategy mode adds adaptive second-opinion consultation to Agent
+# ADR 0350: Strategy mode adds adaptive second-opinion consultation to Agent
 
 - Status: Accepted for implementation
 - Date: 2026-12-15

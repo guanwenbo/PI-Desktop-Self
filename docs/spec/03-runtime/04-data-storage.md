@@ -867,7 +867,7 @@ The persistence half of [10-session-state-machine](10-session-state-machine.md)
 CREATE TABLE turns (
   id            TEXT PRIMARY KEY,
   session_id    TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
-  status        TEXT NOT NULL DEFAULT 'running', -- running | completed | aborted | error
+  status        TEXT NOT NULL DEFAULT 'running', -- running | interrupted | completed | aborted | error
   provider_id   TEXT,                            -- snapshot at run time, no FK
   model_id      TEXT,                            -- snapshot at run time
   error_code    TEXT,
@@ -880,6 +880,37 @@ CREATE TABLE turns (
 CREATE INDEX idx_turns_session ON turns(session_id, started_at DESC);
 CREATE INDEX idx_turns_ended_at ON turns(ended_at DESC);
 ```
+
+### 4.6d session_projections — derived session state (ADR 0349)
+
+Session state every surface needs — the latest turn, last activity, title — is
+derived once and cached here, per projection so a version bump re-backfills one
+row kind instead of everything. The table is index data, not a second source of
+truth: every row is recomputable from `sessions` and `turns`, a deleted row costs
+one derivation, and a missing row means "not computed yet" rather than "no
+state". It is created idempotently at boot (`CREATE TABLE IF NOT EXISTS`, no row
+rewritten), so it needs no schema-version bump, and a bounded boot backfill
+catches up the history across later launches.
+
+```sql
+CREATE TABLE session_projections (
+  session_id  TEXT NOT NULL,
+  projection  TEXT NOT NULL,      -- latestTurnState | lastActivityAt | title
+  version     INTEGER NOT NULL,   -- the projection's own version
+  seq         INTEGER NOT NULL,   -- sessions.last_seq it was computed at
+  revision    INTEGER NOT NULL,   -- turns.rowid of the latest turn, or 0
+  nonterminal INTEGER NOT NULL,   -- turns still running or interrupted
+  value       TEXT NOT NULL,      -- JSON
+  updated_at  INTEGER NOT NULL,   -- last write, for backfill progress
+  PRIMARY KEY (session_id, projection)
+);
+CREATE INDEX idx_session_projections_name
+  ON session_projections(projection, version);
+```
+
+`seq`, `revision`, and `nonterminal` are the staleness key. `nonterminal` is part
+of it because a turn *ending* moves neither the transcript sequence nor the newest
+row id: without it, a cached `interrupted` would outlive the turn that finished.
 
 ### 4.6a plan_approvals — immutable checkpoint and execution fields (schema v11)
 
@@ -1976,9 +2007,11 @@ columns for anything the host filters, joins, sums, or indexes.
    UI-projection loss
 2. Transcript load for a 5k-message session is one sequential file read; no
    message-content SQL on the hot path
-3. Kill -9 during a running turn: boot marks the turn `aborted`, transcript
-   intact up to the last fsync'd message line; a torn trailing line is
-   skipped on read
+3. Kill -9 during a running turn: boot marks the turn `interrupted` with
+   `TURN_INTERRUPTED_BY_RESTART`, transcript intact up to the last fsync'd
+   message line; a torn trailing line is skipped on read. A user Stop writes
+   `aborted` / `TURN_ABORTED` instead, so a reader can still tell the two apart
+   after the fact
 4. Kill -9 between file append and index commit: the message still renders
    after restart; search misses it only until the next transcript rewrite
 5. Opening a pre-v7 database archives it as `pi.sqlite.v6.bak` and starts a

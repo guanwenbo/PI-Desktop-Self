@@ -26,6 +26,7 @@ import type { ModeServices } from "../runtime/mode-services";
 import { registerProviderIpc } from "./provider-ipc";
 import { registerScheduledIpc } from "./scheduled-ipc";
 import { registerSessionIpc } from "./session-ipc";
+import { registerSessionResumeIpc } from "./session-resume-ipc";
 import { registerSettingsIpc } from "./settings-ipc";
 import { registerStorageIpc } from "../storage/ipc";
 import { registerConfigSyncIpc } from "./config-sync-ipc";
@@ -485,6 +486,10 @@ export function registerIpcHandlers(dependencies: RegisterIpcDependencies) {
     sendToRenderer,
     logger,
   });
+
+  // The recovery card reads and controls the launch's resume decision; the
+  // runner itself is created during backend boot, so this only adds the calls.
+  registerSessionResumeIpc({ registrar });
 
 
   registerMcpIpc({

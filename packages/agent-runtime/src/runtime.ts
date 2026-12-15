@@ -116,6 +116,7 @@ import type {
   Risk,
   SubagentDefinition,
   SubagentRunStatus,
+  SubagentStopReason,
   SessionThinkingLevel,
   SubagentThinkingLevel,
   ThinkingLevel,
@@ -614,6 +615,9 @@ export type DelegationRecord = {
   /** True when `TaskStop` asked for this stop, so an aborted run reads as
    * `stopped` rather than `aborted`. */
   stopRequested: boolean;
+  /** Why this run stopped; absent when it finished on its own or failed of its
+   * own accord. Set by the single site that aborts it, before `abort()`. */
+  stopReason?: SubagentStopReason;
   /** System interruption preserves resume eligibility; explicit Stop wins. */
   parentErrorInterrupted?: boolean;
   turns: number;
@@ -659,6 +663,9 @@ function delegationSummary(record: DelegationRecord): Record<string, unknown> {
     ...(record.completedAt ? { completedAt: record.completedAt } : {}),
     ...(record.result?.modelFailures ? { modelFailures: record.result.modelFailures } : {}),
     ...(record.result?.error ? { error: record.result.error } : {}),
+    // A deliberate stop is not an error, so it needs its own field: the status
+    // collapses five causes and the error slot stays empty for all of them.
+    ...(record.stopReason ? { stopReason: record.stopReason } : {}),
     // A delegate that compacted or lost history says so in its lifecycle
     // details, not only in the report text (ADR 0299, decision 4).
     ...(record.result?.contextCompactions
@@ -725,6 +732,17 @@ function formatDelegationHeartbeat(record: DelegationRecord): string {
   if (turns > 0) parts.push(`${turns} turns`);
   if (toolCalls > 0) parts.push(`${toolCalls} tool calls`);
   if (record.lastToolName) parts.push(`last tool ${record.lastToolName}`);
+  // The status alone cannot say who ended a stop, and this line is the only
+  // place the parent model reads it while polling.
+  // Only a run that actually stopped: a settled record can still carry a reason
+  // from an attempt it recovered from, and `running` has not stopped at all.
+  if (
+    record.stopReason &&
+    record.status !== "running" &&
+    record.status !== "completed"
+  ) {
+    parts.push(`stopped by ${record.stopReason}`);
+  }
   return parts.join(", ");
 }
 
@@ -733,7 +751,13 @@ const DELEGATION_RESUME_PROMPT =
 
 /** Join delegation results into one bounded text block for the model. */
 function formatDelegationResults(
-  results: Array<{ delegationId: string; agent: string; status: string; report: string }>,
+  results: Array<{
+    delegationId: string;
+    agent: string;
+    status: string;
+    report: string;
+    stopReason?: string;
+  }>,
   note?: string,
 ): { text: string; includedDelegationIds: Set<string> } {
   const parts: string[] = [];
@@ -741,7 +765,10 @@ function formatDelegationResults(
   let total = 0;
   let omitted = 0;
   for (const result of results) {
-    const block = `## ${result.agent} (${result.delegationId}) — ${result.status}\n${result.report}`;
+    // The status collapses five causes. Naming the one that applies here keeps
+    // the answer in the text the parent model reads, not only in `details`.
+    const reason = result.stopReason ? ` (${result.stopReason})` : "";
+    const block = `## ${result.agent} (${result.delegationId}) — ${result.status}${reason}\n${result.report}`;
     if (total + block.length > MAX_TASKWAIT_RESULT_CHARS) {
       omitted += 1;
       continue;
@@ -5870,10 +5897,11 @@ Do not invent objections or turn speculative risks into blockers. Stop when the 
     );
   }
 
-  /** Abort every running delegation (user Stop, dispose, parent fatal error). */
-  private abortRunningDelegations(parentErrorInterrupted = false): void {
+  /** Abort every running delegation: user Stop, dispose, or a parent failure. */
+  private abortRunningDelegations(reason: SubagentStopReason): void {
     for (const record of this.runningDelegations()) {
-      record.parentErrorInterrupted = parentErrorInterrupted;
+      record.parentErrorInterrupted = reason === "parent-failed";
+      record.stopReason = reason;
       record.abort();
     }
   }
@@ -5904,7 +5932,9 @@ Do not invent objections or turn speculative risks into blockers. Stop when the 
 
   private abortDelegationsFromPreviousTurns(): void {
     for (const record of this.runningDelegations()) {
-      if (record.startedEpoch !== this.turnEpoch) record.abort();
+      if (record.startedEpoch === this.turnEpoch) continue;
+      record.stopReason = "new-turn";
+      record.abort();
     }
   }
 
@@ -5917,7 +5947,9 @@ Do not invent objections or turn speculative risks into blockers. Stop when the 
     this.acceptingSteering = false;
     this.steeringWaitAbort?.abort();
     this.retainPendingSteering();
-    this.abortRunningDelegations(!this.runCancelled && !this.disposed);
+    this.abortRunningDelegations(
+      !this.runCancelled && !this.disposed ? "parent-failed" : "user-turn-stop",
+    );
     this.delegationWaitTargets = undefined;
     this.clearAgentActivity();
   }
@@ -6159,6 +6191,7 @@ Do not invent objections or turn speculative risks into blockers. Stop when the 
         status: record.status,
         report:
           record.result?.report ?? `(${record.status} without a report)`,
+        ...(record.stopReason ? { stopReason: record.stopReason } : {}),
       }));
       const still = this.currentTurnDelegations();
       const heartbeat =
@@ -6294,6 +6327,7 @@ Do not invent objections or turn speculative risks into blockers. Stop when the 
           startedAt: record.startedAt,
           ...(record.completedAt ? { completedAt: record.completedAt } : {}),
           ...(record.result?.error ? { error: record.result.error } : {}),
+          ...(record.stopReason ? { stopReason: record.stopReason } : {}),
           ...(record.result?.scratchReportPath
             ? { scratchReportPath: record.result.scratchReportPath }
             : {}),
@@ -6445,6 +6479,7 @@ Do not invent objections or turn speculative risks into blockers. Stop when the 
       : this.runningDelegations();
     for (const record of targets) {
       record.stopRequested = true;
+      record.stopReason = "user-task-stop";
       record.abort();
     }
     // Cancellation is cooperative: bound the wait so a worker that ignores
@@ -10236,7 +10271,7 @@ Do not invent objections or turn speculative risks into blockers. Stop when the 
     this.steeringWaitAbort?.abort();
     this.extensionRunner?.cancelPending();
     this.resolvePendingAskTools();
-    this.abortRunningDelegations();
+    this.abortRunningDelegations("user-turn-stop");
     this.turnSubagentUsage = undefined;
     this.agent.abort();
     this.providerRetryAbort?.abort();
@@ -10380,7 +10415,7 @@ Do not invent objections or turn speculative risks into blockers. Stop when the 
     this.runCancelled = true;
     this.steeringWaitAbort?.abort();
     this.resolvePendingAskTools();
-    this.abortRunningDelegations();
+    this.abortRunningDelegations("user-dispose");
     this.delegationWaitTargets = undefined;
     this.pathInstructionClaims.clear();
     this.failedHostToolCalls.clear();

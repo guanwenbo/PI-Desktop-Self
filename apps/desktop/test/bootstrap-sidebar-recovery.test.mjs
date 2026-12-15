@@ -48,6 +48,9 @@ test("bootstrap recovers registered project tabs when Chromium state is missing"
     upsertWorkspace: (projects, workspace) => [...projects.filter(p => p.path !== workspace.path), workspace],
     decorateSessions: value => value, isPendingPlan: () => false, latestSessionOutcomes: () => ({}),
     saveSidebarPreferences: sidebar.saveSidebarPreferences,
+    // Bootstrap consults the last-viewed record; this fixture has no sessions,
+    // so the empty draft is the branch under test.
+    readLastViewedSession: () => null, forgetLastViewedSession: () => {},
     preferencesFromState: value => value, rememberProject: () => {},
     switchWorkPanelSession: () => ({}), clearSessionPanes: () => ({}),
   };

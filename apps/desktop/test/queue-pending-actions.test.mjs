@@ -372,7 +372,7 @@ test("an accepted Goal input mirrors the Host's returned mode instead of forcing
     assert.equal(await slice.sendPrompt("Finish the goal", undefined, "session-a"), true);
     await new Promise((resolve) => setImmediate(resolve));
     // The renderer must not write `agent` back: a Goal started from Strategy
-    // returns to Strategy on the Host (ADR 0348). It re-reads the Host instead.
+    // returns to Strategy on the Host (ADR 0350). It re-reads the Host instead.
     assert.equal(invoked.some(([channel]) => channel === IPC.invoke.sessionConfigure), false);
     assert.ok(refreshed >= 1);
   } finally {

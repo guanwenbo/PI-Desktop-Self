@@ -2494,3 +2494,39 @@ fn v24_model_discovery_upgrade_preserves_rows_and_reopens() {
         models
     );
 }
+
+#[test]
+fn boot_marks_a_running_turn_interrupted_not_aborted() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("pi.sqlite");
+    {
+        let db = Database::open(&path).unwrap();
+        db.conn()
+            .execute(
+                "INSERT INTO sessions (id, created_at, updated_at)
+                     VALUES ('boot-session', 1, 1)",
+                [],
+            )
+            .unwrap();
+        db.conn()
+            .execute(
+                "INSERT INTO turns (id, session_id, started_at)
+                     VALUES ('boot-turn', 'boot-session', 1)",
+                [],
+            )
+            .unwrap();
+    }
+    let db = Database::open(&path).unwrap();
+    let (status, error_code): (String, Option<String>) = db
+        .conn()
+        .query_row(
+            "SELECT status, error_code FROM turns WHERE id = 'boot-turn'",
+            [],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .unwrap();
+    // A user Stop writes TURN_ABORTED. A restart must stay distinguishable, or
+    // nothing can later decide whether the interrupted work may be resumed.
+    assert_eq!(status, "interrupted");
+    assert_eq!(error_code.as_deref(), Some("TURN_INTERRUPTED_BY_RESTART"));
+}

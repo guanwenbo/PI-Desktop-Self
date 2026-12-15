@@ -20668,3 +20668,33 @@ session data is used.
 #### E2E-ISSUE-1926-scratch-prefix
 
 Build two actual runtimes with identical configuration and different scratch directories. Their leading runtime system sections match; each trailing context retains its own path. Check PowerShell/POSIX guidance and custom system prompt behavior. Coverage: runtime.test.ts. No paid provider requests or cache-hit claims.
+
+#### E2E-AUTO-RESUME-recovery-card
+
+Drive the launch's decision through `session-auto-resume.test.mjs` against a
+fake host and a fake prompt path. The default policy offers the interrupted
+sessions and starts nothing; a stored `resume` policy starts them with a
+recorded `autoResume` origin; a session the card never listed cannot be
+started; dismissing remembers the sessions so the next launch stays quiet; a
+previous run that died inside its settle window applies the unsettled policy;
+and an unreadable policy document falls back to `ask`. Reading the policy must
+not rotate the run marker. No provider request and no real session data.
+
+`session-resume-card-user-path.test.mjs` then renders the card itself in
+Electron against a stubbed bridge: an idle launch shows nothing, the offer lists
+titles with every row selected, unchecking one changes the action to the count
+it will start, starting reports progress on the same list and cannot be closed
+mid-run, the report shows one outcome per row (with the failure's reason) and
+retires the primary action, closing or refusing reaches main exactly once, an
+over-limit offer collapses to all-or-nothing, and an unsettled launch explains
+the crash-loop guard.
+
+#### E2E-SESSION-restore-last-viewed
+
+Boot the bundled renderer store in `session-restore-bootstrap.test.mjs` with a
+synthetic `localStorage`. A recorded session id reopens that transcript on the
+next bootstrap; a recorded id whose session no longer exists opens the empty
+draft; a first launch records nothing; selecting another session changes what
+the next launch restores; and an oversized record reads as absent instead of
+failing the launch. A live host plan still owns the first paint. No provider
+request.

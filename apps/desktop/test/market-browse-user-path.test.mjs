@@ -52,6 +52,8 @@ const catalog = Array.from({ length: 60 }, (_, i) => ({
 }));
 const labels = { writing: { en: "Writing", "zh-CN": "写作与文档" }, tools: { en: "Tools", "zh-CN": "工具" } };
 const browseCalls = [];
+/** Pages that carried an injected failure, for failure messages. */
+const failedPages = [];
 let hold = null;
 let failNext = null;
 function answer(input) {
@@ -79,7 +81,7 @@ window.piDesktop = { platform: "darwin", channels: IPC,
     if (channel === IPC.invoke.marketBrowse) {
       browseCalls.push(JSON.parse(JSON.stringify(input)));
       if (hold && hold.match(input)) { const gate = hold; hold = null; await gate.promise; }
-      if (failNext && failNext(input)) { failNext = null; return { ok: false, error: { code: "PLUGIN_NETWORK", message: "center unreachable" } }; }
+      if (failNext && failNext(input)) { failNext = null; failedPages.push({ sort: input.sort, page: input.page }); return { ok: false, error: { code: "PLUGIN_NETWORK", message: "center unreachable" } }; }
       data = answer(input);
     } else if (channel === IPC.invoke.listProjects) data = { projects: [] };
     else if (channel === IPC.invoke.marketCheckUpdates) data = { updates: [], plugins: [] };
@@ -165,17 +167,36 @@ window.marketProbe = async () => {
   await frame();
   check(popularRun(), "a stale next page joined the new list: " + cards().slice(0, 30).join(","));
 
-  // A failed page pauses automatic loading until the user retries.
-  failNext = (c) => c.sort === "popular" && c.page === 2;
+  // A failed page pauses automatic loading until the user retries. The popular
+  // generation above has finished legitimately: it holds every page, so there
+  // is no next page and the control renders nothing at all — nothing is left
+  // there to fail. Arm the failure against a NEW generation instead: switching
+  // sort forces a fresh first page, and the page after it is the only request
+  // left that can carry the failure.
+  const nameFirstPages = () =>
+    browseCalls.filter((c) => c.sort === "name" && c.page === 1).length;
+  const nameFirstPagesBefore = nameFirstPages();
+  failNext = (c) => c.sort === "name" && c.page > 1;
+  await click(byText(".plugins-sort-btn", label("sortName")), "name sort missing");
+  await until(() => nameFirstPages() > nameFirstPagesBefore, "name page one not re-requested");
   await scrollEnd();
   const retry = () => byText(".plugins-load-more button", label("loadMoreRetry"));
-  await until(() => retry(), "retry did not appear");
+  await until(
+    () => retry(),
+    "retry did not appear; calls=" + JSON.stringify(browseCalls.slice(-3)) +
+      " failed=" + JSON.stringify(failedPages),
+  );
   const before = browseCalls.length;
   await scrollEnd();
   await new Promise((r) => setTimeout(r, 100));
   check(browseCalls.length === before, "a failed page must not be retried on its own");
   await click(retry(), "retry unavailable");
-  await until(() => cards().length >= 48, "retry did not load the page");
+  // Bind the retry to the page it is supposed to load: the count alone would
+  // pass on any appended page.
+  await until(
+    () => cards().length >= 48 && lastCall().sort === "name" && lastCall().page === 2,
+    "retry did not load name page two; calls=" + JSON.stringify(browseCalls.slice(-3)),
+  );
 
   await click(byText(".plugins-sort-btn", label("sortRecommended")), "recommended missing");
   const writing = [...document.querySelectorAll(".plugins-filter")].find((n) => n.textContent.startsWith("Writing"));

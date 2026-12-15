@@ -2,6 +2,16 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const ptBREntries: ChangelogEntry[] = [
   {
+    version: "0.31.0",
+    date: "2026-12-14",
+    highlights: [
+      "Reiniciar não esquece mais o que você estava fazendo: se uma sessão ainda trabalhava quando o app fechou, a próxima abertura oferece continuá-la, com todas as sessões interrompidas selecionadas e uma linha de resultado por sessão assim que os turnos começam.",
+      "Uma sessão continuada abre um turno novo que conta o que aconteceu e pede ao modelo que verifique se uma chamada de ferramenta interrompida realmente teve efeito antes de repeti-la, para não refazer uma escrita já aplicada. A mensagem continuada é marcada, então nunca é lida como algo que você digitou.",
+      "Em Configurações → Comportamento do agente você decide o que um reinício faz — perguntar, continuar sozinho ou deixar como está — separadamente para um reinício normal e para um após encerramento inesperado.",
+      "Reabrir restaura a sessão que você estava vendo em vez de um rascunho vazio; na primeira abertura, ou se essa sessão foi apagada, ainda começa vazio.",
+    ],
+  },
+  {
     version: "0.30.0",
     date: "2026-12-11",
     highlights: [

@@ -86,7 +86,7 @@ export function createQueueSlice({
     if (!current || current.mode !== "goal") return;
     // The Host already returned the session to its Agent-level mode when it
     // accepted the Goal input: plain Agent, or Strategy when the Goal started
-    // from Strategy (ADR 0348). Mirror the Host instead of writing `agent`
+    // from Strategy (ADR 0350). Mirror the Host instead of writing `agent`
     // back, which would drop the remembered Strategy mode.
     void (async () => {
       let applied: Mode | undefined;

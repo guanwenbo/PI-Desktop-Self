@@ -688,11 +688,17 @@ const { delegation } = await pi.delegations.get({
 
 A `Task` delegation runs inside the agent runtime; its own tool calls never reach
 the parent session's transcript, so the four `Task` snapshot rows are all the
-history a delegate leaves behind. These two calls read the runtime's own
 registry instead: `delegationId`, `agent`, `modelId`, `thinkingLevel`, `status`,
-`startedAt`, `completedAt`, `turns`, `toolCalls`, `lastToolName`, `resumedFrom`
-and `error`, with `get` adding the newest steps
+`stopReason`, `startedAt`, `completedAt`, `turns`, `toolCalls`, `lastToolName`,
+`resumedFrom` and `error`, with `get` adding the newest steps
 (`{ toolCallId, toolName, phase: "start" | "end", at, durationMs?, status? }`).
+
+`stopReason` appears only on a run that something stopped rather than one that
+finished or failed on its own: `user-task-stop`, `user-turn-stop`,
+`user-dispose`, `new-turn`, or `parent-failed`. `status` deliberately does not
+carry this, because `stopped` covers both the `TaskStop` tool and the desktop
+Stop button, and `aborted` covers a turn Stop, a dispose, a superseding turn,
+and a parent turn that died.
 
 Constraints that are part of the contract:
 

@@ -20,6 +20,14 @@ use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
 use anyhow::{bail, Context, Result};
+use futures_util::stream::{self, StreamExt};
+
+/// How many objects one run moves at once. Every upload holds its file in
+/// memory and the scan already caps one file at 48 MiB, so this trades
+/// throughput against the worst-case resident set: a first push of a large
+/// project used to open one connection at a time, which made a few thousand
+/// files take longer than any user would wait.
+const TRANSFER_CONCURRENCY: usize = 4;
 
 use super::plan::{plan, ChangeKind, PlanReport, DIRECTION_CONFLICT};
 use super::remote::{ManifestEntry, Store, WorkspaceManifest};
@@ -138,15 +146,28 @@ pub(crate) async fn run(request: RunRequest<'_>) -> Result<RunOutcome> {
         limits: request.limits,
     };
 
+    /// One file to publish. `Copy` keeps the local bytes under a conflict-copy
+    /// path while the remote keeps the original.
+    enum Upload {
+        Same,
+        Copy { record_as: String },
+    }
+
+    // Decide every transfer first, then run them. Each transfer touches its own
+    // path — planning produced one change per path — so they are independent.
+    // Only the order the results are recorded in has to stay deterministic,
+    // which is what the index is for; recording therefore happens in plan
+    // order, so the reported lists and the ledger never depend on which
+    // transfer happened to finish first.
+    let mut uploads: Vec<(String, Upload)> = Vec::new();
+    let mut downloads: Vec<(String, ManifestEntry)> = Vec::new();
+
     for change in &report.changes {
         let path = change.rel_path.as_str();
         match change.kind {
             ChangeKind::LocalAdded | ChangeKind::LocalModified => {
                 if request.direction == Direction::Push {
-                    let entry = context.upload(path).await?;
-                    outcome.ledger_upsert(path, &entry, project_root);
-                    files.insert(path.to_string(), entry);
-                    outcome.pushed.push(path.to_string());
+                    uploads.push((path.to_string(), Upload::Same));
                 }
             }
             ChangeKind::LocalDeleted => {
@@ -159,7 +180,7 @@ pub(crate) async fn run(request: RunRequest<'_>) -> Result<RunOutcome> {
             ChangeKind::RemoteAdded | ChangeKind::RemoteModified => {
                 if request.direction == Direction::Pull {
                     if let Some(entry) = files.get(path).cloned() {
-                        outcome.pull(&context, path, &entry).await?;
+                        downloads.push((path.to_string(), entry));
                     }
                 }
             }
@@ -176,10 +197,7 @@ pub(crate) async fn run(request: RunRequest<'_>) -> Result<RunOutcome> {
                 match decisions.get(path).copied() {
                     Some(ResolutionAction::UseLocal) => {
                         if project_root.join(path).is_file() {
-                            let entry = context.upload(path).await?;
-                            outcome.ledger_upsert(path, &entry, project_root);
-                            files.insert(path.to_string(), entry);
-                            outcome.pushed.push(path.to_string());
+                            uploads.push((path.to_string(), Upload::Same));
                         } else if files.remove(path).is_some() {
                             outcome.ledger_remove(path);
                             outcome.removed_remote.push(path.to_string());
@@ -187,7 +205,7 @@ pub(crate) async fn run(request: RunRequest<'_>) -> Result<RunOutcome> {
                     }
                     Some(ResolutionAction::UseRemote) => {
                         match files.get(path).cloned() {
-                            Some(entry) => outcome.pull(&context, path, &entry).await?,
+                            Some(entry) => downloads.push((path.to_string(), entry)),
                             None => {
                                 quarantine(project_root, &quarantine_base, path)?;
                                 outcome.ledger_remove(path);
@@ -199,12 +217,14 @@ pub(crate) async fn run(request: RunRequest<'_>) -> Result<RunOutcome> {
                         // The local bytes move to a copy, and the remote keeps
                         // the original path, so neither side loses content.
                         let copy = conflict_copy_path(path, request.device_id);
-                        let entry = context.upload(path).await?;
-                        outcome.ledger_upsert(&copy, &entry, project_root);
-                        files.insert(copy.clone(), entry);
-                        outcome.conflict_copies.push(copy);
+                        uploads.push((
+                            path.to_string(),
+                            Upload::Copy {
+                                record_as: copy,
+                            },
+                        ));
                         if let Some(remote_entry) = files.get(path).cloned() {
-                            outcome.pull(&context, path, &remote_entry).await?;
+                            downloads.push((path.to_string(), remote_entry));
                         }
                     }
                     None => bail!(
@@ -212,6 +232,69 @@ pub(crate) async fn run(request: RunRequest<'_>) -> Result<RunOutcome> {
                     ),
                 }
             }
+        }
+    }
+
+    // A run is all-or-nothing at the manifest, not at the objects: whatever was
+    // published stays published (objects are immutable and content addressed),
+    // and the manifest is only replaced once every transfer succeeded.
+    if !uploads.is_empty() {
+        // Build the futures before polling them: the borrow has to live in the
+        // async blocks themselves, otherwise the spawned request task cannot
+        // prove it is `Send`.
+        let vault = &context;
+        let mut pending = Vec::with_capacity(uploads.len());
+        for (index, (source, _)) in uploads.iter().enumerate() {
+            pending.push(async move { (index, vault.upload(source).await) });
+        }
+        let mut results = stream::iter(pending)
+            .buffer_unordered(TRANSFER_CONCURRENCY)
+            .collect::<Vec<_>>()
+            .await;
+        results.sort_by_key(|(index, _)| *index);
+        for (index, entry) in results {
+            let entry = entry?;
+            let (source, kind) = &uploads[index];
+            match kind {
+                Upload::Same => {
+                    outcome.ledger_upsert(source, &entry, project_root);
+                    files.insert(source.clone(), entry);
+                    outcome.pushed.push(source.clone());
+                }
+                Upload::Copy { record_as } => {
+                    outcome.ledger_upsert(record_as, &entry, project_root);
+                    files.insert(record_as.clone(), entry);
+                    outcome.conflict_copies.push(record_as.clone());
+                }
+            }
+        }
+    }
+
+    if !downloads.is_empty() {
+        let mut pending = Vec::with_capacity(downloads.len());
+        for (index, (path, entry)) in downloads.iter().enumerate() {
+            pending.push(async move {
+                let written = async {
+                    let bytes = context
+                        .store
+                        .get_object(context.key, context.vault_id, context.root_id, entry)
+                        .await?;
+                    write_atomic(&project_root.join(path), &bytes)
+                }
+                .await;
+                (index, written)
+            });
+        }
+        let mut results = stream::iter(pending)
+            .buffer_unordered(TRANSFER_CONCURRENCY)
+            .collect::<Vec<_>>()
+            .await;
+        results.sort_by_key(|(index, _)| *index);
+        for (index, written) in results {
+            written?;
+            let (path, entry) = &downloads[index];
+            outcome.ledger_upsert(path, entry, project_root);
+            outcome.pulled.push(path.clone());
         }
     }
 
@@ -295,22 +378,6 @@ impl OutcomeBuilder {
         self.updates.push(LedgerUpdate::Remove {
             rel_path: rel_path.to_string(),
         });
-    }
-
-    async fn pull(
-        &mut self,
-        context: &SideContext<'_>,
-        rel_path: &str,
-        entry: &ManifestEntry,
-    ) -> Result<()> {
-        let bytes = context
-            .store
-            .get_object(context.key, context.vault_id, context.root_id, entry)
-            .await?;
-        write_atomic(&context.project_root.join(rel_path), &bytes)?;
-        self.ledger_upsert(rel_path, entry, context.project_root);
-        self.pulled.push(rel_path.to_string());
-        Ok(())
     }
 
     fn finish(self, direction: Direction, revision: u64, quarantine_dir: String) -> RunOutcome {

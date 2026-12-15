@@ -50,7 +50,12 @@ click(document.querySelector('[aria-label="' + i18n.t("settings.setImageModel") 
 click(advanced());
 assert(row().textContent.includes(i18n.t("settings.imageModelSelected")), "Collapsed row must disclose the image role");
 const provider = { id: "fixture", models: bindings };
-assert(composerModelsForProvider(provider, [], selected.map(modelId => ({ providerId: provider.id, modelId }))).length === 0, "Saved marking must exclude chat");
+const marked = selected.map(modelId => ({ providerId: provider.id, modelId }));
+// A dual-capability model the user marked for image generation keeps its chat
+// eligibility (#2253); only a pure image endpoint is excluded.
+assert(composerModelsForProvider(provider, [], marked).length === 1, "A text-capable marked model must stay in chat");
+const imageOnly = { id: "fixture-image", models: [{ id: "gpt-image-1", contextWindow: 0, maxTokens: 0, thinkingLevels: [] }] };
+assert(composerModelsForProvider(imageOnly, [], [{ providerId: imageOnly.id, modelId: "gpt-image-1" }]).length === 0, "An image-only endpoint must stay out of chat");
 click(advanced());
 click(document.querySelector('input[aria-label="' + i18n.t("settings.imageModelSelected") + '"]'));
 assert(!row().textContent.includes(i18n.t("settings.imageModelSelected")), "Unmark must remove the badge");
