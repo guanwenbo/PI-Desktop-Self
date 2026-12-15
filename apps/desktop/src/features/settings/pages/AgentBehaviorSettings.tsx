@@ -35,6 +35,7 @@ export function AgentBehaviorSettings({
             onChange={(value) => void saveSettings({ defaultMode: value })}
             options={[
               { value: "agent", label: t("settings.modeAgent") },
+              { value: "strategy", label: t("settings.modeStrategy") },
               { value: "plan", label: t("settings.modePlan") },
               { value: "goal", label: t("settings.modeGoal") },
             ]}

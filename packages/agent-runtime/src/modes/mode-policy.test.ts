@@ -57,8 +57,9 @@ describe("modePolicyLevel", () => {
     expect(modePolicyLevel({ modeId: "agent", definition: builtin("agent") })).toBe("agent");
   });
 
-  it("maps builtins without a definition: agent → agent, plan and goal → contract", () => {
+  it("maps builtins without a definition: agent and strategy → agent, plan and goal → contract", () => {
     expect(modePolicyLevel({ modeId: "agent" })).toBe("agent");
+    expect(modePolicyLevel({ modeId: "strategy" })).toBe("agent");
     expect(modePolicyLevel({ modeId: "plan" })).toBe("contract");
     expect(modePolicyLevel({ modeId: "goal" })).toBe("contract");
   });
@@ -77,8 +78,9 @@ describe("modePolicyLevel", () => {
 });
 
 describe("offersAgentModeOnlyTools", () => {
-  it("is limited to the builtin Agent mode id", () => {
+  it("covers the builtin Agent-level modes (agent and strategy)", () => {
     expect(offersAgentModeOnlyTools("agent")).toBe(true);
+    expect(offersAgentModeOnlyTools("strategy")).toBe(true);
     for (const id of ["plan", "goal", "review-fix", "builder"]) expect(offersAgentModeOnlyTools(id)).toBe(false);
   });
 });

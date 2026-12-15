@@ -38,8 +38,8 @@ const legacyModeKey = ["mode", "Chat"].join("");
 const legacyModeCommand = ["builtin.mode", "chat"].join(".");
 const legacyModeLiteral = ["mode:", '"chat"'].join(" ");
 
-test("renderer exposes Agent, Plan, and Goal as the only operating modes", () => {
-  assert.match(composerSource, /MODE_CYCLE: readonly Mode\[\] = \["agent", "plan", "goal"\]/);
+test("renderer exposes Agent, Strategy, Plan, and Goal as the only operating modes", () => {
+  assert.match(composerSource, /MODE_CYCLE: readonly Mode\[\] = \["agent", "strategy", "plan", "goal"\]/);
   assert.match(composerSource, /settings\.modePlan/);
   assert.match(composerSource, /settings\.modeGoal/);
   assert.match(composerSource, /IconListChecks/);

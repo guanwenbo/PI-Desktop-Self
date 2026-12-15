@@ -595,14 +595,16 @@ pub fn prepare_session_mode(
 ) -> Result<PreparedMode> {
     let mode = crate::sessions::normalize_mode(Some(requested));
     let snapshot = match snapshot_value.filter(|value| !value.is_null()) {
-        Some(_) if matches!(mode.as_str(), "agent" | "plan") => None,
+        Some(_) if matches!(mode.as_str(), "agent" | "plan" | "strategy") => None,
         Some(value) => Some(snapshot::validate(value, &mode)?),
         None if crate::sessions::is_builtin_mode(&mode) => None,
         None => return Err(mode_error("MODE_SNAPSHOT_REQUIRED")),
     };
     let mut pause = None;
     if let Some(run) = repository::open_run(db.conn(), session_id)? {
-        if run.mode_id != mode && !(run.mode_id == GOAL_MODE_ID && mode == "agent") {
+        if run.mode_id != mode
+            && !(run.mode_id == GOAL_MODE_ID && (mode == "agent" || mode == "strategy"))
+        {
             if snapshot
                 .as_ref()
                 .is_some_and(|snapshot| snapshot.definition.is_staged())

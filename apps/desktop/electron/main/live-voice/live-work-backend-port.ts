@@ -103,7 +103,8 @@ export async function listLiveWorkSessions(input: {
     title: session.title,
     ...(session.workspaceLabel ? { workspaceLabel: session.workspaceLabel } : {}),
     ...(session.hostLabel ? { hostLabel: session.hostLabel } : {}),
-    mode: session.mode,
+    // Live work speaks the three-mode vocabulary; strategy is Agent-level.
+    mode: session.mode === "plan" || session.mode === "goal" ? session.mode : "agent",
     permissionMode: session.permissionMode,
     activeTurnId: session.activeTurnId,
     status: session.status,

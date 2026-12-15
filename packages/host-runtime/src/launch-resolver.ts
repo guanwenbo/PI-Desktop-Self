@@ -366,13 +366,87 @@ export function createHeadlessLaunchResolver(options: HeadlessLaunchResolverOpti
 
     const sessionMode = typeof session.mode === "string" ? session.mode : undefined;
     const defaultMode = typeof settings.defaultMode === "string" ? settings.defaultMode : undefined;
+    const mode = normalizeMode(overrides.mode ?? sessionMode ?? defaultMode ?? "agent");
+    // Strategy mode only: resolve the reference model the run may consult. A
+    // headless host cannot sign in a vendor account, so only API-key or keyless
+    // rows resolve; every refusal warns and leaves the mode as plain Agent.
+    let strategyReference: RuntimeProviderConfig | undefined;
+    if (mode === "strategy") {
+      const referenceSettings = settings.strategyReference as
+        | { providerId?: unknown; modelId?: unknown }
+        | null
+        | undefined;
+      const referenceProviderId =
+        typeof referenceSettings?.providerId === "string" ? referenceSettings.providerId : "";
+      const referenceModelId =
+        typeof referenceSettings?.modelId === "string" ? referenceSettings.modelId : "";
+      if (referenceProviderId && referenceModelId) {
+        const referenceRow = providers.providers.find(
+          (item) => item.id === referenceProviderId && item.enabled !== false,
+        );
+        if (!referenceRow) {
+          log("warn", "strategy reference provider is missing or disabled", {
+            sessionId,
+            providerId: referenceProviderId,
+            modelId: referenceModelId,
+          });
+        } else if (referenceRow.authKind === OAUTH_AUTH_KIND) {
+          log("warn", "strategy reference provider needs a vendor account a headless host cannot sign", {
+            sessionId,
+            providerId: referenceProviderId,
+            modelId: referenceModelId,
+          });
+        } else {
+          try {
+            const referenceSecret =
+              referenceRow.authKind === "none" ? undefined : await getSecret(referenceRow.id);
+            if (!referenceSecret && referenceRow.authKind !== "none") {
+              log("warn", "strategy reference provider has no stored credential", {
+                sessionId,
+                providerId: referenceProviderId,
+                modelId: referenceModelId,
+              });
+            } else {
+              const effective = effectiveModelConfig(referenceRow, referenceModelId, referenceRow.baseUrl);
+              strategyReference = {
+                id: referenceRow.id,
+                name: referenceRow.name,
+                ...(referenceRow.vendorKey ? { vendorKey: referenceRow.vendorKey } : {}),
+                ...(referenceRow.baseUrl ? { baseUrl: referenceRow.baseUrl } : {}),
+                modelId: referenceModelId,
+                apiKey: referenceSecret || "",
+                ...(referenceRow.authKind ? { authKind: referenceRow.authKind } : {}),
+                ...(referenceRow.apiStyle ? { apiStyle: referenceRow.apiStyle } : {}),
+                ...optionalProviderHeaders(referenceRow.headers),
+                supportsReasoning: effective.capabilities.supportsReasoning,
+                supportedThinkingLevels: [...effective.capabilities.supportedThinkingLevels],
+                modelConfig: effective.modelConfig,
+              };
+            }
+          } catch (error) {
+            log("warn", "strategy reference model could not be resolved", {
+              sessionId,
+              providerId: referenceProviderId,
+              modelId: referenceModelId,
+              error: String(error),
+            });
+          }
+        }
+      }
+    }
     return {
       providerId: provider.id,
       modelId,
       projectPath,
       sidecarParams: {
         sessionId,
-        mode: normalizeMode(overrides.mode ?? sessionMode ?? defaultMode ?? "agent"),
+        mode,
+        ...(strategyReference
+          ? {
+              strategyReference,
+              strategyConsultLog: join(dataDir, "logs", "moa-consult.jsonl"),
+            }
+          : {}),
         ...(overrides.turnId ? { turnId: overrides.turnId } : {}),
         thinkingLevel,
         infiniteProviderRetry: settings.infiniteProviderRetry === true,

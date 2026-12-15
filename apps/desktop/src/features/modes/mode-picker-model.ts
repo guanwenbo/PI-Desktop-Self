@@ -10,7 +10,7 @@ import { MODE_CYCLE, MODE_LABEL_KEYS } from "../chat/composer/model";
  * diagnostic so the user can see why.
  */
 export function isBuiltinMode(mode: Mode): mode is BuiltinMode {
-  return mode === "agent" || mode === "plan" || mode === "goal";
+  return mode === "agent" || mode === "strategy" || mode === "plan" || mode === "goal";
 }
 
 export type UserModePickerEntry = {

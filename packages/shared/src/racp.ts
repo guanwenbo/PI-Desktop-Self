@@ -45,9 +45,9 @@ export const RACP_PERMISSION_MODES = ["ask", "accept-edits", "auto"] as const;
 export type RacpPermissionMode = (typeof RACP_PERMISSION_MODES)[number];
 export const RacpPermissionModeSchema = Type.Union([Type.Literal("ask"), Type.Literal("accept-edits"), Type.Literal("auto")]);
 
-export const RACP_SESSION_MODES = ["agent", "plan", "goal"] as const;
+export const RACP_SESSION_MODES = ["agent", "strategy", "plan", "goal"] as const;
 export type RacpSessionMode = (typeof RACP_SESSION_MODES)[number];
-export const RacpSessionModeSchema = Type.Union([Type.Literal("agent"), Type.Literal("plan"), Type.Literal("goal")]);
+export const RacpSessionModeSchema = Type.Union([Type.Literal("agent"), Type.Literal("strategy"), Type.Literal("plan"), Type.Literal("goal")]);
 
 export const RACP_SESSION_STATUSES = [
   "idle",

@@ -428,3 +428,4 @@ git history.
 | task-thinking-override | [Per-delegation thinking override on Task](task-thinking-override.md) | Accepted |
 | 0348 | [A restart offers to resume what it interrupted](0348-restart-resume-offer.md) | Accepted for implementation |
 | 0349 | [One session read model, with versioned projections](0349-session-read-model-and-projections.md) | Accepted for the host half; the renderer port waits for its first consumer |
+| 0350 | [Strategy mode adds adaptive second-opinion consultation to Agent](0350-strategy-mode-adaptive-consultation.md) | Accepted for implementation |

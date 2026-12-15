@@ -34,6 +34,7 @@ import {
 } from "./image-generation-default";
 import { copyProviderConfiguration, type ProviderCopyDraft } from "./provider-copy";
 import { ImageGenerationModelRow } from "./ImageGenerationModelRow";
+import { SettingsMenuSelect } from "./SettingsMenuSelect";
 import { OAuthLoginDialog } from "./OAuthLoginDialog";
 import { ProviderSetupDialog } from "./ProviderSetupDialog";
 import { ServiceList } from "./ServiceList";
@@ -125,6 +126,7 @@ export function ModelConfigPage() {
   const rowBusy = useRowBusy();
   const testingRows = useRowBusy();
   const [changingImageModel, setChangingImageModel] = useState(false);
+  const [changingStrategyReference, setChangingStrategyReference] = useState(false);
   const [refreshingCatalog, setRefreshingCatalog] = useState(false);
   const [catalogStatus, setCatalogStatus] = useState<CatalogStatus | null>(null);
   const [importOpen, setImportOpen] = useState(false);
@@ -329,6 +331,54 @@ export function ModelConfigPage() {
       setChangingImageModel(false);
     }
   };
+
+  const setStrategyReference = async (value: string) => {
+    if (changingStrategyReference) return;
+    const separator = value.indexOf("\u0000");
+    const strategyReference =
+      separator < 0
+        ? null
+        : { providerId: value.slice(0, separator), modelId: value.slice(separator + 1) };
+    setChangingStrategyReference(true);
+    try {
+      const current = await api.getSettings();
+      const nextSettings = { ...current, strategyReference };
+      await api.setSettings(nextSettings);
+      useAppStore.setState({ settings: nextSettings });
+    } catch (error) {
+      // Keep the previous value visible and tell the user why the pick failed
+      // instead of an unhandled rejection with the select silently snapping back.
+      showToast(error instanceof Error ? error.message : String(error), {
+        variant: "error",
+      });
+    } finally {
+      setChangingStrategyReference(false);
+    }
+  };
+
+  const strategyReferenceOptions = useMemo(
+    () => chatModelOptions(
+      providers.filter(
+        (provider) =>
+          provider.enabled !== false &&
+          (provider.hasSecret || provider.hasOauth === true || provider.authKind === "none"),
+      ),
+      imageGenerationCandidates,
+      providerModels,
+    ).map(({ provider, modelId }) => {
+      const binding = provider.models?.find((model) => model.id === modelId);
+      const discovered = providerModels?.[provider.id]?.find((model) => sameWireId(model.modelId, modelId));
+      const modelName = binding?.alias?.trim() || discovered?.displayName?.trim() || modelId;
+      return {
+        id: `${provider.id}\u0000${modelId}`,
+        label: `${provider.name} · ${modelName}`,
+      };
+    }),
+    [providers, imageGenerationCandidates, providerModels],
+  );
+  const strategyReferenceValue = settings.strategyReference
+    ? `${settings.strategyReference.providerId}\u0000${settings.strategyReference.modelId}`
+    : "";
 
   const toggleEnabled = async (provider: ProviderPublic) => {
     if (!rowBusy.begin(provider.id)) return;
@@ -582,6 +632,38 @@ export function ModelConfigPage() {
         }}
         statusRevision={jevStatusRevision}
       />
+
+      {strategyReferenceOptions.length > 0 || strategyReferenceValue !== "" ? (
+        <section className="settings-card-block">
+          <div className="settings-panel model-default-panel">
+            <div className="settings-row model-default-row">
+              <div className="settings-row-copy model-default-copy">
+                <div className="settings-row-title model-default-label">
+                  {t("settings.strategyReference")}
+                </div>
+                <div className="settings-row-detail model-default-value">
+                  {t("settings.strategyReferenceDesc")}
+                </div>
+              </div>
+              <SettingsMenuSelect
+                label={t("settings.strategyReference")}
+                value={strategyReferenceValue}
+                onChange={(value) => void setStrategyReference(value)}
+                options={[
+                  { id: "", label: t("settings.strategyReferenceNone") },
+                  // A stored reference whose provider/model is no longer offered
+                  // stays visible under its own id instead of silently reading as
+                  // "None" while the setting still holds it.
+                  ...(strategyReferenceValue !== "" && !strategyReferenceOptions.some((option) => option.id === strategyReferenceValue)
+                    ? [{ id: strategyReferenceValue, label: t("settings.strategyReferenceUnavailable", { label: strategyReferenceValue.replace("\u0000", " · ") }) }]
+                    : []),
+                  ...strategyReferenceOptions,
+                ]}
+              />
+            </div>
+          </div>
+        </section>
+      ) : null}
 
       {imageGenerationCandidates.length > 0 ? (
         <section className="settings-card-block">

@@ -21,7 +21,7 @@ mod model_system;
 mod usage;
 pub use usage::{record_usage, session_usage_cost};
 
-pub const MODES: [&str; 3] = ["plan", "goal", "agent"];
+pub const MODES: [&str; 4] = ["plan", "goal", "agent", "strategy"];
 
 /// Maximum number of Unicode scalar values accepted for a user-defined title.
 pub const MAX_SESSION_TITLE_CHARS: usize = 80;
@@ -58,6 +58,7 @@ pub fn normalize_builtin_mode(mode: Option<&str>) -> String {
     match mode {
         Some("plan") | Some("chat") => "plan".into(),
         Some("goal") => "goal".into(),
+        Some("strategy") => "strategy".into(),
         _ => "agent".into(),
     }
 }
@@ -1622,6 +1623,44 @@ pub fn session_permission_mode(db: &Database, id: &str) -> Result<Option<String>
         .optional()?)
 }
 
+/// The Agent-level builtin mode a session was in before a contract mode
+/// (Plan/Goal) took it, e.g. `strategy`. Stored in `kv` so the return path can
+/// restore it instead of always dropping to plain `agent`.
+const MODE_RETURN_NS: &str = "sessionModeReturn";
+
+pub fn remember_agent_mode(conn: &rusqlite::Connection, session_id: &str) -> Result<()> {
+    conn.execute(
+        "INSERT INTO kv (ns, key, value_json, updated_at) VALUES (?1, ?2, '\"strategy\"', ?3)
+         ON CONFLICT(ns, key) DO UPDATE SET value_json = excluded.value_json, updated_at = excluded.updated_at",
+        params![MODE_RETURN_NS, session_id, now_ms()],
+    )?;
+    Ok(())
+}
+
+pub fn forget_agent_mode(conn: &rusqlite::Connection, session_id: &str) -> Result<()> {
+    conn.execute(
+        "DELETE FROM kv WHERE ns = ?1 AND key = ?2",
+        params![MODE_RETURN_NS, session_id],
+    )?;
+    Ok(())
+}
+
+/// Returns the remembered Agent-level mode and clears it in one step.
+pub fn take_agent_mode(conn: &rusqlite::Connection, session_id: &str) -> Result<Option<String>> {
+    let remembered = peek_agent_mode(conn, session_id)?;
+    forget_agent_mode(conn, session_id)?;
+    Ok(remembered)
+}
+
+/// Returns the remembered Agent-level mode without clearing it.
+pub fn peek_agent_mode(conn: &rusqlite::Connection, session_id: &str) -> Result<Option<String>> {
+    let raw: Option<String> = conn
+        .prepare_cached("SELECT value_json FROM kv WHERE ns = ?1 AND key = ?2")?
+        .query_row(params![MODE_RETURN_NS, session_id], |row| row.get(0))
+        .optional()?;
+    Ok(raw.and_then(|text| serde_json::from_str::<String>(&text).ok()))
+}
+
 /// Resolve the durable operating mode for authorization. Unknown sessions
 /// return None so callers can fail closed instead of trusting sidecar input.
 pub fn session_mode(db: &Database, id: &str) -> Result<Option<String>> {
@@ -2106,8 +2145,27 @@ pub fn configure_session_with_mode_snapshot(
         thinking_level,
         permission_mode,
     )?;
-    let changed = db
-        .conn()
+    // Leaving the Agent-level `strategy` mode for any contract mode (builtin
+    // Plan/Goal or a user-defined one) keeps track of it to resume when the
+    // contract mode returns, instead of always dropping to plain `agent`. The
+    // memory and the mode update commit or roll back together.
+    let tx = db.conn().unchecked_transaction()?;
+    let previous = tx
+        .prepare_cached("SELECT mode FROM sessions WHERE id = ?1")?
+        .query_row(params![id], |row| row.get::<_, String>(0))
+        .optional()?;
+    if let Some(previous) = previous {
+        // Only a contract-level target keeps (or creates) the memory; moving to
+        // any Agent-level mode — builtin or user-defined — clears it.
+        if crate::mode_runs::is_contract_mode(&tx, &mode, mode_snapshot_hash) {
+            if previous == "strategy" {
+                remember_agent_mode(&tx, id)?;
+            }
+        } else {
+            forget_agent_mode(&tx, id)?;
+        }
+    }
+    let changed = tx
         .prepare_cached(
             "UPDATE sessions
              SET mode = ?2, provider_id = COALESCE(?3, provider_id),
@@ -2129,6 +2187,7 @@ pub fn configure_session_with_mode_snapshot(
             fast_mode,
             mode_snapshot_hash
         ])?;
+    tx.commit()?;
     if changed == 0 {
         return Ok(None);
     }
@@ -2138,10 +2197,28 @@ pub fn configure_session_with_mode_snapshot(
 }
 
 pub fn delete_session(db: &Database, id: &str) -> Result<bool> {
-    let n = db
-        .conn()
-        .prepare_cached("DELETE FROM sessions WHERE id = ?1")?
-        .execute(params![id])?;
+    let conn = db.conn();
+    // The session row and its remembered Agent-level mode commit together, so a
+    // crash cannot leave an orphan `sessionModeReturn` row for a dead session.
+    let n = if conn.is_autocommit() {
+        let tx = conn.unchecked_transaction()?;
+        let n = tx
+            .prepare_cached("DELETE FROM sessions WHERE id = ?1")?
+            .execute(params![id])?;
+        if n > 0 {
+            forget_agent_mode(&tx, id)?;
+        }
+        tx.commit()?;
+        n
+    } else {
+        let n = conn
+            .prepare_cached("DELETE FROM sessions WHERE id = ?1")?
+            .execute(params![id])?;
+        if n > 0 {
+            forget_agent_mode(conn, id)?;
+        }
+        n
+    };
     if n > 0 {
         // Here rather than in the RPC handler so every deletion path (UI,
         // failed scheduled-run cleanup) also drops the transcript files.
@@ -9354,5 +9431,39 @@ mod tests {
                 .as_i64(),
             Some(0)
         );
+    }
+
+    #[test]
+    fn leaving_strategy_for_a_contract_mode_remembers_it_and_delete_forgets() {
+        let db = test_db();
+        let remembered = |id: &str| -> Option<String> {
+            db.conn()
+                .query_row(
+                    "SELECT value_json FROM kv WHERE ns = ?1 AND key = ?2",
+                    params![MODE_RETURN_NS, id],
+                    |row| row.get(0),
+                )
+                .optional()
+                .unwrap()
+        };
+        let session = create_session(&db, None, Some("strategy".into()), None, None, None).unwrap();
+        let id = session.id.clone();
+
+        // A contract mode entered from strategy remembers it.
+        configure_session(&db, &id, "plan", None, None).unwrap();
+        assert_eq!(session_mode(&db, &id).unwrap().as_deref(), Some("plan"));
+        assert_eq!(remembered(&id).as_deref(), Some("\"strategy\""));
+
+        // Switching to an Agent-level mode (builtin or user-defined) forgets it.
+        configure_session(&db, &id, "strategy", None, None).unwrap();
+        assert!(remembered(&id).is_none());
+        configure_session(&db, &id, "review", None, None).unwrap();
+        assert!(remembered(&id).is_none());
+
+        configure_session(&db, &id, "strategy", None, None).unwrap();
+        configure_session(&db, &id, "plan", None, None).unwrap();
+        assert_eq!(remembered(&id).as_deref(), Some("\"strategy\""));
+        assert!(delete_session(&db, &id).unwrap());
+        assert!(remembered(&id).is_none());
     }
 }

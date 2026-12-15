@@ -13,7 +13,7 @@ export function liveWorkUnselectedSessionId(callId: string): string {
 
 export type WorkSnapshot = {
   sessionId: string;
-  mode: "agent" | "plan" | "goal";
+  mode: "agent" | "strategy" | "plan" | "goal";
   state: "idle" | "running" | "waiting-permission" | "waiting-input" | "finalizing" | "unavailable";
   activeTurnId?: string;
   queue: Array<{ queueEntryId: string; position: number; summary: string }>;

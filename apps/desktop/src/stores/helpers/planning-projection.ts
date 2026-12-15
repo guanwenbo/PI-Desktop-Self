@@ -13,7 +13,7 @@ import type { Mode, PlanningState, PlanProposal } from "@pi-desktop/shared";
  * approval keeps its approval state so it can be resolved.
  */
 export function planningOwnsMode(mode: Mode | undefined): boolean {
-  return mode === undefined || mode === "agent" || mode === "plan";
+  return mode === undefined || mode === "agent" || mode === "strategy" || mode === "plan";
 }
 
 /** The planning state the renderer shows for a session in `mode`. */

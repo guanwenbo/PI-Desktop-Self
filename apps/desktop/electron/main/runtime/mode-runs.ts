@@ -31,7 +31,7 @@ type ModeSettleReturnResult = { pending: string | null; applied: string | null }
 
 /** Builtins whose Host semantics need no snapshot. */
 function isPlainMode(mode: string): boolean {
-  return mode === "agent" || mode === "plan";
+  return mode === "agent" || mode === "plan" || mode === "strategy";
 }
 
 /** Model-facing content of a Host-started turn. It is never persisted as a
@@ -168,7 +168,7 @@ export function createModeRunCoordinator(deps: {
           input: input.content,
           turnId: input.turnId,
         });
-      } else if (run.modeId !== sessionMode && !(run.modeId === "goal" && sessionMode === "agent" && input.origin !== "user")) {
+      } else if (run.modeId !== sessionMode && !(run.modeId === "goal" && (sessionMode === "agent" || sessionMode === "strategy") && input.origin !== "user")) {
         if (input.origin !== "user") throw Object.assign(new Error("mode run belongs to another mode"), { errorCode: "MODE_RUN_ACTIVE" });
         return undefined;
       } else {

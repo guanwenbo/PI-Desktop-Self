@@ -22,7 +22,7 @@ export async function resolvePromptAgentMentions({
   /** Local workspace root; `null` for a remote or project-less session. */
   workspaceRoot: string | null;
 }): Promise<AgentMention[]> {
-  if (mode !== "agent" || subagentNames.length === 0 || !content.includes("@")) return [];
+  if ((mode !== "agent" && mode !== "strategy") || subagentNames.length === 0 || !content.includes("@")) return [];
   const mentions = findAgentMentions(content, new Set(subagentNames));
   if (!mentions.length || !workspaceRoot) return mentions;
   const shadowed = new Set<string>();

@@ -63,7 +63,7 @@ fn pending(db: &Database, session_id: &str, run_id: &str) -> Result<Option<Strin
     let return_to = snapshot::require(conn, &run.snapshot_hash)?
         .definition
         .return_to;
-    if matches!(return_to.as_str(), "agent" | "plan") {
+    if matches!(return_to.as_str(), "agent" | "strategy" | "plan") {
         return Ok(None);
     }
     let Some((mode, hash)) = repository::session_mode_row(conn, session_id)? else {
@@ -76,20 +76,50 @@ pub fn settle_return(db: &Database, params: SettleReturnParams) -> Result<Settle
     let Some(return_to) = pending(db, &params.session_id, &params.run_id)? else {
         return Ok(SettleReturnResult::Settled);
     };
-    let Some(mode) = params.mode else {
+    let Some(mode) = params.mode.as_deref() else {
         return Ok(SettleReturnResult::Pending(return_to));
     };
-    if mode != return_to {
+    if mode != return_to.as_str() {
         return Ok(SettleReturnResult::Settled);
     }
     let conn = db.conn();
-    let (next, hash) = match params.mode_snapshot.filter(|value| !value.is_null()) {
+    // The memory consume and the UPDATE belong together: a caller outside a
+    // transaction gets one here, an existing transaction is reused.
+    if conn.is_autocommit() {
+        let tx = conn.unchecked_transaction()?;
+        let result = settle_return_in(&tx, &params, &return_to)?;
+        tx.commit()?;
+        Ok(result)
+    } else {
+        settle_return_in(conn, &params, &return_to)
+    }
+}
+
+fn settle_return_in(
+    conn: &rusqlite::Connection,
+    params: &SettleReturnParams,
+    return_to: &str,
+) -> Result<SettleReturnResult> {
+    // `pending()` never yields agent/strategy/plan, so the remembered
+    // Agent-level mode is always consumed by `return_session_mode`; here only a
+    // user-defined return target can arrive, and without a snapshot it falls
+    // back to plain Agent without touching that memory.
+    let (next, hash) = match params
+        .mode_snapshot
+        .as_ref()
+        .filter(|value| !value.is_null())
+    {
         Some(value) => {
-            let snapshot = snapshot::validate(&value, &return_to)?;
+            let snapshot = snapshot::validate(value, return_to)?;
             snapshot::store(conn, &snapshot)?;
-            (return_to.clone(), Some(snapshot.hash))
+            (return_to.to_string(), Some(snapshot.hash))
         }
-        None => ("agent".to_string(), None),
+        None => {
+            // A deleted/unsupported return target falls back to plain Agent; a
+            // remembered Strategy no longer applies here either.
+            crate::sessions::forget_agent_mode(conn, &params.session_id)?;
+            ("agent".to_string(), None)
+        }
     };
     let changed = conn
         .prepare_cached(
@@ -97,9 +127,8 @@ pub fn settle_return(db: &Database, params: SettleReturnParams) -> Result<Settle
              WHERE id = ?1 AND mode = ?2 AND mode_snapshot_hash IS NULL",
         )?
         .execute(params![params.session_id, return_to, next, hash, now_ms()])?;
-    Ok(if changed == 0 {
-        SettleReturnResult::Settled
-    } else {
-        SettleReturnResult::Applied(next)
-    })
+    if changed == 0 {
+        return Ok(SettleReturnResult::Settled);
+    }
+    Ok(SettleReturnResult::Applied(next))
 }

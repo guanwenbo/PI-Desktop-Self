@@ -146,15 +146,20 @@ impl PlanManager {
         let Some(mode) = sessions::session_mode(db, session_id)? else {
             return Err(plan_error("PLAN_SESSION_NOT_FOUND"));
         };
-        if mode != "agent" {
+        if mode != "agent" && mode != "strategy" {
             return Err(plan_error("PLAN_ALREADY_ACTIVE"));
         }
         let now = now_ms();
         let tx = db.conn().unchecked_transaction()?;
+        if mode == "strategy" {
+            crate::sessions::remember_agent_mode(&tx, session_id)?;
+        } else {
+            crate::sessions::forget_agent_mode(&tx, session_id)?;
+        }
         let changed = tx
             .prepare_cached(
                 "UPDATE sessions SET mode = ?4, mode_snapshot_hash = NULL, updated_at = ?1
-             WHERE id = ?2 AND mode = 'agent'
+             WHERE id = ?2 AND mode IN ('agent', 'strategy')
                AND EXISTS (
                  SELECT 1 FROM turns
                  WHERE id = ?3 AND session_id = ?2 AND status = 'running'
@@ -428,14 +433,18 @@ impl PlanManager {
             if active_execution {
                 return Err(plan_error("PLAN_EXECUTION_ACTIVE"));
             }
+            // A Plan/Goal approved from `strategy` returns to `strategy`, not
+            // to plain Agent; the remembered Agent-level mode is consumed here.
+            let resume = crate::sessions::take_agent_mode(&tx, session_id)?
+                .unwrap_or_else(|| "agent".to_string());
             let changed = tx
                 .prepare_cached(
                     "UPDATE sessions
-                 SET mode = 'agent', mode_snapshot_hash = NULL, permission_mode = ?1,
+                 SET mode = ?5, mode_snapshot_hash = NULL, permission_mode = ?1,
                      updated_at = ?2
                  WHERE id = ?3 AND mode = ?4",
                 )?
-                .execute(params![selected, now, session_id, kind])?;
+                .execute(params![selected, now, session_id, kind, resume])?;
             if changed == 0 {
                 return Err(plan_error("PLAN_NOT_ACTIVE"));
             }

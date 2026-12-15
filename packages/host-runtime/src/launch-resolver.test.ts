@@ -143,4 +143,40 @@ describe("createHeadlessLaunchResolver", () => {
     const offline = createHeadlessLaunchResolver({ getHost: () => null, dataDir: "/data", log: () => undefined });
     await expect(offline.resolve("s1", {}, {})).rejects.toMatchObject({ errorCode: "HOST_UNAVAILABLE" });
   });
+
+  it("resolves the strategy reference model for a headless Strategy launch and warns on refusals", async () => {
+    const reference: HostProviderRecord = {
+      ...provider,
+      id: "ref",
+      name: "Reference",
+      models: [
+        { id: "ref-model", contextWindow: 128_000, maxTokens: 8_192, thinkingLevels: ["off"], defaultThinkingLevel: null, availableForSubagents: false },
+      ],
+      hasSecret: true,
+    };
+    const warnings: string[] = [];
+    const capture = (level: string, message: string) => {
+      if (level === "warn") warnings.push(message);
+    };
+    const { host } = hostWith([provider, reference], { p1: "sk-main", ref: "sk-ref" });
+    const resolver = createHeadlessLaunchResolver({ getHost: () => host, dataDir: "/data", log: capture });
+    const settings = { defaultMode: "agent", strategyReference: { providerId: "ref", modelId: "ref-model" } };
+
+    const strategy = await resolver.resolve("s1", { providerId: "p1", modelId: "gpt-a" }, settings, { mode: "strategy" });
+    expect(strategy.sidecarParams.strategyReference).toMatchObject({ id: "ref", modelId: "ref-model", apiKey: "sk-ref" });
+    expect(strategy.sidecarParams.strategyConsultLog).toBe(join("/data", "logs", "moa-consult.jsonl"));
+
+    // Agent mode never reads the reference.
+    warnings.length = 0;
+    const agent = await resolver.resolve("s1", { providerId: "p1", modelId: "gpt-a" }, settings, { mode: "agent" });
+    expect(agent.sidecarParams.strategyReference).toBeUndefined();
+    expect(warnings).toEqual([]);
+
+    // A vendor-account reference cannot be signed by a headless host.
+    const { host: oauthHost } = hostWith([provider, { ...reference, authKind: "oauth" }], { p1: "sk-main" });
+    const oauthResolver = createHeadlessLaunchResolver({ getHost: () => oauthHost, dataDir: "/data", log: capture });
+    const oauth = await oauthResolver.resolve("s1", { providerId: "p1", modelId: "gpt-a" }, settings, { mode: "strategy" });
+    expect(oauth.sidecarParams.strategyReference).toBeUndefined();
+    expect(warnings).toContain("strategy reference provider needs a vendor account a headless host cannot sign");
+  });
 });

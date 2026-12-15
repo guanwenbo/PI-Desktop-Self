@@ -500,7 +500,7 @@ export function Composer({
     cursor,
     composing,
     enabled: !inputBlocked && localToolsAllowed,
-    agentsEnabled: mode === "agent",
+    agentsEnabled: mode === "agent" || mode === "strategy",
     referenceSessionId,
     fileReferencesRef,
     applyEditorDraft,

@@ -89,12 +89,12 @@ test("the picker lists available and unavailable user modes after the builtins, 
 
 test("cycling covers the builtins and the available user modes only", () => {
   const cycle = picker.pickerModeCycle(CATALOG);
-  assert.deepEqual(cycle, ["agent", "plan", "goal", "review", "drafting"]);
+  assert.deepEqual(cycle, ["agent", "strategy", "plan", "goal", "review", "drafting"]);
   assert.equal(picker.nextPickerMode("goal", cycle), "review");
   assert.equal(picker.nextPickerMode("drafting", cycle), "agent");
   // A mode that left the catalog starts the cycle over.
   assert.equal(picker.nextPickerMode("broken", cycle), "agent");
-  assert.deepEqual(picker.pickerModeCycle(null), ["agent", "plan", "goal"]);
+  assert.deepEqual(picker.pickerModeCycle(null), ["agent", "strategy", "plan", "goal"]);
 });
 
 test("labels are localized for builtins and written as-is for custom ids", () => {

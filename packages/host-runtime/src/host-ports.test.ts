@@ -33,6 +33,9 @@ describe("host ports", () => {
       updatedAt: "2026-09-18T00:00:00.000Z",
     });
     expect(JSON.stringify(summary)).not.toContain("/home/user/work/pi");
+    // Strategy survives the host summary instead of collapsing to Agent: a
+    // remote client that reads the mode back keeps consulting enabled.
+    expect(toSessionSummary({ id: "s2", mode: "strategy" }).mode).toBe("strategy");
     expect(
       toSessionSummary({
         id: "x",

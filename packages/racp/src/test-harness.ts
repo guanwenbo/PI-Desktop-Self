@@ -134,7 +134,7 @@ export function fakeOperations(sessions: Map<string, SessionSummary>): RacpHostO
       },
       async create(input) {
         counter += 1;
-        const created = { ...summary(`s${counter + 1}`), title: input.title ?? "New session", ...(input.permissionMode ? { permissionMode: input.permissionMode } : {}) };
+        const created = { ...summary(`s${counter + 1}`), title: input.title ?? "New session", ...(input.mode ? { mode: input.mode } : {}), ...(input.permissionMode ? { permissionMode: input.permissionMode } : {}) };
         sessions.set(created.id, created);
         return created;
       },

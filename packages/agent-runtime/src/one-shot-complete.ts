@@ -40,6 +40,7 @@ import {
   PROVIDER_RATE_LIMIT_MAX_RETRIES,
   PROVIDER_TRANSIENT_MAX_RETRIES,
   isTransientProviderRetryCode,
+  withStreamIdleTimeout,
 } from "./provider-retry.js";
 
 export type OneShotCompleteStream = (
@@ -57,6 +58,11 @@ export type OneShotCompleteOptions = {
   emptyErrorMessage?: string;
   /** Conversation id forwarded to OpenCode as `x-opencode-session`. */
   sessionId?: string;
+  /**
+   * Zero-event idle budget for the provider stream, the same watchdog the
+   * agent loop applies to its own requests. `0` disables it.
+   */
+  idleTimeoutMs?: number;
 };
 
 export type OneShotCompleteResult = {
@@ -98,6 +104,7 @@ export async function completeOneShot(
   let providerFailure: ProviderFetchFailure | undefined;
   let transientRetryAttempt = 0;
   let rateLimitRetryAttempt = 0;
+  const idleTimeoutMs = options.idleTimeoutMs ?? 0;
 
   const requestOptions: SimpleStreamOptions = withProviderHeaders(
     withOpenCodeSessionHeaders(
@@ -146,10 +153,27 @@ export async function completeOneShot(
     model,
     context,
     sessionOptions,
-    (retryOptions) => accountModelStream(model, () => streamSimple(model, context, retryOptions), {
-      providerId: provider.id, nativeCost: provider.modelConfig?.nativeCost,
-      onUsage: attemptUsage => { usage = addUsage(usage, attemptUsage); },
-    }),
+    (retryOptions) => {
+      // Each network attempt owns its idle clock and abort signal, exactly as
+      // the agent loop does: deliberate backoff between attempts must not look
+      // like a stalled provider stream, and a stall is a retriable attempt
+      // failure rather than the end of the whole call.
+      const attempt = (streamOptions: SimpleStreamOptions) =>
+        accountModelStream(model, () => streamSimple(model, context, streamOptions), {
+          providerId: provider.id, nativeCost: provider.modelConfig?.nativeCost,
+          onUsage: attemptUsage => { usage = addUsage(usage, attemptUsage); },
+        });
+      if (idleTimeoutMs <= 0) return attempt(retryOptions);
+      const stallAbort = new AbortController();
+      const timedOptions: SimpleStreamOptions = {
+        ...retryOptions,
+        signal: AbortSignal.any([
+          ...(retryOptions.signal ? [retryOptions.signal] : []),
+          stallAbort.signal,
+        ]),
+      };
+      return withStreamIdleTimeout(attempt(timedOptions), model, idleTimeoutMs, () => stallAbort.abort());
+    },
     {
       claim: (error, phase) => {
         if (phase !== "request" || !error.retriable) return undefined;

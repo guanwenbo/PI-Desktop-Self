@@ -29,6 +29,7 @@ import {
   GOAL_MODE_SYSTEM_PROMPT,
   GOAL_WORK_STAGE_PROMPT,
   PLAN_MODE_SYSTEM_PROMPT,
+  STRATEGY_MODE_SYSTEM_PROMPT,
 } from "./mode-prompts.js";
 
 /** User modes beyond this many are reported, not loaded. */
@@ -58,6 +59,15 @@ function indentBlock(text: string, spaces: number): string {
 }
 
 const BUILTIN_MODE_SOURCES: Readonly<Record<(typeof BUILTIN_MODE_IDS)[number], string>> = {
+  strategy: `---
+name: strategy
+label: Strategy
+description: Agent with the full tool set, plus a second opinion when stuck
+permission: agent
+---
+
+${STRATEGY_MODE_SYSTEM_PROMPT}
+`,
   agent: `---
 name: agent
 label: Agent
@@ -212,7 +222,7 @@ export function builtinOverrideProblems(id: string, definition: ModeDefinition):
     if (definition.returnTo !== "agent") errors.push(`returnTo: the builtin "goal" mode must return to "agent"`);
     return errors;
   }
-  const permission = id === "agent" ? "agent" : "contract";
+  const permission = id === "agent" || id === "strategy" ? "agent" : "contract";
   if (definition.stages.length > 0) errors.push(`stages: the builtin "${id}" mode cannot declare stages`);
   if (definition.permission !== permission) errors.push(`permission: the builtin "${id}" mode must keep "${permission}"`);
   return errors;

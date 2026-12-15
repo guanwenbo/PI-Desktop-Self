@@ -64,6 +64,11 @@ export type AppSettings = {
   imageGenerationModels?: import("../image-generation.js").ImageGenerationBinding[] | null;
   defaultProviderId?: string;
   defaultModelId?: string;
+  /**
+   * Reference model the builtin `strategy` mode consults when a run stalls.
+   * Absent means the strategy mode runs as plain Agent without consultation.
+   */
+  strategyReference?: { providerId: string; modelId: string } | null;
   /** Per-install update behavior; absent uses the package's safe default. */
   updatePreference?: UpdatePreference;
   /** Last manually announced release; kept local to avoid repeating notices. */
