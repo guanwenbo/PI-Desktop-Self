@@ -1,0 +1,186 @@
+apps/desktop/electron/main/agent-mentions.ts
+  h_b98c004121ae66 25
+apps/desktop/electron/main/live-voice/live-work-backend-port.ts
+  h_b98c004121ae66 106-107
+apps/desktop/electron/main/mcp-control.ts
+  h_b98c004121ae66 306,352
+apps/desktop/electron/main/plugin-runtime.ts
+  h_b98c004121ae66 194
+apps/desktop/electron/main/runtime/host.ts
+  h_b98c004121ae66 234-238,255-259
+apps/desktop/electron/main/runtime/mode-catalog.ts
+  h_b98c004121ae66 217
+apps/desktop/electron/main/runtime/mode-runs.ts
+  h_b98c004121ae66 34,171
+apps/desktop/electron/main/runtime/session-launch.ts
+  h_b98c004121ae66 11,720-807,809-812,818,829,879,893-894
+apps/desktop/src/components/Composer.tsx
+  h_b98c004121ae66 503
+apps/desktop/src/components/settings/ModelConfigPage.tsx
+  h_b98c004121ae66 37,129,335-382,636-667
+apps/desktop/src/features/chat/composer/ComposerModeIcon.tsx
+  h_b98c004121ae66 14
+apps/desktop/src/features/chat/composer/model.ts
+  h_b98c004121ae66 35,40
+apps/desktop/src/features/modes/mode-picker-model.ts
+  h_b98c004121ae66 13
+apps/desktop/src/features/settings/pages/AgentBehaviorSettings.tsx
+  h_b98c004121ae66 37
+apps/desktop/src/stores/helpers/planning-projection.ts
+  h_b98c004121ae66 16
+apps/desktop/src/stores/slices/queue-slice.ts
+  h_b98c004121ae66 7,87-118
+apps/desktop/test/custom-mode-dispatch.test.mjs
+  h_b98c004121ae66 10,24,46,55,62,100-110
+apps/desktop/test/mode-definitions-renderer.test.mjs
+  h_b98c004121ae66 92,97
+apps/desktop/test/mode-definitions-user-path.test.mjs
+  h_b98c004121ae66 59,407-409,446
+apps/desktop/test/mode-runs-main.test.mjs
+  h_b98c004121ae66 290
+apps/desktop/test/plan-mode-source-contract.test.mjs
+  h_b98c004121ae66 41-42
+apps/desktop/test/queue-pending-actions.test.mjs
+  h_b98c004121ae66 312-522
+apps/desktop/test/strategy-reference-session-launch.test.mjs
+  h_b98c004121ae66 1-184
+crates/host-core/src/config_sync/domains.rs
+  h_b98c004121ae66 47
+crates/host-core/src/db/migrations.rs
+  h_b98c004121ae66 272,275,278,289
+crates/host-core/src/mode_runs.rs
+  h_b98c004121ae66 34-59
+crates/host-core/src/mode_runs/engine.rs
+  h_b98c004121ae66 598,605
+crates/host-core/src/mode_runs/policy.rs
+  h_b98c004121ae66 107,117
+crates/host-core/src/mode_runs/repository.rs
+  h_b98c004121ae66 288-331,336
+crates/host-core/src/mode_runs/return_mode.rs
+  h_b98c004121ae66 66,79,82,86-107,109,111-117,126-129
+crates/host-core/src/mode_runs/tests.rs
+  h_b98c004121ae66 569-652,658
+crates/host-core/src/plans/approval.rs
+  h_b98c004121ae66 149,154-158,162,436-439,443,447
+crates/host-core/src/plans/tests.rs
+  h_b98c004121ae66 838-896,949-974
+crates/host-core/src/rpc/scheduled_tools.rs
+  h_b98c004121ae66 62-64,466-474,504-506
+crates/host-core/src/sessions.rs
+  h_b98c004121ae66 24,61,1615-1652,2137-2157,2179,2189-2210,9394-9427
+docs/adr/0348-strategy-mode-adaptive-consultation.md
+  h_b98c004121ae66 1-70
+docs/adr/README.md
+  h_b98c004121ae66 429
+docs/spec/03-runtime/02-agent-runtime.md
+  h_b98c004121ae66 802
+docs/spec/03-runtime/03-tools-and-permissions.md
+  h_b98c004121ae66 907-908
+docs/spec/03-runtime/10-session-state-machine.md
+  h_b98c004121ae66 5-8
+docs/spec/03-runtime/19-remote-agent-control-protocol.md
+  h_b98c004121ae66 217
+packages/agent-host/src/agent-host.ts
+  h_b98c004121ae66 119
+packages/agent-host/src/ports.ts
+  h_b98c004121ae66 133
+packages/agent-runtime/src/consult-runtime.test.ts
+  h_b98c004121ae66 1-217
+packages/agent-runtime/src/consult-runtime.ts
+  h_b98c004121ae66 1-288
+packages/agent-runtime/src/consult-session.ts
+  h_b98c004121ae66 54
+packages/agent-runtime/src/consult.test.ts
+  h_b98c004121ae66 82
+packages/agent-runtime/src/consult.ts
+  h_b98c004121ae66 41,60
+packages/agent-runtime/src/mode-definitions.test.ts
+  h_b98c004121ae66 10,60,64-65,94-95,130,160,164-167,172,188,193,228
+packages/agent-runtime/src/mode-definitions.ts
+  h_b98c004121ae66 32,62-70,225
+packages/agent-runtime/src/mode-prompts.ts
+  h_b98c004121ae66 46-56,85-86
+packages/agent-runtime/src/modes/mode-policy.test.ts
+  h_b98c004121ae66 60,62,81,83
+packages/agent-runtime/src/modes/mode-policy.ts
+  h_b98c004121ae66 6-8,29,34-35,38
+packages/agent-runtime/src/one-shot-complete.ts
+  h_b98c004121ae66 43,61-65,107,156-176
+packages/agent-runtime/src/one-shot-idle-timeout.test.ts
+  h_b98c004121ae66 1-72
+packages/agent-runtime/src/runtime.test.ts
+  h_b98c004121ae66 199-200,210-211,15611-15808
+packages/agent-runtime/src/runtime.ts
+  h_b98c004121ae66 302-303,877-899,1104-1110,1214-1215,2081-2083,2202-2203,2575-2578,2854,2940-2941,4440,7802-7809,7881-7927,9187-9189,9559-9564,9612,9937-9945,10404-10408
+packages/agent-runtime/src/sidecar.ts
+  h_b98c004121ae66 140-143,253-255,287-288,372-373
+packages/host-runtime/src/host-ports.test.ts
+  h_b98c004121ae66 36-38
+packages/host-runtime/src/host-ports.ts
+  h_b98c004121ae66 66-68
+packages/host-runtime/src/launch-resolver.test.ts
+  h_b98c004121ae66 146-181
+packages/host-runtime/src/launch-resolver.ts
+  h_b98c004121ae66 369-436,443-449
+packages/host-runtime/src/live-work/coordinator.ts
+  h_b98c004121ae66 16
+packages/i18n/src/locales/de/index.ts
+  h_b98c004121ae66 773,1808-1812
+packages/i18n/src/locales/en/index.ts
+  h_b98c004121ae66 785,1823-1827
+packages/i18n/src/locales/es/index.ts
+  h_b98c004121ae66 773,1808-1812
+packages/i18n/src/locales/fr/index.ts
+  h_b98c004121ae66 773,1808-1812
+packages/i18n/src/locales/ko/index.ts
+  h_b98c004121ae66 782,1819-1823
+packages/i18n/src/locales/pt-BR/index.ts
+  h_b98c004121ae66 772,1781-1785
+packages/i18n/src/locales/tr/index.ts
+  h_b98c004121ae66 782,1813-1817
+packages/i18n/src/locales/zh-CN/index.ts
+  h_b98c004121ae66 778,1803-1807
+packages/i18n/src/locales/zh-TW/index.ts
+  h_b98c004121ae66 778,1803-1807
+packages/plugin-sdk/src/index.ts
+  h_b98c004121ae66 975
+packages/racp/src/host-operations.ts
+  h_b98c004121ae66 21,29
+packages/racp/src/operations.ts
+  h_b98c004121ae66 74,82
+packages/racp/src/racp.test.ts
+  h_b98c004121ae66 352-364
+packages/racp/src/test-harness.ts
+  h_b98c004121ae66 137
+packages/shared/fixtures/racp.schema.json
+  h_b98c004121ae66 231-234,735-738
+packages/shared/src/mode-definition.ts
+  h_b98c004121ae66 115
+packages/shared/src/racp.ts
+  h_b98c004121ae66 48,50
+packages/shared/src/types/common.ts
+  h_b98c004121ae66 2,18,28-30
+packages/shared/src/types/settings.ts
+  h_b98c004121ae66 67-71
+scripts/moa-eval-doctor-gate.mjs
+  h_b98c004121ae66 1-228
+scripts/moa-eval-replay.mjs
+  h_b98c004121ae66 1-220
+scripts/moa-eval-rust.mjs
+  h_b98c004121ae66 1-311
+scripts/moa-eval-site-gate.mjs
+  h_b98c004121ae66 1-94
+scripts/moa-eval-site.mjs
+  h_b98c004121ae66 1-254
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "022b4378dfff40ff83fa3d7c86d253c5ae85d128",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
