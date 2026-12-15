@@ -84,10 +84,15 @@ export function createQueueSlice({
     if ((runtime.sessionModeSelections.get(sessionId) ?? 0) !== selection) return;
     const current = get().sessions.find((session) => session.id === sessionId);
     if (!current || current.mode !== "goal") return;
-    // The Host already returned the session to its Agent-level mode when it
-    // accepted the Goal input: plain Agent, or Strategy when the Goal started
-    // from Strategy (ADR 0350). Mirror the Host instead of writing `agent`
-    // back, which would drop the remembered Strategy mode.
+    // Leave the Goal picker immediately; the Host returned the session to its
+    // Agent-level mode when it accepted the input: plain Agent, or Strategy
+    // when the Goal started from Strategy (ADR 0308/0350). `refreshSessions`
+    // below mirrors the Host's answer instead of writing `agent` back to it.
+    set((state) => ({
+      sessions: state.sessions.map((session) =>
+        session.id === sessionId ? { ...session, mode: "agent" } : session,
+      ),
+    }));
     void (async () => {
       let applied: Mode | undefined;
       try {

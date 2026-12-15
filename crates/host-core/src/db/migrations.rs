@@ -280,9 +280,9 @@ pub(crate) fn migrate_and_validate_top_level_mode(
     let Some(item) = object.get_mut(key) else {
         return Ok(());
     };
-    let mode = item
-        .as_str()
-        .ok_or_else(|| anyhow!("{context}.{key} must be the string 'agent', 'strategy', 'plan' or 'goal'"))?;
+    let mode = item.as_str().ok_or_else(|| {
+        anyhow!("{context}.{key} must be the string 'agent', 'strategy', 'plan' or 'goal'")
+    })?;
     match mode {
         "chat" => *item = Value::String("plan".into()),
         "agent" | "strategy" | "plan" | "goal" => {}

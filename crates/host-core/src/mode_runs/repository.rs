@@ -320,8 +320,7 @@ fn return_session_mode_in(
         return Ok(());
     }
     let target = if return_to == "agent" {
-        crate::sessions::take_agent_mode(conn, session_id)?
-            .unwrap_or_else(|| return_to.to_string())
+        crate::sessions::take_agent_mode(conn, session_id)?.unwrap_or_else(|| return_to.to_string())
     } else {
         // The session's Agent-level mode is now `return_to` (a user-defined
         // mode), so a remembered Strategy no longer applies and must not

@@ -602,7 +602,9 @@ pub fn prepare_session_mode(
     };
     let mut pause = None;
     if let Some(run) = repository::open_run(db.conn(), session_id)? {
-        if run.mode_id != mode && !(run.mode_id == GOAL_MODE_ID && (mode == "agent" || mode == "strategy")) {
+        if run.mode_id != mode
+            && !(run.mode_id == GOAL_MODE_ID && (mode == "agent" || mode == "strategy"))
+        {
             if snapshot
                 .as_ref()
                 .is_some_and(|snapshot| snapshot.definition.is_staged())

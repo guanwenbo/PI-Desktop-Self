@@ -104,7 +104,11 @@ fn settle_return_in(
     // Agent-level mode is always consumed by `return_session_mode`; here only a
     // user-defined return target can arrive, and without a snapshot it falls
     // back to plain Agent without touching that memory.
-    let (next, hash) = match params.mode_snapshot.as_ref().filter(|value| !value.is_null()) {
+    let (next, hash) = match params
+        .mode_snapshot
+        .as_ref()
+        .filter(|value| !value.is_null())
+    {
         Some(value) => {
             let snapshot = snapshot::validate(value, return_to)?;
             snapshot::store(conn, &snapshot)?;
