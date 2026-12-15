@@ -1,0 +1,222 @@
+Cargo.lock
+  h_b98c004121ae66 592,600
+Cargo.toml
+  h_b98c004121ae66 8
+README.md
+  h_b98c004121ae66 40
+README.zh-CN.md
+  h_b98c004121ae66 105
+apps/desktop/electron/main/bootstrap/startup.ts
+  h_b98c004121ae66 27-31,298-314,342-352
+apps/desktop/electron/main/ipc/agent-ipc.ts
+  h_b98c004121ae66 2,83-107,239-241,588
+apps/desktop/electron/main/ipc/register.ts
+  h_b98c004121ae66 29,490-493
+apps/desktop/electron/main/ipc/session-resume-ipc.ts
+  h_b98c004121ae66 1-25
+apps/desktop/electron/main/session-auto-resume.ts
+  h_b98c004121ae66 1-394
+apps/desktop/package.json
+  h_b98c004121ae66 3
+apps/desktop/src/components/SessionResumeCard.tsx
+  h_b98c004121ae66 1-167
+apps/desktop/src/components/settings/RestartResumeRow.tsx
+  h_b98c004121ae66 1-85
+apps/desktop/src/features/app/AppShell.tsx
+  h_b98c004121ae66 19,30,389-392
+apps/desktop/src/features/chat/transcript/MessageRow.tsx
+  h_b98c004121ae66 280-286
+apps/desktop/src/features/settings/pages/AgentBehaviorSettings.tsx
+  h_b98c004121ae66 12,14,72-89
+apps/desktop/src/hooks/use-session-resume.ts
+  h_b98c004121ae66 1-51
+apps/desktop/src/lib/api.ts
+  h_b98c004121ae66 102-103,1264-1280
+apps/desktop/src/lib/last-viewed-session.ts
+  h_b98c004121ae66 1-53
+apps/desktop/src/stores/app-store.ts
+  h_b98c004121ae66 14-17,425-430,449-469
+apps/desktop/src/stores/runtime/session-runtime.ts
+  h_b98c004121ae66 364-368
+apps/desktop/src/stores/slices/events-slice.ts
+  h_b98c004121ae66 383-385,706-710
+apps/desktop/src/stores/slices/project-slice.ts
+  h_b98c004121ae66 2,605-606
+apps/desktop/src/stores/slices/queue-slice.ts
+  h_b98c004121ae66 89
+apps/desktop/src/stores/slices/session-slice.ts
+  h_b98c004121ae66 38-41,430-432
+apps/desktop/src/styles/overlays.css
+  h_b98c004121ae66 879-964
+apps/desktop/test/bootstrap-sidebar-recovery.test.mjs
+  h_b98c004121ae66 51-53
+apps/desktop/test/image-model-disclosure-user-path.test.mjs
+  h_b98c004121ae66 53-58
+apps/desktop/test/market-browse-user-path.test.mjs
+  h_b98c004121ae66 55-56,84,170-181,184-188,194-199
+apps/desktop/test/queue-pending-actions.test.mjs
+  h_b98c004121ae66 375
+apps/desktop/test/session-auto-resume.test.mjs
+  h_b98c004121ae66 1-292
+apps/desktop/test/session-restore-bootstrap.test.mjs
+  h_b98c004121ae66 1-121
+apps/desktop/test/session-resume-card-user-path.test.mjs
+  h_b98c004121ae66 1-250
+apps/desktop/test/strategy-reference-session-launch.test.mjs
+  h_b98c004121ae66 12
+apps/desktop/test/turn-outcome-card.test.mjs
+  h_b98c004121ae66 23-24,27
+apps/pi-host/package.json
+  h_b98c004121ae66 3
+crates/host-core/Cargo.toml
+  h_b98c004121ae66 34
+crates/host-core/src/db/migrations.rs
+  h_b98c004121ae66 9-15,67-71,74-75
+crates/host-core/src/db/tests.rs
+  h_b98c004121ae66 2497-2532
+crates/host-core/src/main.rs
+  h_b98c004121ae66 29,31
+crates/host-core/src/plugin_sessions.rs
+  h_b98c004121ae66 279
+crates/host-core/src/rpc/mod.rs
+  h_b98c004121ae66 570-572,575,577,579-583,2797-2866,6078-6123,6258-6269
+crates/host-core/src/session_auto_resume.rs
+  h_b98c004121ae66 1-343
+crates/host-core/src/session_data.rs
+  h_b98c004121ae66 1-599
+crates/host-core/src/sessions.rs
+  h_b98c004121ae66 239-243,466-468,635,779,838,4749-4774,4777,5745,6607,6763
+crates/host-core/src/workspace_sync/apply.rs
+  h_b98c004121ae66 23-30,149-164,170,183,200,208,220-225,227,238-300
+crates/host-core/src/workspace_sync/run_tests.rs
+  h_b98c004121ae66 432-494
+docs/adr/0348-restart-resume-offer.md
+  h_b98c004121ae66 1-82
+docs/adr/0349-session-read-model-and-projections.md
+  h_b98c004121ae66 1-93
+docs/adr/0350-strategy-mode-adaptive-consultation.md
+  h_b98c004121ae66 1
+docs/adr/README.md
+  h_b98c004121ae66 429-431
+docs/package.json
+  h_b98c004121ae66 3
+docs/spec/03-runtime/03-tools-and-permissions.md
+  h_b98c004121ae66 907
+docs/spec/03-runtime/04-data-storage.md
+  h_b98c004121ae66 870,884-914,2010-2014
+docs/spec/03-runtime/06-host-rpc-protocol.md
+  h_b98c004121ae66 332-360
+docs/spec/03-runtime/08-error-codes.md
+  h_b98c004121ae66 109
+docs/spec/03-runtime/10-session-state-machine.md
+  h_b98c004121ae66 7,50-53,97-127,284-286
+docs/spec/03-runtime/22-config-sync.md
+  h_b98c004121ae66 312-321
+docs/spec/06-delivery/04-e2e-test-plan.md
+  h_b98c004121ae66 20671-20700
+docs/spec/07-plugins/03-plugin-api.md
+  h_b98c004121ae66 692-693,696-702
+docs/spec/08-meta/decisions-log.md
+  h_b98c004121ae66 471
+package.json
+  h_b98c004121ae66 4
+packages/agent-host/package.json
+  h_b98c004121ae66 3
+packages/agent-runtime/package.json
+  h_b98c004121ae66 3
+packages/agent-runtime/src/delegation-history.ts
+  h_b98c004121ae66 78-79,499-500,574-578,641
+packages/agent-runtime/src/runtime.test.ts
+  h_b98c004121ae66 11409-11413,11415-11417,11442-11444,11448,11451
+packages/agent-runtime/src/runtime.ts
+  h_b98c004121ae66 119,618-620,666-668,735-745,754-760,768-771,5900-5901,5903-5904,5935-5937,5950-5952,6194,6330,6482,10274,10418
+packages/computer-use/package.json
+  h_b98c004121ae66 3
+packages/host-runtime/package.json
+  h_b98c004121ae66 3
+packages/host-runtime/src/index.ts
+  h_b98c004121ae66 25-26
+packages/host-runtime/src/session-auto-resume-service.test.ts
+  h_b98c004121ae66 1-151
+packages/host-runtime/src/session-auto-resume-service.ts
+  h_b98c004121ae66 1-199
+packages/host-runtime/src/session-auto-resume.test.ts
+  h_b98c004121ae66 1-282
+packages/host-runtime/src/session-auto-resume.ts
+  h_b98c004121ae66 1-309
+packages/host-runtime/src/turn-events.ts
+  h_b98c004121ae66 225-233
+packages/i18n/package.json
+  h_b98c004121ae66 3
+packages/i18n/src/locales/de/index.ts
+  h_b98c004121ae66 970-978,3331-3350
+packages/i18n/src/locales/en/index.ts
+  h_b98c004121ae66 982-990,3474-3493
+packages/i18n/src/locales/es/index.ts
+  h_b98c004121ae66 970-978,3329-3348
+packages/i18n/src/locales/fr/index.ts
+  h_b98c004121ae66 970-978,3329-3348
+packages/i18n/src/locales/ko/index.ts
+  h_b98c004121ae66 979-987,3372-3391
+packages/i18n/src/locales/pt-BR/index.ts
+  h_b98c004121ae66 969-977,3300-3319
+packages/i18n/src/locales/tr/index.ts
+  h_b98c004121ae66 979-987,3365-3384
+packages/i18n/src/locales/zh-CN/index.ts
+  h_b98c004121ae66 975-983,3403-3422
+packages/i18n/src/locales/zh-TW/index.ts
+  h_b98c004121ae66 975-983,3353-3372
+packages/plugin-devkit/package.json
+  h_b98c004121ae66 3
+packages/plugin-sdk/package.json
+  h_b98c004121ae66 3
+packages/plugin-sdk/src/index.ts
+  h_b98c004121ae66 1326-1327
+packages/racp/package.json
+  h_b98c004121ae66 3
+packages/shared/package.json
+  h_b98c004121ae66 3
+packages/shared/src/changelog-de.ts
+  h_b98c004121ae66 4-13
+packages/shared/src/changelog-en.ts
+  h_b98c004121ae66 4-13
+packages/shared/src/changelog-es.ts
+  h_b98c004121ae66 4-13
+packages/shared/src/changelog-fr.ts
+  h_b98c004121ae66 4-13
+packages/shared/src/changelog-ko.ts
+  h_b98c004121ae66 4-13
+packages/shared/src/changelog-pt-BR.ts
+  h_b98c004121ae66 4-13
+packages/shared/src/changelog-tr.ts
+  h_b98c004121ae66 4-13
+packages/shared/src/changelog-zh-CN.ts
+  h_b98c004121ae66 4-13
+packages/shared/src/changelog-zh-TW.ts
+  h_b98c004121ae66 4-13
+packages/shared/src/changelog.test.ts
+  h_b98c004121ae66 37,45
+packages/shared/src/errors.ts
+  h_b98c004121ae66 131-132
+packages/shared/src/protocol.ts
+  h_b98c004121ae66 5,106-114,565-566
+packages/shared/src/types/agent.ts
+  h_b98c004121ae66 6,46-51
+packages/shared/src/types/messages.ts
+  h_b98c004121ae66 14-27,145-149,325-341
+packages/shared/src/types/sessions.ts
+  h_b98c004121ae66 2,4,8,279-324
+packages/voice-runtime/package.json
+  h_b98c004121ae66 3
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "17f75a74bb4a0a04bf94834d0738991fd21a2610",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
