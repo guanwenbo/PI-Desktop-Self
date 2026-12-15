@@ -1,0 +1,22 @@
+apps/desktop/src/stores/slices/queue-slice.ts
+  h_b98c004121ae66 87-95
+crates/host-core/src/db/migrations.rs
+  h_b98c004121ae66 283-285
+crates/host-core/src/mode_runs/engine.rs
+  h_b98c004121ae66 605-607
+crates/host-core/src/mode_runs/repository.rs
+  h_b98c004121ae66 323
+crates/host-core/src/mode_runs/return_mode.rs
+  h_b98c004121ae66 107-111
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a12c8772c891270198a0911af98c99eeace051b9",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
