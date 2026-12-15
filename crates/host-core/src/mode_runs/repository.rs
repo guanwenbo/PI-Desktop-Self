@@ -285,11 +285,55 @@ pub fn return_session_mode(
     run_mode: &str,
     return_to: &str,
 ) -> Result<()> {
+    // Callers may already hold a transaction (engine/gates pass their `&tx`);
+    // only start our own when none is open, so the read, the kv consume and
+    // the UPDATE stay atomic either way.
+    if conn.is_autocommit() {
+        let tx = conn.unchecked_transaction()?;
+        return_session_mode_in(&tx, session_id, run_mode, return_to)?;
+        tx.commit()?;
+        Ok(())
+    } else {
+        return_session_mode_in(conn, session_id, run_mode, return_to)
+    }
+}
+
+fn return_session_mode_in(
+    conn: &Connection,
+    session_id: &str,
+    run_mode: &str,
+    return_to: &str,
+) -> Result<()> {
+    // A contract mode approved from `strategy` returns to strategy instead of
+    // plain Agent; the remembered Agent-level mode is consumed here only when
+    // the session really is still in the run's mode.
+    let Some((current, hash)) = session_mode_row(conn, session_id)? else {
+        return Ok(());
+    };
+    if current.as_str() != run_mode {
+        // The session already moved elsewhere. An Agent-level row is not
+        // waiting for a contract return, so a leftover memory is stale and must
+        // not resurrect Strategy on a later contract run.
+        if !crate::mode_runs::is_contract_mode(conn, &current, hash.as_deref()) {
+            crate::sessions::forget_agent_mode(conn, session_id)?;
+        }
+        return Ok(());
+    }
+    let target = if return_to == "agent" {
+        crate::sessions::take_agent_mode(conn, session_id)?
+            .unwrap_or_else(|| return_to.to_string())
+    } else {
+        // The session's Agent-level mode is now `return_to` (a user-defined
+        // mode), so a remembered Strategy no longer applies and must not
+        // resurrect on a later Plan/Goal run.
+        crate::sessions::forget_agent_mode(conn, session_id)?;
+        return_to.to_string()
+    };
     conn.prepare_cached(
         "UPDATE sessions SET mode = ?3, mode_snapshot_hash = NULL, updated_at = ?4
          WHERE id = ?1 AND mode = ?2",
     )?
-    .execute(params![session_id, run_mode, return_to, now_ms()])?;
+    .execute(params![session_id, run_mode, target, now_ms()])?;
     Ok(())
 }
 

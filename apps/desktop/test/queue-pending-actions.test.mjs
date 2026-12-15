@@ -309,3 +309,214 @@ test("editing a restored queue preserves attachments when resubmitted", async (t
     await server.close();
   }
 });
+
+test("an accepted Goal input mirrors the Host's returned mode instead of forcing Agent", async () => {
+  const server = await createServer({
+    root: fileURLToPath(new URL("..", import.meta.url)),
+    configFile: false,
+    server: { middlewareMode: true, hmr: false, ws: false },
+    appType: "custom",
+    optimizeDeps: { noDiscovery: true, include: [] },
+  });
+  const previousWindow = globalThis.window;
+  try {
+    const { createQueueSlice } = await server.ssrLoadModule("/src/stores/slices/queue-slice.ts");
+    const invoked = [];
+    let refreshed = 0;
+    globalThis.window = { piDesktop: { invoke: async (channel, ...args) => {
+      invoked.push([channel, ...args]);
+      if (channel === IPC.invoke.agentPrompt) return { ok: true, data: { turnId: "turn-1" } };
+      if (channel === IPC.invoke.sessionDeriveTitle) return { ok: true, data: { updated: true } };
+      throw new Error(`Unexpected IPC: ${channel}`);
+    } } };
+    let state = {
+      activeSessionId: "session-a",
+      sessions: [{ id: "session-a", title: "Goal task", mode: "goal", source: "desktop" }],
+      messages: [],
+      pendingPlans: {},
+      runningSessions: {},
+      latestTurnResults: {},
+      sessionOutcomes: {},
+      showToast: assert.fail,
+      rememberModel() {},
+      refreshSessions: async () => {
+        refreshed += 1;
+      },
+    };
+    const runtime = {
+      submittedComposerDrafts: new Map(),
+      sessionModeSelections: new Map(),
+      sessionTranscriptCache: new Map(),
+      insertOptimisticUserMessage() {},
+      retractOptimisticUserMessage() {},
+    };
+    const slice = createQueueSlice({
+      get: () => state,
+      set: (update) => {
+        const next = typeof update === "function" ? update(state) : update;
+        state = { ...state, ...next };
+      },
+      runtime,
+      promptAttachmentsFromDraft: () => [],
+      withoutRecordKey: (record, key) => {
+        const next = { ...record };
+        delete next[key];
+        return next;
+      },
+      viewingSessionIdForPrompt: () => "session-a",
+      messageErrorFromUnknown: (error) => ({ code: "FAILED", message: String(error) }),
+      assistantErrorMessage: () => ({ role: "assistant", content: "failed" }),
+      materializeDraftSession: async () => null,
+    });
+
+    assert.equal(await slice.sendPrompt("Finish the goal", undefined, "session-a"), true);
+    await new Promise((resolve) => setImmediate(resolve));
+    // The renderer must not write `agent` back: a Goal started from Strategy
+    // returns to Strategy on the Host (ADR 0348). It re-reads the Host instead.
+    assert.equal(invoked.some(([channel]) => channel === IPC.invoke.sessionConfigure), false);
+    assert.ok(refreshed >= 1);
+  } finally {
+    globalThis.window = previousWindow;
+    await server.close();
+  }
+});
+
+test("a queued Goal input also mirrors the Host's returned mode and survives pending config", async () => {
+  const server = await createServer({
+    root: fileURLToPath(new URL("..", import.meta.url)),
+    configFile: false,
+    server: { middlewareMode: true, hmr: false, ws: false },
+    appType: "custom",
+    optimizeDeps: { noDiscovery: true, include: [] },
+  });
+  const previousWindow = globalThis.window;
+  try {
+    const { createQueueSlice } = await server.ssrLoadModule("/src/stores/slices/queue-slice.ts");
+    const invoked = [];
+    let refreshed = 0;
+    globalThis.window = { piDesktop: { invoke: async (channel, payload) => {
+      invoked.push([channel, payload]);
+      if (channel === IPC.invoke.agentQueuePush) {
+        return { ok: true, data: { ...payload, id: "queued-goal", position: 1, createdAt: "2026-01-01T00:00:00Z" } };
+      }
+      if (channel === IPC.invoke.agentQueueList) return { ok: true, data: { entries: [] } };
+      throw new Error(`Unexpected IPC: ${channel}`);
+    } } };
+    let state = {
+      activeSessionId: "session-a",
+      sessions: [{ id: "session-a", title: "Goal task", mode: "goal", source: "desktop" }],
+      queuedPrompts: {},
+      pendingPlans: {},
+      runningSessions: {},
+      showToast: assert.fail,
+      refreshQueuedPrompts: async () => {},
+      refreshSessions: async () => {
+        refreshed += 1;
+        state = {
+          ...state,
+          sessions: state.sessions.map((session) => session.id === "session-a" ? { ...session, mode: "strategy" } : session),
+        };
+      },
+    };
+    const runtime = {
+      sessionModeSelections: new Map(),
+      pendingSessionConfigurations: new Map([["session-a", { mode: "goal", providerId: "p", modelId: "m", thinkingLevel: "high" }]]),
+    };
+    const slice = createQueueSlice({
+      get: () => state,
+      set: (update) => {
+        const next = typeof update === "function" ? update(state) : update;
+        state = { ...state, ...next };
+      },
+      runtime,
+      promptAttachmentsFromDraft: () => [],
+      withoutRecordKey: (record, key) => {
+        const next = { ...record };
+        delete next[key];
+        return next;
+      },
+      viewingSessionIdForPrompt: () => "session-a",
+      messageErrorFromUnknown: (error) => ({ code: "FAILED", message: String(error) }),
+      assistantErrorMessage: () => ({ role: "assistant", content: "failed" }),
+      materializeDraftSession: async () => null,
+    });
+
+    assert.equal(await slice.enqueuePrompt("Finish the goal", undefined, "session-a"), true);
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(invoked.some(([channel]) => channel === IPC.invoke.sessionConfigure), false);
+    assert.ok(refreshed >= 1);
+    // A model/permission change queued during the Goal turn must not carry the
+    // old `goal` mode back once the Host has returned the session to Strategy.
+    assert.equal(runtime.pendingSessionConfigurations.get("session-a").mode, "strategy");
+  } finally {
+    globalThis.window = previousWindow;
+    await server.close();
+  }
+});
+
+test("a failed refresh after an accepted Goal input still leaves Goal mode locally", async () => {
+  const server = await createServer({
+    root: fileURLToPath(new URL("..", import.meta.url)),
+    configFile: false,
+    server: { middlewareMode: true, hmr: false, ws: false },
+    appType: "custom",
+    optimizeDeps: { noDiscovery: true, include: [] },
+  });
+  const previousWindow = globalThis.window;
+  try {
+    const { createQueueSlice } = await server.ssrLoadModule("/src/stores/slices/queue-slice.ts");
+    globalThis.window = { piDesktop: { invoke: async (channel) => {
+      if (channel === IPC.invoke.agentPrompt) return { ok: true, data: { turnId: "turn-1" } };
+      if (channel === IPC.invoke.sessionDeriveTitle) return { ok: true, data: { updated: true } };
+      throw new Error(`Unexpected IPC: ${channel}`);
+    } } };
+    const toasts = [];
+    let state = {
+      activeSessionId: "session-a",
+      sessions: [{ id: "session-a", title: "Goal task", mode: "goal", source: "desktop" }],
+      messages: [],
+      pendingPlans: {},
+      runningSessions: {},
+      latestTurnResults: {},
+      sessionOutcomes: {},
+      showToast: (message) => { toasts.push(message); },
+      rememberModel() {},
+      refreshSessions: async () => { throw new Error("host offline"); },
+    };
+    const runtime = {
+      submittedComposerDrafts: new Map(),
+      sessionModeSelections: new Map(),
+      sessionTranscriptCache: new Map(),
+      pendingSessionConfigurations: new Map([["session-a", { mode: "goal", providerId: "p", modelId: "m", thinkingLevel: "high" }]]),
+      insertOptimisticUserMessage() {},
+      retractOptimisticUserMessage() {},
+    };
+    const slice = createQueueSlice({
+      get: () => state,
+      set: (update) => {
+        const next = typeof update === "function" ? update(state) : update;
+        state = { ...state, ...next };
+      },
+      runtime,
+      promptAttachmentsFromDraft: () => [],
+      withoutRecordKey: (record, key) => {
+        const next = { ...record };
+        delete next[key];
+        return next;
+      },
+      viewingSessionIdForPrompt: () => "session-a",
+      messageErrorFromUnknown: (error) => ({ code: "FAILED", message: String(error) }),
+      assistantErrorMessage: () => ({ role: "assistant", content: "failed" }),
+      materializeDraftSession: async () => null,
+    });
+
+    assert.equal(await slice.sendPrompt("Finish the goal", undefined, "session-a"), true);
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(state.sessions[0].mode, "agent");
+    assert.equal(runtime.pendingSessionConfigurations.get("session-a").mode, "agent");
+    assert.ok(toasts.some((message) => message.includes("host offline")));
+  } finally {
+    globalThis.window = previousWindow;
+    await server.close();
+  }
+});

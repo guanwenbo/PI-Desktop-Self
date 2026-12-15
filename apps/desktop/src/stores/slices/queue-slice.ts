@@ -4,6 +4,7 @@ import type {
   AgentQueueChangedEvent,
   AgentPromptAttachment,
   AppError,
+  Mode,
   UiMessage,
   QueuedTurnSummary,
 } from "@pi-desktop/shared";
@@ -51,7 +52,6 @@ export type QueueSliceDependencies = StoreAccess & {
   messageErrorFromUnknown: (error: unknown) => AppError;
   assistantErrorMessage: (error: AppError) => UiMessage;
   materializeDraftSession: (intent?: number) => Promise<string | null>;
-  flushPendingSessionConfiguration: (sessionId: string) => Promise<void>;
 };
 
 export function createQueueSlice({
@@ -64,7 +64,6 @@ export function createQueueSlice({
   messageErrorFromUnknown,
   assistantErrorMessage,
   materializeDraftSession,
-  flushPendingSessionConfiguration,
 }: QueueSliceDependencies): Pick<
   AppState,
   | "enqueuePrompt"
@@ -85,12 +84,38 @@ export function createQueueSlice({
     if ((runtime.sessionModeSelections.get(sessionId) ?? 0) !== selection) return;
     const current = get().sessions.find((session) => session.id === sessionId);
     if (!current || current.mode !== "goal") return;
-    const pending = runtime.pendingSessionConfigurations.get(sessionId);
-    runtime.pendingSessionConfigurations.set(sessionId, runtime.mergeSessionConfiguration(pending, { ...current, mode: "agent" }));
-    set((state) => ({ sessions: state.sessions.map((session) => session.id === sessionId ? { ...session, mode: "agent" } : session) }));
-    void flushPendingSessionConfiguration(sessionId).catch((error: unknown) => {
-      get().showToast(error instanceof Error ? error.message : String(error), { variant: "error" });
-    });
+    // The Host already returned the session to its Agent-level mode when it
+    // accepted the Goal input: plain Agent, or Strategy when the Goal started
+    // from Strategy (ADR 0348). Mirror the Host instead of writing `agent`
+    // back, which would drop the remembered Strategy mode.
+    void (async () => {
+      let applied: Mode | undefined;
+      try {
+        await get().refreshSessions();
+        applied = get().sessions.find((session) => session.id === sessionId)?.mode;
+      } catch (error) {
+        get().showToast(error instanceof Error ? error.message : String(error), { variant: "error" });
+      }
+      if ((runtime.sessionModeSelections.get(sessionId) ?? 0) !== selection) return;
+      // A stale or failed refresh must still leave the Goal picker: falling back
+      // to plain Agent is always safe, while keeping `goal` would re-enter Goal.
+      const appliedMode: Mode = applied && applied !== "goal" ? applied : "agent";
+      if (applied !== appliedMode) {
+        // The refresh failed or still reports the pre-reset Goal row: clear the
+        // Goal picker locally so the composer cannot start another Goal run.
+        set((state) => ({
+          sessions: state.sessions.map((session) =>
+            session.id === sessionId ? { ...session, mode: appliedMode } : session,
+          ),
+        }));
+      }
+      const pending = runtime.pendingSessionConfigurations?.get(sessionId);
+      // A model/permission change queued while the Goal turn ran carries the
+      // old `goal` mode; keep its other fields but never let it re-enter Goal.
+      if (pending && pending.mode === "goal") {
+        runtime.pendingSessionConfigurations.set(sessionId, { ...pending, mode: appliedMode });
+      }
+    })();
   }
 
   function toQueuedPrompt(entry: QueuedTurnSummary): QueuedPrompt {

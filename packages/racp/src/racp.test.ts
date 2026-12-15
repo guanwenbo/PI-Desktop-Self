@@ -349,6 +349,19 @@ describe("RACP-WS remote-host profile", () => {
     await expect(client.request("session/get", { sessionId: "nope" })).rejects.toMatchObject({ code: "NOT_FOUND" });
   });
 
+  it("accepts the builtin Strategy mode on create and configure", async () => {
+    const h = await harness();
+    const { client } = await h.connect(OWNER_TOKEN);
+    try {
+      const created = await client.request<{ session: { id: string; mode: string } }>("session/create", { title: "Strategy job", mode: "strategy" });
+      expect(created.session.mode).toBe("strategy");
+      const agent = await client.request<{ session: { id: string; mode: string } }>("session/create", { title: "Agent job" });
+      expect(agent.session.mode).toBe("agent");
+      const switched = await client.request<{ session: { mode: string } }>("session/configure", { sessionId: agent.session.id, mode: "strategy" });
+      expect(switched.session.mode).toBe("strategy");
+    } finally { await client.close(); }
+  });
+
   it("derives the Host-owned first-prompt title and reports a refusal", async () => {
     const h = await harness();
     const { client, events } = await h.connect(OWNER_TOKEN);

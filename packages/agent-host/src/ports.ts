@@ -130,7 +130,7 @@ export type SessionSummary = {
   workspaceLabel?: string;
   /** Private session-root identity used only for final local admission checks. */
   workspaceIdentity?: string | null;
-  mode: "agent" | "plan" | "goal";
+  mode: "agent" | "strategy" | "plan" | "goal";
   permissionMode: RacpPermissionMode;
   planningState?: RacpPlanningState;
   createdAt: string;

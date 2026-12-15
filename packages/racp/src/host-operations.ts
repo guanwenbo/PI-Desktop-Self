@@ -18,7 +18,7 @@ import type {
 export type SessionCreateInput = {
   title?: string;
   projectId?: string;
-  mode?: "agent" | "plan" | "goal";
+  mode?: "agent" | "strategy" | "plan" | "goal";
   providerId?: string;
   modelId?: string;
   thinkingLevel?: string;
@@ -26,7 +26,7 @@ export type SessionCreateInput = {
 };
 
 export type SessionConfigureInput = {
-  mode?: "agent" | "plan" | "goal";
+  mode?: "agent" | "strategy" | "plan" | "goal";
   providerId?: string;
   modelId?: string;
   thinkingLevel?: string;

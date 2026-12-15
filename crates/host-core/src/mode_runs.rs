@@ -31,6 +31,32 @@ pub use model::{CompleteStageParams, GateResultParams, ModeRun, SessionParams, S
 pub use policy::{authorization, tool_policy, tool_policy_conn, ToolPolicy};
 pub use return_mode::settle_return;
 
+/// Whether `mode` is a contract-level mode for a session configured with the
+/// given snapshot hash. Builtin Plan/Goal always are, Agent/Strategy never,
+/// and a user-defined mode is classified by its stored definition.
+pub fn is_contract_mode(
+    conn: &rusqlite::Connection,
+    mode: &str,
+    snapshot_hash: Option<&str>,
+) -> bool {
+    match mode {
+        "agent" | "strategy" => false,
+        "plan" | "goal" => true,
+        other => {
+            let Some(hash) = snapshot_hash else {
+                return false;
+            };
+            snapshot::load(conn, hash)
+                .ok()
+                .flatten()
+                .is_some_and(|stored| {
+                    stored.definition.id == other
+                        && stored.definition.permission == snapshot::ModePermission::Contract
+                })
+        }
+    }
+}
+
 /// Mode ids are `^[a-z][a-z0-9-]{0,39}$`, shared with `MODE_ID_RE` in
 /// `packages/shared/src/mode-definition.ts`.
 pub fn is_mode_id(value: &str) -> bool {

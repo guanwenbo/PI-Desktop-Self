@@ -104,7 +104,7 @@ fn resolve(
             }
         }
     }
-    Ok(if mode == "agent" {
+    Ok(if mode == "agent" || mode == "strategy" {
         ToolPolicy::Agent
     } else {
         ToolPolicy::Contract
@@ -114,7 +114,7 @@ fn resolve(
 /// A claimed builtin Goal remains the execution identity after input reset.
 /// An explicit Plan selection still applies its contract hard deny.
 fn execution_mode(conn: &Connection, session_id: &str, mode: String) -> Result<String> {
-    if mode == "agent" {
+    if mode == "agent" || mode == "strategy" {
         if let Some(run) = repository::open_run(conn, session_id)? {
             if run.mode_id == "goal" && run.active_turn_id.is_some() {
                 return Ok(run.mode_id);

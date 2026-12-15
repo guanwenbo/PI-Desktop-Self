@@ -2,8 +2,10 @@
 
 ## 0. Durable operating mode versus live planning state
 
-Each session persists exactly one operating mode: `agent | plan | goal`. There
-is one
+Each session persists exactly one operating mode: `agent | strategy | plan | goal`.
+`strategy` is the builtin Agent-level mode that adds adaptive second-opinion
+consultation (ADR 0348); it shares the Agent tool policy and adds no contract
+state. There is one
 pi Agent. Live planning state and execution status are host/runtime projections.
 Plan and Goal are **contract modes**: both negotiate a proposal before executing
 and share one projection, one approval row, and one hard deny (**D198**). `kind`

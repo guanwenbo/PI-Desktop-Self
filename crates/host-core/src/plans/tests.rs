@@ -836,6 +836,65 @@ fn submitting_the_other_contract_kind_is_rejected() {
 }
 
 #[test]
+fn approving_a_plan_from_strategy_returns_to_strategy() {
+    let (dir, db) = test_db();
+    let root = dir.path().join("workspace");
+    fs::create_dir_all(&root).unwrap();
+    let session = sessions::create_session(
+        &db,
+        Some("Strategy".into()),
+        Some("strategy".into()),
+        None,
+        None,
+        Some(root.to_string_lossy().into_owned()),
+    )
+    .unwrap();
+    let turn = live_turn(&db, &session.id);
+    let manager = PlanManager;
+    manager
+        .enter(&db, &session.id, &turn, "enter-plan-call", KIND_PLAN)
+        .unwrap();
+    assert_eq!(
+        sessions::session_mode(&db, &session.id).unwrap().as_deref(),
+        Some("plan")
+    );
+    let proposal = manager
+        .submit(
+            &db,
+            PlanSubmitParams {
+                workspace_root: &root,
+                session_id: &session.id,
+                turn_id: &turn,
+                tool_call_id: "call-1",
+                kind: KIND_PLAN,
+                title: "Build API",
+                markdown: "# Plan\n- implement",
+                question: "Proceed?",
+            },
+        )
+        .unwrap();
+    manager
+        .resolve(
+            &db,
+            PlanResolveParams {
+                workspace_root: Some(&root),
+                proposal_id: &proposal.id,
+                session_id: &session.id,
+                turn_id: &turn,
+                tool_call_id: "call-1",
+                version: Some(proposal.version),
+                action: "approve",
+                target_permission_mode: Some("accept-edits"),
+            },
+        )
+        .unwrap();
+    assert_eq!(
+        sessions::session_mode(&db, &session.id).unwrap().as_deref(),
+        Some("strategy")
+    );
+}
+
+#[test]
 fn entering_goal_mode_writes_the_goal_mode_and_kind() {
     let (dir, db) = test_db();
     let root = dir.path().join("workspace");
@@ -884,6 +943,32 @@ fn entering_goal_mode_writes_the_goal_mode_and_kind() {
             .unwrap_err()
             .to_string(),
         "PLAN_INVALID_ARGUMENT"
+    );
+}
+
+#[test]
+fn strategy_mode_can_enter_plan_like_agent() {
+    let (dir, db) = test_db();
+    let root = dir.path().join("workspace");
+    fs::create_dir_all(&root).unwrap();
+    let session = sessions::create_session(
+        &db,
+        Some("Strategy".into()),
+        Some("strategy".into()),
+        None,
+        None,
+        Some(root.to_string_lossy().into_owned()),
+    )
+    .unwrap();
+    let turn = live_turn(&db, &session.id);
+
+    PlanManager
+        .enter(&db, &session.id, &turn, "enter-plan-call", KIND_PLAN)
+        .unwrap();
+
+    assert_eq!(
+        sessions::session_mode(&db, &session.id).unwrap().as_deref(),
+        Some("plan")
     );
 }
 

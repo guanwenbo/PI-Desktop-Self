@@ -299,6 +299,8 @@ import {
   withOpenCodeSessionHeaders,
 } from "./opencode-session-headers.js";
 import { withFastModeOptions } from "./fast-mode.js";
+import { ConsultBridge, consultationMessage, sharedConsultTelemetry } from "./consult-runtime.js";
+import { completeOneShot } from "./one-shot-complete.js";
 import { withSessionAffinityOptions } from "./session-affinity.js";
 import { withCompactionRequestHeaders } from "./compaction-request.js";
 import type { CompactionRequestShape } from "./compaction-diagnostics.js";
@@ -872,6 +874,29 @@ function submitToolKind(name: string): ProposalKind | undefined {
       : undefined;
 }
 
+/** The strategy prompt lets the model ask for a second opinion with this token. */
+const SECOND_OPINION_MARKER = /\[\[\s*second[- ]opinion\s*\]\]/i;
+
+/** Tool name + arguments: identical retries produce the same key. */
+function strategyActionKey(toolName: string, args: unknown): string {
+  try {
+    return `${toolName}:${typeof args === "string" ? args : JSON.stringify(args)}`;
+  } catch {
+    return toolName;
+  }
+}
+
+/** First 2000 characters of a failed tool result, for the reference prompt. */
+function strategyFailureSummary(result: unknown): string | undefined {
+  if (result === undefined || result === null) return undefined;
+  try {
+    const text = typeof result === "string" ? result : JSON.stringify(result);
+    return text.length > 2000 ? `${text.slice(0, 2000)}…` : text;
+  } catch {
+    return undefined;
+  }
+}
+
 function modeLabel(mode: Mode): string {
   return mode === "plan" ? "Plan" : mode === "goal" ? "Goal" : "Agent";
 }
@@ -1077,6 +1102,13 @@ export type AgentRuntimeOptions = {
   /** The user's System One endpoint; absent means the TypeSafe default. */
   jevEndpoint?: JevEndpoint;
   /**
+   * Reference model the builtin `strategy` mode consults when a run stalls,
+   * resolved by Electron main from settings. Absent leaves strategy as Agent.
+   */
+  strategyReference?: RuntimeProviderConfig;
+  /** JSONL path for strategy-mode consultation telemetry. */
+  strategyConsultLog?: string;
+  /**
    * Whether the `Computer` tool is offered at all (ADR 0342). Resolved by
    * Electron main from settings, so a disabled feature is absent from the
    * prompt rather than advertised and refused on every call.
@@ -1179,6 +1211,8 @@ export type RuntimeMatchConfig = {
   thinkingLevel: SessionThinkingLevel;
   jevApiKey?: string;
   jevEndpoint?: JevEndpoint;
+  strategyReference?: RuntimeProviderConfig;
+  strategyConsultLog?: string;
   computerUseEnabled?: boolean;
   pluginTools?: PluginToolDef[];
   pluginSkills?: PluginSkillDef[];
@@ -2044,6 +2078,9 @@ export class DesktopAgentRuntime {
   private fastMode = false;
   private jevApiKey?: string;
   private jevEndpoint?: JevEndpoint;
+  private strategyReference?: RuntimeProviderConfig;
+  private strategyConsultLog?: string;
+  private strategyConsult?: ConsultBridge;
   private computerUseEnabled = false;
   private activeProviderRetryAttempt = 0;
   private providerRetryInProgress = false;
@@ -2162,6 +2199,8 @@ export class DesktopAgentRuntime {
     this.fastMode = opts.fastMode === true;
     this.jevApiKey = opts.jevApiKey;
     this.jevEndpoint = opts.jevEndpoint;
+    this.strategyReference = opts.strategyReference;
+    this.strategyConsultLog = opts.strategyConsultLog;
     this.computerUseEnabled = opts.computerUseEnabled === true;
     this.host = opts.host;
     this.batchPlanner = new BatchPlanner(this.host, this.sessionId);
@@ -2533,6 +2572,10 @@ Do not invent objections or turn speculative risks into blockers. Stop when the 
       this.setPlanningState(planningState, details);
       return;
     }
+    // A mode transition ends the consultation scope: strategy advice must
+    // never leak into a later Plan/Agent/Goal turn, and a new Strategy turn
+    // starts with a fresh tracker.
+    this.strategyConsult = undefined;
     this.activeDeferredToolNames.clear();
     this.rebuildToolCatalog();
     this.restoreDeferredToolsFromContext();
@@ -2808,7 +2851,7 @@ Do not invent objections or turn speculative risks into blockers. Stop when the 
         reason: `${context.toolCall.name} is no longer available. Goal mode is selected by the user and runs as a staged mode; continue in the current mode.`,
       };
     }
-    if (enterKind && this.mode !== "agent") {
+    if (enterKind && this.mode !== "agent" && this.mode !== "strategy") {
       return {
         block: true,
         reason: `${context.toolCall.name} is available only in Agent mode.`,
@@ -2894,6 +2937,8 @@ Do not invent objections or turn speculative risks into blockers. Stop when the 
       ["mode", this.mode === config.mode],
       ["jevApiKey", this.jevApiKey === config.jevApiKey],
       ["jevEndpoint", jevEndpointsEqual(this.jevEndpoint, config.jevEndpoint)],
+      ["strategyReference", safeJson(this.strategyReference ?? null) === safeJson(config.strategyReference ?? null)],
+      ["strategyConsultLog", (this.strategyConsultLog ?? "") === (config.strategyConsultLog ?? "")],
       // Turning computer use on or off changes the tool list, so the runtime
       // is retired rather than left advertising a stale set.
       ["computerUseEnabled", this.computerUseEnabled === (config.computerUseEnabled === true)],
@@ -4392,7 +4437,7 @@ Do not invent objections or turn speculative risks into blockers. Stop when the 
     // mode, so EnterGoalMode and SubmitGoal are never offered. CompleteStage
     // exists only while this turn holds a run claim.
     const modeTools = [
-      ...(this.mode === "agent" ? [this.buildEnterModeTool("plan")] : []),
+      ...(this.mode === "agent" || this.mode === "strategy" ? [this.buildEnterModeTool("plan")] : []),
       ...(this.mode === "plan" ? [this.buildSubmitTool("plan")] : []),
       ...(this.modeState.modeTurn ? [this.buildCompleteStageTool()] : []),
     ];
@@ -7755,6 +7800,14 @@ Do not invent objections or turn speculative risks into blockers. Stop when the 
    */
   private async prepareNextTurn(
     turn: PrepareNextTurnContext,
+    signal?: AbortSignal,
+  ): Promise<AgentLoopTurnUpdate> {
+    const update = await this.prepareNextTurnInner(turn, signal);
+    return this.withStrategyAdvice(update, signal);
+  }
+
+  private async prepareNextTurnInner(
+    turn: PrepareNextTurnContext,
     _signal?: AbortSignal,
   ): Promise<AgentLoopTurnUpdate> {
     let context = this.rebuiltAgentContext();
@@ -7823,6 +7876,53 @@ Do not invent objections or turn speculative risks into blockers. Stop when the 
       );
     }
     return { context };
+  }
+
+  /**
+   * Strategy mode only: ask the policy at the request boundary and append the
+   * kept advice as a request-only user message. Every other mode returns the
+   * update untouched, so Agent/Plan/Goal requests stay byte-identical.
+   */
+  private async withStrategyAdvice(
+    update: AgentLoopTurnUpdate,
+    signal?: AbortSignal,
+  ): Promise<AgentLoopTurnUpdate> {
+    if (signal?.aborted) return update;
+    if (this.mode !== "strategy") return update;
+    const bridge = this.strategyConsult;
+    if (!bridge || !update.context) return update;
+    const budget = this.contextBudget(update.context.messages);
+    const spent = budget.hardLimit > 0 ? Math.min(1, budget.tokens / budget.hardLimit) : 0;
+    const advice = await bridge.maybeConsult(spent, signal);
+    if (!advice || signal?.aborted) return update;
+    // A slow reference call can outlive a mode switch: the bridge the advice
+    // came from is no longer this run's, so the update stays untouched.
+    if (this.mode !== "strategy" || this.strategyConsult !== bridge) return update;
+    const message = consultationMessage(advice) as unknown as AgentMessage;
+    return { ...update, context: { ...update.context, messages: [...update.context.messages, message] } };
+  }
+
+  private async requestStrategyReference(
+    prompt: string,
+    signal?: AbortSignal,
+  ): Promise<{ text: string; usage?: { inputTokens?: number; outputTokens?: number } }> {
+    const reference = this.strategyReference;
+    if (!reference) throw new Error("strategy reference model is not configured");
+    const usageTurnId = this.turnId;
+    const result = await completeOneShot(
+      reference,
+      {
+        systemPrompt:
+          "You are a stronger reference model answering a second-opinion request from a coding agent. Reply concisely with the root cause and the single next action.",
+        messages: [{ role: "user", content: [{ type: "text", text: prompt }], timestamp: Date.now() }],
+      },
+      "off",
+      { maxOutputTokens: 800, sessionId: this.sessionId, idleTimeoutMs: streamIdleTimeoutMs(), ...(signal ? { signal } : {}) },
+    );
+    // The reference call is a real paid request: account for it in session
+    // usage/cost like any other provider call.
+    if (result.usage) this.emit({ type: "usage", usage: result.usage }, usageTurnId);
+    return { text: result.text, ...(result.usage ? { usage: result.usage as unknown as { inputTokens?: number; outputTokens?: number } } : {}) };
   }
 
   /** A replaceable reminder section expires when compaction opens a new window. */
@@ -9084,6 +9184,9 @@ Do not invent objections or turn speculative risks into blockers. Stop when the 
         if (this.currentAssistant && event.message.role === "assistant") {
           const assistantId = this.currentAssistant.id;
           const content = assistantContent((event.message as any).content);
+          if (this.strategyConsult && SECOND_OPINION_MARKER.test(content.text)) {
+            this.strategyConsult.requestConsultation();
+          }
           // pi-agent-core encodes stream failures in the final message
           // (stopReason "error"/"aborted" + errorMessage) and resolves the
           // prompt normally, so this is where provider/model errors surface.
@@ -9451,9 +9554,14 @@ Do not invent objections or turn speculative risks into blockers. Stop when the 
         // The agent issues the follow-up provider request as soon as the tool
         // results are in, so this is the anchor for the next providerWaitMs.
         {
-          const endedAt = Date.now();
           const activeTool = this.activeToolCalls.get(event.toolCallId);
           this.activeToolCalls.delete(event.toolCallId);
+          this.strategyConsult?.onToolEnd(
+            event.isError === true,
+            event.isError === true ? strategyFailureSummary(event.result) : undefined,
+            activeTool ? strategyActionKey(activeTool.toolName, activeTool.args) : undefined,
+          );
+          const endedAt = Date.now();
           if (
             this.activeToolCalls.size === 0 &&
             !this.disposed &&
@@ -9501,6 +9609,7 @@ Do not invent objections or turn speculative risks into blockers. Stop when the 
         }
         break;
       case "turn_end":
+        this.strategyConsult?.onRoundEnd();
         this.batchPlanner.settleBatch(event.message);
         if (
           this.suppressOverflowRunEnd ||
@@ -9825,6 +9934,15 @@ Do not invent objections or turn speculative risks into blockers. Stop when the 
     this.retainPendingSteering();
     const nextTurnId = durableTurnId;
     this.turnId = nextTurnId;
+    this.strategyConsult =
+      this.mode === "strategy" && this.strategyReference
+        ? new ConsultBridge({
+            sessionId: this.sessionId,
+            turnId: nextTurnId,
+            log: this.strategyConsultLog ? sharedConsultTelemetry(this.strategyConsultLog) : () => {},
+            requestReference: (prompt, signal) => this.requestStrategyReference(prompt, signal),
+          })
+        : undefined;
     this.acceptingSteering = true;
     this.gracefulStopRequested = false;
     this.runCancelled = false;
@@ -10283,6 +10401,11 @@ Do not invent objections or turn speculative risks into blockers. Stop when the 
     if (this.compactionInProgress) this.compactionAborted = true;
     this.compactionAbort?.abort();
     await closingExtensions;
+    // Telemetry is best-effort: flushing the shared sink here keeps the last
+    // accepted lines on shutdown without ever delaying disposal on failure.
+    if (this.strategyConsultLog) {
+      await sharedConsultTelemetry(this.strategyConsultLog).flush?.();
+    }
     // Release pi-ai's per-session provider state (Anthropic message-thread continuation, strict-tool
     // downgrades) once nothing can send for it; an idle release keeps it for the rebuilt runtime (#2798).
     if (!options.keepProviderState) cleanupSessionResources(this.sessionId);

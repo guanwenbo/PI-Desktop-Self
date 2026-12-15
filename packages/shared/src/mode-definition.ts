@@ -112,7 +112,7 @@ export const MODE_ID_RE = /^[a-z][a-z0-9-]{0,39}$/;
 export const MODE_VARIABLE_RE = /\{\{\s*([^{}]*?)\s*\}\}/g;
 
 /** Builtin mode ids. `agent` is also the fallback for a missing mode. */
-export const BUILTIN_MODE_IDS = ["agent", "plan", "goal"] as const;
+export const BUILTIN_MODE_IDS = ["agent", "strategy", "plan", "goal"] as const;
 export const DEFAULT_MODE_ID = "agent";
 
 export function isModeId(value: unknown): value is string {

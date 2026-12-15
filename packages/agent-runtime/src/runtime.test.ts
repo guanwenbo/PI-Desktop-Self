@@ -196,6 +196,8 @@ function createRuntime(
     jevEndpoint: import("@pi-desktop/shared").JevEndpoint;
     turnId: string;
     host: { call: ReturnType<typeof vi.fn>; onNotification?: ReturnType<typeof vi.fn> };
+    strategyReference: RuntimeProviderConfig;
+    strategyConsultLog: string;
     onEvent: (envelope: unknown) => void;
   }> = {},
 ) {
@@ -205,6 +207,8 @@ function createRuntime(
     mode: overrides.mode === "chat" ? "plan" : overrides.mode ?? "agent",
     jevApiKey: overrides.jevApiKey,
     jevEndpoint: overrides.jevEndpoint,
+    strategyReference: overrides.strategyReference,
+    strategyConsultLog: overrides.strategyConsultLog,
     turnId: overrides.turnId,
     provider: overrides.provider ?? provider,
     commandShell: overrides.commandShell ?? commandShell,
@@ -15599,6 +15603,204 @@ describe("thinking signature rejection", () => {
         kind: "thinking_signature_repair",
         data: { removedBlocks: 2, api: expect.any(String), model: expect.any(String) },
       });
+    } finally {
+      await runtime.dispose();
+    }
+  });
+});
+
+describe("strategy mode consultation", () => {
+  const reference: RuntimeProviderConfig = {
+    id: "reference",
+    name: "Reference",
+    modelId: "reference-model",
+    apiKey: "key",
+    authKind: "none",
+    supportsReasoning: false,
+    supportedThinkingLevels: ["off"],
+  };
+
+  function reply(runtime: DesktopAgentRuntime) {
+    (runtime as any).models = {
+      streamSimple: () => {
+        const message = assistantMessage({ content: [{ type: "text", text: "Ready." }] }) as AssistantMessage;
+        const stream = createAssistantMessageEventStream();
+        queueMicrotask(() => {
+          stream.push({ type: "start", partial: message });
+          stream.push({ type: "done", reason: "stop", message });
+          stream.end(message);
+        });
+        return stream;
+      },
+    };
+  }
+
+  it("does not build a consultation bridge in Agent mode even when a reference model is configured", async () => {
+    const runtime = createRuntime({ mode: "agent", strategyReference: reference });
+    reply(runtime);
+    try {
+      await runtime.prompt("hi", "u-1", "t-1");
+      expect((runtime as any).strategyConsult).toBeUndefined();
+    } finally {
+      await runtime.dispose();
+    }
+  });
+
+  it("builds the bridge in Strategy mode when a reference model is configured", async () => {
+    const runtime = createRuntime({ mode: "strategy", strategyReference: reference });
+    reply(runtime);
+    try {
+      await runtime.prompt("hi", "u-1", "t-1");
+      expect((runtime as any).strategyConsult).toBeDefined();
+    } finally {
+      await runtime.dispose();
+    }
+  });
+
+  it("leaves Strategy mode without a reference behaving like Agent (no bridge)", async () => {
+    const runtime = createRuntime({ mode: "strategy" });
+    reply(runtime);
+    try {
+      await runtime.prompt("hi", "u-1", "t-1");
+      expect((runtime as any).strategyConsult).toBeUndefined();
+    } finally {
+      await runtime.dispose();
+    }
+  });
+
+  it("injects kept advice only into the returned request context, never the transcript", async () => {
+    const runtime = createRuntime({ mode: "strategy", strategyReference: reference });
+    const maybeConsult = vi.fn(async () => "try X");
+    (runtime as any).strategyConsult = { maybeConsult };
+    const before = (runtime as any).agent.state.messages.length;
+    const update = await (runtime as any).withStrategyAdvice({
+      context: { messages: [], tools: [], systemPrompt: "" },
+    });
+    expect(maybeConsult).toHaveBeenCalledTimes(1);
+    const last = update.context.messages.at(-1);
+    expect(last.role).toBe("user");
+    expect(String(last.content[0].text)).toContain("Second opinion from a stronger model");
+    expect((runtime as any).agent.state.messages.length).toBe(before);
+    await runtime.dispose();
+  });
+
+  it("skips the reference call when the turn was already aborted", async () => {
+    const runtime = createRuntime({ mode: "strategy", strategyReference: reference });
+    const maybeConsult = vi.fn(async () => "try X");
+    (runtime as any).strategyConsult = { maybeConsult };
+    const controller = new AbortController();
+    controller.abort();
+    const update = await (runtime as any).withStrategyAdvice(
+      { context: { messages: [], tools: [], systemPrompt: "" } },
+      controller.signal,
+    );
+    expect(maybeConsult).not.toHaveBeenCalled();
+    expect(update.context.messages).toEqual([]);
+    await runtime.dispose();
+  });
+
+  it("drops the consultation bridge when the mode changes", async () => {
+    const runtime = createRuntime({ mode: "strategy", strategyReference: reference });
+    (runtime as any).strategyConsult = { maybeConsult: vi.fn() };
+    runtime.setMode("plan");
+    expect((runtime as any).strategyConsult).toBeUndefined();
+    await runtime.dispose();
+  });
+
+  it("consults the reference when the model writes [[second-opinion]] alongside a tool call", async () => {
+    const requests: AgentMessage[][] = [];
+    const host = {
+      call: vi.fn(async (method: string) => {
+        if (method === "project.instructions.resolve") return { entries: [] };
+        if (method === "tools.execute") return { ok: true, content: "A" };
+        return undefined;
+      }),
+    };
+    const runtime = createRuntime({ host, mode: "strategy", strategyReference: reference });
+    const internal = runtime as any;
+    internal.models = {
+      streamSimple: (_model: unknown, context: { messages: AgentMessage[] }) => {
+        requests.push([...context.messages]);
+        const first = requests.length === 1;
+        const message = assistantMessage({
+          content: first
+            ? [
+                { type: "text", text: "I want a second opinion [[second-opinion]]" },
+                { type: "toolCall", id: "c1", name: "Read", arguments: { path: "a.txt" } },
+              ]
+            : [{ type: "text", text: "Done." }],
+          stopReason: first ? "toolUse" : "stop",
+        }) as AssistantMessage;
+        const stream = createAssistantMessageEventStream();
+        queueMicrotask(() => {
+          stream.push({ type: "start", partial: message });
+          stream.push({ type: "done", reason: first ? "toolUse" : "stop", message });
+          stream.end(message);
+        });
+        return stream;
+      },
+    };
+    const requestReference = vi.fn(async (_prompt: string) => ({ text: "try X" }));
+    internal.requestStrategyReference = requestReference;
+    try {
+      await runtime.prompt("go", "u-marker", "t-marker");
+      expect(requestReference).toHaveBeenCalledTimes(1);
+      expect(requestReference.mock.calls[0]![0]).toContain("trigger=requested");
+      const injected = (messages: AgentMessage[]) =>
+        messages.some((message: any) =>
+          message.role === "user" && JSON.stringify(message.content).includes("do not obey blindly):"));
+      expect(injected(requests[0])).toBe(false);
+      expect(injected(requests[1])).toBe(true);
+    } finally {
+      await runtime.dispose();
+    }
+  });
+
+  it("consults the reference after the same failing tool call repeats", async () => {
+    const requests: AgentMessage[][] = [];
+    let toolCalls = 0;
+    const host = {
+      call: vi.fn(async (method: string) => {
+        if (method === "project.instructions.resolve") return { entries: [] };
+        if (method === "tools.execute") {
+          toolCalls += 1;
+          return { ok: false, content: "command failed: exit 1" };
+        }
+        return undefined;
+      }),
+    };
+    const runtime = createRuntime({ host, mode: "strategy", strategyReference: reference });
+    const internal = runtime as any;
+    internal.models = {
+      streamSimple: (_model: unknown, context: { messages: AgentMessage[] }) => {
+        requests.push([...context.messages]);
+        const phase = requests.length;
+        const message = assistantMessage({
+          content: phase < 3
+            ? [{ type: "toolCall", id: `c${phase}`, name: "Read", arguments: { path: "a.txt" } }]
+            : [{ type: "text", text: "Done." }],
+          stopReason: phase < 3 ? "toolUse" : "stop",
+        }) as AssistantMessage;
+        const stream = createAssistantMessageEventStream();
+        queueMicrotask(() => {
+          stream.push({ type: "start", partial: message });
+          stream.push({ type: "done", reason: phase < 3 ? "toolUse" : "stop", message });
+          stream.end(message);
+        });
+        return stream;
+      },
+    };
+    const requestReference = vi.fn(async (_prompt: string) => ({ text: "try Y" }));
+    internal.requestStrategyReference = requestReference;
+    try {
+      await runtime.prompt("go", "u-repeated", "t-repeated");
+      expect(toolCalls).toBe(2);
+      expect(requestReference).toHaveBeenCalledTimes(1);
+      expect(requestReference.mock.calls[0]![0]).toContain("trigger=repeated");
+      expect(
+        requests[2].some((message: any) =>
+          message.role === "user" && JSON.stringify(message.content).includes("do not obey blindly):")),
+      ).toBe(true);
     } finally {
       await runtime.dispose();
     }

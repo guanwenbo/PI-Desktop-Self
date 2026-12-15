@@ -59,11 +59,9 @@ fn execute_inner(st: &AppState, p: &ToolsExecuteParams) -> Result<Value, JsonRpc
     let summary = sessions::session_summary(&st.db, &p.session_id)
         .map_err(|e| rpc_err(1000, e.to_string(), "INTERNAL"))?
         .ok_or_else(|| rpc_err(1007, "session not found", "SESSION_NOT_FOUND"))?;
-    if sessions::session_mode(&st.db, &p.session_id)
-        .map_err(|e| rpc_err(1000, e.to_string(), "INTERNAL"))?
-        .as_deref()
-        != Some("agent")
-    {
+    let session_mode = sessions::session_mode(&st.db, &p.session_id)
+        .map_err(|e| rpc_err(1000, e.to_string(), "INTERNAL"))?;
+    if !matches!(session_mode.as_deref(), Some("agent") | Some("strategy")) {
         return Err(rpc_err(
             1002,
             "scheduled tools require Agent mode",
@@ -465,6 +463,15 @@ mod tests {
             Some(path.clone()),
         )
         .unwrap();
+        let strategy = sessions::create_session(
+            &st.db,
+            None,
+            Some("strategy".into()),
+            None,
+            None,
+            Some(path.clone()),
+        )
+        .unwrap();
         let state = Arc::new(Mutex::new(st));
         let created = call(
             &state,
@@ -494,6 +501,9 @@ mod tests {
         assert_eq!(forbidden["errorCode"], "NOT_FOUND");
         let denied = call(&state, &plan.id, "ScheduledTaskDelete", json!({"id":id})).await;
         assert_eq!(denied["errorCode"], "TOOL_DISABLED_IN_PLAN");
+        // Strategy is the Agent-level superset: scheduled tools stay available.
+        let strategy_list = call(&state, &strategy.id, "ScheduledTaskList", json!({})).await;
+        assert_eq!(strategy_list["ok"], true, "{strategy_list}");
         let update = call(
             &state,
             &session.id,

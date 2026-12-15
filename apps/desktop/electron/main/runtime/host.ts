@@ -231,7 +231,11 @@ export function createHostRuntime({
             // (ADR 0211).
             let sessionMode: "agent" | "plan" | "goal" | undefined;
             const normalizedMode = typeof q.mode === "string" ? q.mode : undefined;
-            if (normalizedMode === "agent" || normalizedMode === "plan" || normalizedMode === "goal") {
+            if (normalizedMode === "strategy") {
+              // Strategy is Agent-level with consultation; plan-safe gates
+              // must treat it as the same Agent identity.
+              sessionMode = "agent";
+            } else if (normalizedMode === "agent" || normalizedMode === "plan" || normalizedMode === "goal") {
               sessionMode = normalizedMode;
             } else if (normalizedMode) {
               // A user-defined mode id: host-core reports its tool policy as
@@ -248,7 +252,11 @@ export function createHostRuntime({
                   };
                 }>("session.get", { id: q.sessionId, messageLimit: 1 });
                 const session = detail?.session;
-                if (session?.mode === "agent" || session?.mode === "plan" || session?.mode === "goal") {
+                if (session?.mode === "strategy") {
+                  // Strategy is the Agent-level mode with consultation; plugins
+                  // that gate on Agent see the same identity.
+                  sessionMode = "agent";
+                } else if (session?.mode === "agent" || session?.mode === "plan" || session?.mode === "goal") {
                   sessionMode = session.mode;
                 } else if (typeof session?.mode === "string" && session.mode) {
                   sessionMode = "plan";

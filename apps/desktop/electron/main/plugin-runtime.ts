@@ -191,7 +191,7 @@ export type RegisteredPluginTool = {
        */
       turnId?: string;
       signal?: AbortSignal;
-      mode?: "agent" | "plan" | "goal";
+      mode?: "agent" | "strategy" | "plan" | "goal";
       modelKey?: string;
       thinkingLevel?: string;
     },

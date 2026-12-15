@@ -56,6 +56,7 @@ function catalog() {
     directory: "/home/user/.pi/modes",
     modes: [
       entry("agent", { source: "builtin", label: "Agent" }),
+      entry("strategy", { source: "builtin", label: "Strategy" }),
       entry("plan", { source: "builtin", label: "Plan" }),
       entry("goal", {
         source: "builtin", label: "Goal", staged: true,
@@ -403,9 +404,9 @@ app.whenReady().then(async () => {
 
     // Picker: builtins localized first, then user modes as written; the
     // reserved document is not offered and the unavailable one cannot be picked.
-    assert.deepEqual(result.pickerLabels.slice(0, 3), ["Agent", "Plan", "Goal"]);
-    assert.deepEqual(result.pickerLabels.slice(3, 5), ["Code review", "Broken modeUnavailable"]);
-    assert.equal(result.pickerLabels.length, 5);
+    assert.deepEqual(result.pickerLabels.slice(0, 4), ["Agent", "Strategy", "Plan", "Goal"]);
+    assert.deepEqual(result.pickerLabels.slice(4, 6), ["Code review", "Broken modeUnavailable"]);
+    assert.equal(result.pickerLabels.length, 6);
     assert.equal(result.unavailableDisabled, true);
     assert.equal(result.unavailableReason, 'Unavailable: stages.work: unknown key "deploy"');
     assert.equal(result.customTooltip, "Review the current diff");
@@ -442,7 +443,7 @@ app.whenReady().then(async () => {
 
     // Settings → Modes.
     assert.equal(result.directory, "/home/user/.pi/modes");
-    assert.deepEqual(result.rows, ["agent", "plan", "goal", "broken", "plan", "review"]);
+    assert.deepEqual(result.rows, ["agent", "strategy", "plan", "goal", "broken", "plan", "review"]);
     assert.equal(result.builtinEditable, true);
     assert.equal(result.customizedBadge, true);
     assert.deepEqual(result.overrideWrites, [

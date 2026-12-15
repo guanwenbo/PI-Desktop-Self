@@ -34,13 +34,11 @@ export interface ConsultState {
   spent: number;
   /** The main model repeated its previous action verbatim. */
   repeatedAction?: boolean;
-  /** The main model said it is unsure what to do next. */
-  uncertain?: boolean;
   /** The main model asked for a second opinion directly. */
   requested?: boolean;
 }
 
-export type ConsultTrigger = "requested" | "repeated" | "stalled" | "uncertain";
+export type ConsultTrigger = "requested" | "repeated" | "stalled";
 
 export type ConsultSkipReason =
   | "budget-spent"
@@ -59,7 +57,7 @@ export const CONSULT_LIMITS = {
   maxConsultations: 6,
   /** Rounds that must pass between two consultations. */
   minGap: 2,
-  /** Budget share above which a consultation is no longer affordable. */
+  /** Context-window share (`spent`) above which a consultation is skipped. */
   spendCeiling: 0.85,
   /** Consecutive failures that justify a second opinion. */
   failureLimit: 2,
@@ -95,7 +93,6 @@ export function decideConsultation(state: ConsultState): ConsultDecision {
   if (state.iteration - state.lastProgress >= stallRounds) {
     return { consult: true, trigger: "stalled" };
   }
-  if (state.uncertain) return { consult: true, trigger: "uncertain" };
   return { consult: false, reason: "on-track" };
 }
 

@@ -137,6 +137,10 @@ type RuntimeParams = {
   jevApiKey?: string;
   /** The user's System One endpoint; absent means the TypeSafe default. */
   jevEndpoint?: JevEndpoint;
+  /** Reference model strategy mode consults; resolved by Electron main. */
+  strategyReference?: RuntimeProviderConfig;
+  /** JSONL path for strategy-mode consultation telemetry. */
+  strategyConsultLog?: string;
   provider: RuntimeProviderConfig;
   commandShell: CommandShellOption;
   pluginTools?: PluginToolDef[];
@@ -246,6 +250,9 @@ async function runtimeFor(
       withVendorAuth(sessionId, pinned),
     ]),
   );
+  const strategyReference = params.strategyReference
+    ? withVendorAuth(sessionId, params.strategyReference)
+    : undefined;
   if (
     !provider?.modelId ||
     (!provider.apiKey &&
@@ -277,6 +284,8 @@ async function runtimeFor(
     subagentModelKeys,
     jevApiKey: params.jevApiKey,
     jevEndpoint: params.jevEndpoint,
+    strategyReference,
+    strategyConsultLog: params.strategyConsultLog,
     projectInstructions: params.projectInstructions,
     customSystemPrompt: params.customSystemPrompt,
     projectMemory: params.projectMemory,
@@ -360,6 +369,8 @@ async function runtimeFor(
     fastMode: params.fastMode === true,
     jevApiKey: params.jevApiKey,
     jevEndpoint: params.jevEndpoint,
+    strategyReference,
+    strategyConsultLog: params.strategyConsultLog,
     history,
     compaction,
     compactionSettings: params.compactionSettings,

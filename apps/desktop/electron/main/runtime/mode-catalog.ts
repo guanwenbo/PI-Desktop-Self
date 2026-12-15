@@ -214,7 +214,7 @@ export function createModeCatalogService(options: {
      * builtin Host semantics and need none; every other mode must resolve.
      */
     async snapshotFor(mode: string): Promise<ModeDefinition | undefined> {
-      if (mode === "agent" || mode === "plan") return undefined;
+      if (mode === "agent" || mode === "plan" || mode === "strategy") return undefined;
       const definition = (await current()).definitions.get(mode);
       if (!definition) throw modeError("MODE_NOT_FOUND", `Mode "${mode}" is not available`);
       return definition;

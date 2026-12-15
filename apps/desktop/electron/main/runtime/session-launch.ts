@@ -8,6 +8,7 @@ import {
   modelConfigWithBinding,
   optionalProviderHeaders,
   resolveSubagentProviders,
+  type RuntimeProviderConfig,
   type UserSubagentDocument,
   visionFromModelConfig,
 } from "@pi-desktop/agent-runtime";
@@ -716,15 +717,105 @@ export function createSessionLaunchRuntime({
         data: { diagnostics: subagentDiagnostics },
       });
     }
+    const mode = normalizeMode(
+      overrides.mode ?? session.mode ?? settings.defaultMode ?? "agent",
+    );
+    // Strategy mode only: resolve the reference model the run may consult when
+    // it stalls. Missing or unusable configuration leaves the mode as plain
+    // Agent; no other mode ever reads this.
+    let strategyReference: RuntimeProviderConfig | undefined;
+    const referenceSettings = settings.strategyReference as
+      | { providerId?: unknown; modelId?: unknown }
+      | null
+      | undefined;
+    const referenceProviderId =
+      typeof referenceSettings?.providerId === "string" ? referenceSettings.providerId : "";
+    const referenceModelId =
+      typeof referenceSettings?.modelId === "string" ? referenceSettings.modelId : "";
+    if (mode === "strategy" && referenceProviderId && referenceModelId) {
+      const referenceRow = providers.providers.find(
+        (item) => item.id === referenceProviderId && item.enabled !== false,
+      );
+      if (referenceRow) {
+        try {
+          const referenceSecret =
+            referenceRow.authKind === "none" || referenceRow.authKind === OAUTH_AUTH_KIND
+              ? { value: undefined as string | undefined }
+              : await runtimeState.host!.call<{ value?: string }>("providers.getSecret", {
+                  id: referenceRow.id,
+                });
+          const referenceVendorBinding =
+            referenceRow.authKind === OAUTH_AUTH_KIND
+              ? await vendorOAuth.bindingFor(referenceRow.id, referenceModelId).catch(() => undefined)
+              : undefined;
+          if (referenceRow.authKind === OAUTH_AUTH_KIND && !referenceVendorBinding) {
+            throw new Error(`vendor account does not offer model "${referenceModelId}"`);
+          }
+          const referenceBaseUrl = referenceVendorBinding?.baseUrl ?? referenceRow.baseUrl;
+          const referenceApiStyle = referenceVendorBinding?.apiStyle ?? referenceRow.apiStyle;
+          const referenceModelConfig = referenceVendorBinding?.modelConfig ?? catalogModelConfigFor(modelsDevCatalog, {
+            providerId: referenceRow.id,
+            vendorKey: referenceRow.vendorKey,
+            baseUrl: referenceBaseUrl,
+            apiStyle: referenceApiStyle,
+            modelId: referenceModelId,
+          });
+          const referenceModel = bindingForModel(referenceRow, referenceModelId);
+          const referenceEffectiveConfig = referenceModel
+            ? modelConfigWithBinding(referenceModelConfig, referenceModel)
+            : referenceModelConfig;
+          const referenceCaps = capabilitiesFromModelConfig(referenceEffectiveConfig);
+          if (
+            referenceSecret.value ||
+            referenceRow.authKind === "none" ||
+            referenceRow.authKind === OAUTH_AUTH_KIND
+          ) {
+            strategyReference = {
+              id: referenceRow.id,
+              name: referenceRow.name,
+              vendorKey: referenceRow.vendorKey,
+              baseUrl: referenceBaseUrl,
+              modelId: referenceModelId,
+              apiKey: referenceSecret.value || "",
+              authKind: referenceRow.authKind,
+              apiStyle: referenceApiStyle,
+              ...optionalProviderHeaders(referenceRow.headers),
+              supportsReasoning: referenceCaps.supportsReasoning,
+              supportedThinkingLevels: [...referenceCaps.supportedThinkingLevels],
+              ...(referenceEffectiveConfig ? { modelConfig: referenceEffectiveConfig } : {}),
+            };
+          } else {
+            logger.app("session", "warn", "strategy reference provider has no stored credential", {
+              sessionId,
+              data: { providerId: referenceProviderId, modelId: referenceModelId },
+            });
+          }
+        } catch (error) {
+          logger.app("session", "warn", "strategy reference model could not be resolved", {
+            sessionId,
+            data: { providerId: referenceProviderId, modelId: referenceModelId, error: String(error) },
+          });
+          strategyReference = undefined;
+        }
+      } else {
+        logger.app("session", "warn", "strategy reference provider is missing or disabled", {
+          sessionId,
+          data: { providerId: referenceProviderId, modelId: referenceModelId },
+        });
+      }
+    }
+
     // Bind the vendor-account rows this turn is allowed to sign requests with:
-    // the session's own provider plus any row a pinned subagent resolved to. The
-    // sidecar may then ask main for request auth, but only for a row named here,
-    // and the set is rewritten on every launch.
+    // the session's own provider, any row a pinned subagent resolved to, and
+    // the strategy reference row when it is a vendor account. The sidecar may
+    // then ask main for request auth, but only for a row named here, and the
+    // set is rewritten on every launch.
     runtimeState.sidecar?.setVendorAuthBindings(
       sessionId,
       [
         provider.id,
         ...Object.values(subagentBindings.providers).map((binding) => binding.id),
+        ...(strategyReference ? [strategyReference.id] : []),
       ]
         .map((id) => providers.providers.find((row) => row.id === id))
         .flatMap((row) =>
@@ -733,12 +824,9 @@ export function createSessionLaunchRuntime({
             : [],
         ),
     );
-    const mode = normalizeMode(
-      overrides.mode ?? session.mode ?? settings.defaultMode ?? "agent",
-    );
     let jevApiKey: string | undefined;
     let jevEndpoint: JevEndpoint | undefined;
-    if (mode === "agent" && settings.jevEnabled === true) {
+    if ((mode === "agent" || mode === "strategy") && settings.jevEnabled === true) {
       // A configured endpoint is a user-typed address: it must pass the same
       // user-endpoint policy as a model base URL before the key is loaded, so
       // a refused address never receives the credential.
@@ -788,7 +876,7 @@ export function createSessionLaunchRuntime({
           : {}),
         // A disabled feature is absent from the prompt rather than advertised
         // and refused on every call (ADR 0342 §13).
-        ...(mode === "agent" && settings.computerUse?.enabled === true
+        ...((mode === "agent" || mode === "strategy") && settings.computerUse?.enabled === true
           ? { computerUseEnabled: true }
           : {}),
         commandShell,
@@ -802,6 +890,8 @@ export function createSessionLaunchRuntime({
           : { visualizationsDir: join(dataDir, GEN_UI_DIRECTORY_NAME, sessionId) }),
         attachmentsDir: join(dataDir, "attachments"),
         projectPath,
+        ...(strategyReference ? { strategyReference } : {}),
+        ...(strategyReference ? { strategyConsultLog: join(dataDir, "logs", "moa-consult.jsonl") } : {}),
         ...(remoteWorkspace ? { remoteWorkspace } : {}),
         ...(workspaceRoot ? { workspaceRoot } : {}),
         customSystemPrompt,

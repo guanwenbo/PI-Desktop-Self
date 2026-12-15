@@ -51,7 +51,7 @@ export class ConsultationTracker {
 
   /** Ask the policy what to do at the current point of the run. */
   decide(
-    hints: { spent?: number; uncertain?: boolean; requested?: boolean; repeatedAction?: boolean } = {},
+    hints: { spent?: number; requested?: boolean; repeatedAction?: boolean } = {},
   ): ConsultDecision {
     const state: ConsultState = {
       iteration: this.iteration,
@@ -61,7 +61,6 @@ export class ConsultationTracker {
       lastConsult: this.lastConsult,
       spent: hints.spent ?? 0,
       repeatedAction: hints.repeatedAction,
-      uncertain: hints.uncertain,
       requested: hints.requested,
     };
     return decideConsultation(state);

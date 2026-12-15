@@ -7,7 +7,7 @@ const { registerAgentIpc } = await import("../electron/main/ipc/agent-ipc.ts");
 const { modeAfterPlanningUpdate } = await import("../src/stores/helpers/planning-projection.ts");
 const { IPC } = await import("@pi-desktop/shared");
 
-async function promptFixture({ unavailable = false, prepared } = {}) {
+async function promptFixture({ unavailable = false, prepared, sessionMode = "review", resets } = {}) {
   const handlers = new Map();
   const prompts = [];
   const finished = [];
@@ -21,7 +21,7 @@ async function promptFixture({ unavailable = false, prepared } = {}) {
   const host = { async call(method) {
     hostCalls.push(method);
     if (method === "settings.get") return {};
-    if (method === "session.get") return { session: { id: "s", mode: "review", messages: [] } };
+    if (method === "session.get") return { session: { id: "s", mode: sessionMode, messages: [] } };
     if (method === "session.beginTurn") return { turnId: "turn" };
     if (method === "session.appendMessage") return {};
     assert.fail(`unexpected Host method ${method}`);
@@ -43,6 +43,7 @@ async function promptFixture({ unavailable = false, prepared } = {}) {
         return definition;
       },
       prepareTurn: async () => prepared,
+      resetGoalInput: async (id) => { resets?.push(id); },
     },
     getHost: () => host, getSidecar: () => sidecar, getAgentHostBridge: () => null,
     logger: { app() {} }, persistenceOutbox: {}, dataDir: "/unused-no-attachments",
@@ -51,14 +52,14 @@ async function promptFixture({ unavailable = false, prepared } = {}) {
     recordTurnStart() {}, acquireSessionOperation: async () => () => {},
     resolveAgentRuntimeLaunch: async () => ({
       providerId: "fixture", modelId: "fixture",
-      sidecarParams: { sessionId: "s", mode: "review", provider: { modelConfig: { input: ["text"] } } },
+      sidecarParams: { sessionId: "s", mode: sessionMode, provider: { modelConfig: { input: ["text"] } } },
     }),
     finishTurn: async (...args) => finished.push(args),
     emitAgentEvent() {}, setNotificationViewingSessionId() {},
   });
   return {
     prompts, hostCalls, definition, finished,
-    prompt: () => handlers.get(IPC.invoke.agentPrompt)({ sessionId: "s", content: "Inspect the changes." }),
+    prompt: (extra = {}) => handlers.get(IPC.invoke.agentPrompt)({ sessionId: "s", content: "Inspect the changes.", ...extra }),
   };
 }
 
@@ -94,6 +95,17 @@ test("a staged run dispatches its persisted snapshot after its catalog entry is 
   await prompt();
   assert.deepEqual(prompts[0].modeDefinition, definition);
   assert.deepEqual(prompts[0].modeTurn, modeTurn);
+});
+
+test("an accepted direct Goal start resets the Goal input on the Host", async () => {
+  const resets = [];
+  const prepared = {
+    definition: { id: "goal", prompt: "Goal" },
+    modeTurn: { runId: "run", stageId: "work", permission: "agent", origin: "user", enteredStage: true, input: "Finish the goal", artifactPaths: {} },
+  };
+  const f = await promptFixture({ sessionMode: "goal", prepared, resets });
+  await f.prompt({ startGoal: true, content: "Finish the goal" });
+  assert.deepEqual(resets, ["s"]);
 });
 
 test("an inactive Plan projection preserves a custom or staged Goal mode", () => {

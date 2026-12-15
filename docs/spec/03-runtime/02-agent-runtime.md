@@ -799,7 +799,7 @@ its own (ADR 0299).
 The live planning state is derived and projected as:
 
 ```ts
-type OperatingMode = "agent" | "plan" | "goal";
+type OperatingMode = "agent" | "strategy" | "plan" | "goal";
 type ProposalKind = "plan" | "goal";
 type PlanningState =
   | "inactive"

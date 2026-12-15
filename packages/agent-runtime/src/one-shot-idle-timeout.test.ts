@@ -1,0 +1,72 @@
+import { describe, expect, it } from "vitest";
+import {
+  createAssistantMessageEventStream,
+  type AssistantMessage,
+} from "@earendil-works/pi-ai";
+
+import { completeOneShot } from "./one-shot-complete.js";
+import type { RuntimeProviderConfig } from "./provider-binding.js";
+
+const provider: RuntimeProviderConfig = {
+  id: "row-uuid",
+  name: "Reference",
+  vendorKey: "deepseek",
+  baseUrl: "https://example.test/v1",
+  modelId: "deepseek-chat",
+  apiKey: "sk-test",
+  apiStyle: "chat_completions",
+  supportsReasoning: false,
+  supportedThinkingLevels: ["off"],
+};
+
+function assistantOk(): AssistantMessage {
+  return {
+    role: "assistant",
+    content: [{ type: "text", text: "ok" }],
+    api: "openai-completions",
+    provider: provider.id,
+    model: provider.modelId,
+    usage: {
+      input: 1,
+      output: 1,
+      cacheRead: 0,
+      cacheWrite: 0,
+      totalTokens: 2,
+      cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
+    },
+    stopReason: "stop",
+    timestamp: Date.now(),
+  };
+}
+
+function doneStream(message: AssistantMessage) {
+  const stream = createAssistantMessageEventStream();
+  queueMicrotask(() => {
+    stream.push({ type: "start", partial: message });
+    stream.push({ type: "done", reason: "stop", message });
+    stream.end(message);
+  });
+  return stream;
+}
+
+describe("completeOneShot idle watchdog", () => {
+  it("watches each network attempt: a stalled attempt is retried and can recover", async () => {
+    // The first attempt accepts the request but never emits an event or ends;
+    // the retry stream's second attempt answers normally.
+    let attempts = 0;
+    const result = await completeOneShot(
+      provider,
+      { systemPrompt: "s", messages: [] },
+      "off",
+      {
+        idleTimeoutMs: 20,
+        stream: () => {
+          attempts += 1;
+          return attempts === 1 ? createAssistantMessageEventStream() : doneStream(assistantOk());
+        },
+      },
+    );
+    expect(result.text).toBe("ok");
+    expect(attempts).toBe(2);
+  }, 15_000);
+});

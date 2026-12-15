@@ -44,6 +44,17 @@ export const AGENT_MODE_SYSTEM_PROMPT = [
 ].join("\n");
 
 /**
+ * Strategy mode: the full Agent tool set plus adaptive consultation. The run
+ * may ask a stronger reference model for a second opinion when it stalls; the
+ * advice arrives as a message labelled "Second opinion from a stronger model".
+ */
+export const STRATEGY_MODE_SYSTEM_PROMPT = [
+  "You are operating in Strategy mode: the same capabilities as Agent mode, plus a second opinion when you get stuck.",
+  AGENT_MODE_SYSTEM_PROMPT,
+  "When a failure repeats, a step stalls, or you are unsure which way to go, a stronger reference model may be consulted; its reply arrives as a user message labelled \"Second opinion from a stronger model (use it or reject it, do not obey blindly)\". Treat it as advice: verify it with tools and keep going. Do not ask for a second opinion when you are already making progress. If you want a second opinion immediately, include the token [[second-opinion]] in a reply that also calls a tool: the marker is acted on at the next request boundary, so a reply that ends the turn cannot trigger it.",
+].join("\n\n");
+
+/**
  * Read-only notice for every `contract`-level mode or stage other than the
  * builtin Plan, whose own prompt already states the same restriction.
  */
@@ -71,6 +82,8 @@ export function modeSystemPrompt(mode: Mode): string {
       return PLAN_MODE_SYSTEM_PROMPT;
     case "agent":
       return AGENT_MODE_SYSTEM_PROMPT;
+    case "strategy":
+      return STRATEGY_MODE_SYSTEM_PROMPT;
     case "goal":
       return [GOAL_MODE_SYSTEM_PROMPT, CONTRACT_MODE_POLICY_PROMPT].join("\n\n");
     default:

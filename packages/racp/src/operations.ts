@@ -71,7 +71,7 @@ const HistoryParams = Type.Object({
 const SessionCreateParams = Type.Object({
   title: Type.Optional(Type.String()),
   projectId: Type.Optional(Type.String()),
-  mode: Type.Optional(Type.Union([Type.Literal("agent"), Type.Literal("plan"), Type.Literal("goal")])),
+  mode: Type.Optional(Type.Union([Type.Literal("agent"), Type.Literal("strategy"), Type.Literal("plan"), Type.Literal("goal")])),
   providerId: Type.Optional(Type.String()),
   modelId: Type.Optional(Type.String()),
   thinkingLevel: Type.Optional(Type.String()),
@@ -79,7 +79,7 @@ const SessionCreateParams = Type.Object({
 });
 const SessionConfigureParams = Type.Object({
   sessionId: Type.String({ minLength: 1 }),
-  mode: Type.Optional(Type.Union([Type.Literal("agent"), Type.Literal("plan"), Type.Literal("goal")])),
+  mode: Type.Optional(Type.Union([Type.Literal("agent"), Type.Literal("strategy"), Type.Literal("plan"), Type.Literal("goal")])),
   providerId: Type.Optional(Type.String()),
   modelId: Type.Optional(Type.String()),
   thinkingLevel: Type.Optional(Type.String()),

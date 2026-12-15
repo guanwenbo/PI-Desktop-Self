@@ -567,10 +567,95 @@ fn configure_while_a_run_is_open() {
 }
 
 #[test]
+fn a_goal_run_started_from_strategy_returns_to_strategy() {
+    let fx = fixture();
+    let sid = session(&fx, "strategy");
+    sessions::configure_session(&fx.db, &sid, "goal", None, None).unwrap();
+    assert_eq!(
+        sessions::session_mode(&fx.db, &sid).unwrap().as_deref(),
+        Some("goal")
+    );
+    repository::return_session_mode(fx.db.conn(), &sid, "goal", "agent").unwrap();
+    assert_eq!(
+        sessions::session_mode(&fx.db, &sid).unwrap().as_deref(),
+        Some("strategy")
+    );
+}
+
+#[test]
+fn a_claimed_goal_run_keeps_its_identity_after_a_strategy_input_reset() {
+    let fx = fixture();
+    let sid = session(&fx, "strategy");
+    configure(&fx.db, &sid, "goal", Some(&goal_snapshot())).unwrap();
+    let started = start_run(&fx, &sid, "t1");
+    repository::return_session_mode(fx.db.conn(), &sid, "goal", "agent").unwrap();
+    assert_eq!(mode_row(&fx.db, &sid).0, "strategy");
+
+    // The Host continuation turn still executes as the claimed Goal, so the
+    // permission ceiling does not downgrade `auto` for a session row reading
+    // `strategy`.
+    let settled = settle(&fx, &started.run, "t1", TurnOutcome::Completed);
+    assert!(settled.continue_run);
+    let host = claim(&fx, &settled.run, "t2", Origin::Host);
+    assert!(host.claimed);
+    let auth = authorization(&fx.db, &sid).unwrap().unwrap();
+    assert_eq!(auth.mode, "goal");
+    assert!(auth.host_turn);
+    assert_eq!(auth.cap_permission_mode("auto".into()), "auto");
+}
+
+#[test]
+fn return_session_mode_inside_a_transaction_consumes_the_strategy_memory() {
+    let fx = fixture();
+    let sid = session(&fx, "strategy");
+    sessions::configure_session(&fx.db, &sid, "goal", None, None).unwrap();
+    // Production settlement calls this inside the engine's own transaction.
+    let tx = fx.db.conn().unchecked_transaction().unwrap();
+    repository::return_session_mode(&tx, &sid, "goal", "agent").unwrap();
+    tx.commit().unwrap();
+    assert_eq!(mode_row(&fx.db, &sid).0, "strategy");
+    let leftover: Option<String> = fx
+        .db
+        .conn()
+        .query_row(
+            "SELECT value_json FROM kv WHERE ns = 'sessionModeReturn' AND key = ?1",
+            [&sid],
+            |row| row.get(0),
+        )
+        .ok();
+    assert!(leftover.is_none());
+}
+
+#[test]
+fn a_leftover_memory_is_cleared_once_the_session_is_agent_level() {
+    let fx = fixture();
+    let sid = session(&fx, "strategy");
+    sessions::configure_session(&fx.db, &sid, "goal", None, None).unwrap();
+    // The session already moved to plain Agent without going through the
+    // return path; the stale memory must not survive a later settlement.
+    fx.db
+        .conn()
+        .execute("UPDATE sessions SET mode = 'agent' WHERE id = ?1", [&sid])
+        .unwrap();
+    repository::return_session_mode(fx.db.conn(), &sid, "goal", "agent").unwrap();
+    let leftover: Option<String> = fx
+        .db
+        .conn()
+        .query_row(
+            "SELECT value_json FROM kv WHERE ns = 'sessionModeReturn' AND key = ?1",
+            [&sid],
+            |row| row.get(0),
+        )
+        .ok();
+    assert!(leftover.is_none());
+}
+
+#[test]
 fn tool_policy_resolution_order() {
     let fx = fixture();
     for (mode, expected) in [
         ("agent", ToolPolicy::Agent),
+        ("strategy", ToolPolicy::Agent),
         ("plan", ToolPolicy::Contract),
         ("goal", ToolPolicy::Contract),
         ("unknown-custom", ToolPolicy::Contract),

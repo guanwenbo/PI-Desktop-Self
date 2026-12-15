@@ -32,11 +32,12 @@ export const PLACEHOLDER_KEYS = {
   ],
 } as const;
 
-export const MODE_CYCLE: readonly Mode[] = ["agent", "plan", "goal"];
+export const MODE_CYCLE: readonly Mode[] = ["agent", "strategy", "plan", "goal"];
 
 /** Builtin modes only; a user mode is labelled as written (features/modes). */
 export const MODE_LABEL_KEYS: Record<BuiltinMode, string> = {
   agent: "settings.modeAgent",
+  strategy: "settings.modeStrategy",
   plan: "settings.modePlan",
   goal: "settings.modeGoal",
 };

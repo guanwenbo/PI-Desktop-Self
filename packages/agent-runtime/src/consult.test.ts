@@ -79,10 +79,7 @@ describe("consultation policy", () => {
     ).toEqual({ consult: false, reason: "too-many-consultations" });
   });
 
-  it("weakens uncertainty: it needs a run that has room for it", () => {
-    const run = { ...healthy(), uncertain: true };
-    expect(decideConsultation(run)).toEqual({ consult: true, trigger: "uncertain" });
-  });
+
 });
 
 describe("consultation shortlist", () => {

@@ -3,8 +3,9 @@
  *
  * Mirrors host-core `sessions::tool_policy`, which stays authoritative: an
  * open run's stage permission, else the session definition's permission,
- * else the builtin mapping. Any id without a definition other than `agent`
- * fails closed to `contract`, the Plan hard deny.
+ * else the builtin mapping. Any id without a definition other than the
+ * Agent-level builtins (`agent`, `strategy`) fails closed to `contract`, the
+ * Plan hard deny.
  */
 import { modeStage, type Mode, type ModeDefinition, type ModePermission, type ModeTurnContext } from "@pi-desktop/shared";
 
@@ -25,14 +26,14 @@ export function modePolicyLevel({ modeId, definition, modeTurn }: ModePolicyInpu
   const own = ownModeDefinition(modeId, definition);
   if (own && modeTurn) return modeStage(own, modeTurn.stageId)?.permission ?? "contract";
   if (own) return own.permission;
-  return modeId === "agent" ? "agent" : "contract";
+  return modeId === "agent" || modeId === "strategy" ? "agent" : "contract";
 }
 
 /**
  * Computer use and scheduled-task tools belong to the builtin Agent mode
- * itself, not to every agent-level mode or stage; the Host gates them the
- * same way.
+ * itself (and its `strategy` superset), not to every agent-level mode or
+ * stage; the Host gates them the same way.
  */
 export function offersAgentModeOnlyTools(modeId: Mode): boolean {
-  return modeId === "agent";
+  return modeId === "agent" || modeId === "strategy";
 }
