@@ -45,7 +45,10 @@ Add a fourth builtin operating mode `strategy` ("策略"):
   reasoning effort (`off` by default). The launch resolver clamps it onto the
   reference model's effective thinking ladder; when reasoning is enabled the
   output budget grows from 800 tokens to 4096 so thinking does not starve the
-  reply.
+  reply. A reasoning reply that still returns no text is
+  retried once at `off` (the failed attempt's usage is still recorded), and
+  the Settings picker clamps a stored level onto the selected model's ladder
+  when the reference model or level changes.
 
 ## Consequences
 

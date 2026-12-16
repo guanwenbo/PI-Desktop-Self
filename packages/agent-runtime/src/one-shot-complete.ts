@@ -198,8 +198,15 @@ export async function completeOneShot(
   );
   const result = await stream.result();
 
+  // Every finished attempt can still have billed tokens; carry the usage on
+  // error paths so callers account for them instead of losing them.
+  const attemptUsage = usage ?? usageFromPi(result.usage);
   if (result.stopReason === "aborted") {
-    throw completeError("TURN_ABORTED", "The completion was aborted.");
+    throw completeError(
+      "TURN_ABORTED",
+      "The completion was aborted.",
+      attemptUsage ? { usage: attemptUsage } : undefined,
+    );
   }
   if (result.stopReason === "error") {
     const classified = withProviderFetchFailure(
@@ -209,17 +216,24 @@ export async function completeOneShot(
     throw completeError(
       classified.code,
       classified.message,
-      classified.details,
+      {
+        ...(classified.details ?? {}),
+        ...(attemptUsage ? { usage: attemptUsage } : {}),
+      },
       classified.retriable,
     );
   }
 
   const text = assistantContent(result.content).text.trim();
+  const completeUsage = attemptUsage;
   if (!text) {
+    // Carry the attempt's usage so a caller that retries or gives up can still
+    // account for the paid request.
     throw completeError(
       options.emptyErrorCode ?? "EMPTY_COMPLETION",
       options.emptyErrorMessage ?? "The model returned no text.",
+      completeUsage ? { usage: completeUsage } : undefined,
     );
   }
-  return { text, usage: usage ?? usageFromPi(result.usage) };
+  return { text, usage: completeUsage };
 }

@@ -276,7 +276,12 @@ import {
 } from "./modes/complete-stage-tool.js";
 import { createHostModeArtifactReader } from "./modes/mode-artifact-reader.js";
 import type { ModeArtifactReader } from "./modes/stage-brief.js";
-import { agentThinkingLevel, clampThinkingLevel, omitThinkingModel } from "./thinking-level.js";
+import {
+  agentThinkingLevel,
+  clampThinkingLevel,
+  omitThinkingModel,
+  requestThinkingLevel,
+} from "./thinking-level.js";
 import {
   alignRetainedReasoningIdentity,
   harvestRetainedReasoning,
@@ -919,6 +924,23 @@ export function strategyReferenceCallOptions(thinkingLevel: ThinkingLevel): {
   maxOutputTokens: number;
 } {
   return { thinkingLevel, maxOutputTokens: strategyReferenceCallBudget(thinkingLevel) };
+}
+
+/**
+ * Whether a reference consultation that returned no text should be retried
+ * once without reasoning. A reasoning reply shares the model's output limit
+ * with its thinking, so a small reference model can spend the whole budget
+ * thinking; retrying at `off` still yields paid-for advice. Only an attempt
+ * that actually sent reasoning is retried.
+ */
+export function shouldRetryReferenceWithoutThinking(
+  reasoningSent: boolean,
+  error: unknown,
+  aborted: boolean,
+): boolean {
+  if (aborted || !reasoningSent) return false;
+  const code = (error as { errorCode?: unknown } | null | undefined)?.errorCode;
+  return code === "EMPTY_COMPLETION";
 }
 
 /** The strategy prompt lets the model ask for a second opinion with this token. */
@@ -2132,6 +2154,8 @@ export class DesktopAgentRuntime {
   private strategyReferenceThinkingLevel: ThinkingLevel = "off";
   private strategyConsultLog?: string;
   private strategyConsult?: ConsultBridge;
+  /** Seam for the paid one-shot reference call; tests replace it at the edge. */
+  private completeReference: typeof completeOneShot = completeOneShot;
   private computerUseEnabled = false;
   private activeProviderRetryAttempt = 0;
   private providerRetryInProgress = false;
@@ -7970,26 +7994,66 @@ Do not invent objections or turn speculative risks into blockers. Stop when the 
     const reference = this.strategyReference;
     if (!reference) throw new Error("strategy reference model is not configured");
     const usageTurnId = this.turnId;
-    const referenceCall = strategyReferenceCallOptions(this.strategyReferenceThinkingLevel);
-    const result = await completeOneShot(
-      reference,
-      {
-        systemPrompt:
-          "You are a stronger reference model answering a second-opinion request from a coding agent. Reply concisely with the root cause and the single next action.",
-        messages: [{ role: "user", content: [{ type: "text", text: prompt }], timestamp: Date.now() }],
-      },
-      referenceCall.thinkingLevel,
-      {
-        maxOutputTokens: referenceCall.maxOutputTokens,
-        sessionId: this.sessionId,
-        idleTimeoutMs: streamIdleTimeoutMs(),
-        ...(signal ? { signal } : {}),
-      },
-    );
+    const configuredLevel = this.strategyReferenceThinkingLevel;
+    // A model without reasoning support clamps any requested effort to `off`
+    // on the wire; only a real reasoning request can starve its reply.
+    const reasoningSent =
+      requestThinkingLevel(buildProviderModel(reference), configuredLevel) !== undefined;
+    const callReference = (thinkingLevel: ThinkingLevel) => {
+      const referenceCall = strategyReferenceCallOptions(thinkingLevel);
+      return this.completeReference(
+        reference,
+        {
+          systemPrompt:
+            "You are a stronger reference model answering a second-opinion request from a coding agent. Reply concisely with the root cause and the single next action.",
+          messages: [{ role: "user", content: [{ type: "text", text: prompt }], timestamp: Date.now() }],
+        },
+        referenceCall.thinkingLevel,
+        {
+          maxOutputTokens: referenceCall.maxOutputTokens,
+          sessionId: this.sessionId,
+          idleTimeoutMs: streamIdleTimeoutMs(),
+          ...(signal ? { signal } : {}),
+        },
+      );
+    };
+    type ReferenceResult = Awaited<ReturnType<typeof completeOneShot>>;
+    let result: ReferenceResult;
+    let failedUsageTotal: MessageUsage | undefined;
+    try {
+      result = await callReference(configuredLevel);
+    } catch (error) {
+      // A paid call that produced nothing still counts; the error carries the
+      // attempt's usage so the session ledger stays truthful.
+      const failedUsage = (error as { data?: { usage?: MessageUsage } } | null | undefined)?.data?.usage;
+      if (failedUsage) {
+        this.emit({ type: "usage", usage: failedUsage }, usageTurnId);
+        failedUsageTotal = failedUsage;
+      }
+      if (
+        !shouldRetryReferenceWithoutThinking(reasoningSent, error, signal?.aborted === true)
+      ) {
+        throw error;
+      }
+      try {
+        result = await callReference("off");
+      } catch (retryError) {
+        // The fallback is a paid call too: count its usage even when it fails.
+        const retryUsage = (retryError as { data?: { usage?: MessageUsage } } | null | undefined)?.data?.usage;
+        if (retryUsage) this.emit({ type: "usage", usage: retryUsage }, usageTurnId);
+        throw retryError;
+      }
+    }
     // The reference call is a real paid request: account for it in session
     // usage/cost like any other provider call.
     if (result.usage) this.emit({ type: "usage", usage: result.usage }, usageTurnId);
-    return { text: result.text, ...(result.usage ? { usage: result.usage as unknown as { inputTokens?: number; outputTokens?: number } } : {}) };
+    // Telemetry reports what the whole consultation cost, including an empty
+    // reasoning attempt that was retried without reasoning.
+    const totalUsage = failedUsageTotal ? addUsage(failedUsageTotal, result.usage) : result.usage;
+    return {
+      text: result.text,
+      ...(totalUsage ? { usage: totalUsage as unknown as { inputTokens?: number; outputTokens?: number } } : {}),
+    };
   }
 
   /** A replaceable reminder section expires when compaction opens a new window. */
