@@ -57,6 +57,7 @@ import type {
   ModeTurnContext,
   PlanExecution,
   SessionThinkingLevel,
+  ThinkingLevel,
   UiMessage,
 } from "@pi-desktop/shared";
 
@@ -139,6 +140,8 @@ type RuntimeParams = {
   jevEndpoint?: JevEndpoint;
   /** Reference model strategy mode consults; resolved by Electron main. */
   strategyReference?: RuntimeProviderConfig;
+  /** Reasoning effort for the reference consultation; absent means `off`. */
+  strategyReferenceThinkingLevel?: ThinkingLevel;
   /** JSONL path for strategy-mode consultation telemetry. */
   strategyConsultLog?: string;
   provider: RuntimeProviderConfig;
@@ -285,6 +288,7 @@ async function runtimeFor(
     jevApiKey: params.jevApiKey,
     jevEndpoint: params.jevEndpoint,
     strategyReference,
+    strategyReferenceThinkingLevel: params.strategyReferenceThinkingLevel,
     strategyConsultLog: params.strategyConsultLog,
     projectInstructions: params.projectInstructions,
     customSystemPrompt: params.customSystemPrompt,
@@ -370,6 +374,7 @@ async function runtimeFor(
     jevApiKey: params.jevApiKey,
     jevEndpoint: params.jevEndpoint,
     strategyReference,
+    strategyReferenceThinkingLevel: params.strategyReferenceThinkingLevel,
     strategyConsultLog: params.strategyConsultLog,
     history,
     compaction,

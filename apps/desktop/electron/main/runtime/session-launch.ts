@@ -27,10 +27,13 @@ import {
   type McpServerRecord,
   type Mode,
   type ModelBinding,
+  canonicalThinkingLevel,
   normalizeJevEndpoint,
   normalizeMode,
+  parseThinkingLevel,
   type Risk,
   type SessionThinkingLevel,
+  type ThinkingLevel,
   ErrorCodes as SharedErrorCodes,
   trustedExtensionAgentKeyFromProviderId,
   type UserSkillRecord,
@@ -724,8 +727,9 @@ export function createSessionLaunchRuntime({
     // it stalls. Missing or unusable configuration leaves the mode as plain
     // Agent; no other mode ever reads this.
     let strategyReference: RuntimeProviderConfig | undefined;
+    let strategyReferenceThinkingLevel: ThinkingLevel = "off";
     const referenceSettings = settings.strategyReference as
-      | { providerId?: unknown; modelId?: unknown }
+      | { providerId?: unknown; modelId?: unknown; thinkingLevel?: unknown }
       | null
       | undefined;
     const referenceProviderId =
@@ -765,6 +769,12 @@ export function createSessionLaunchRuntime({
             ? modelConfigWithBinding(referenceModelConfig, referenceModel)
             : referenceModelConfig;
           const referenceCaps = capabilitiesFromModelConfig(referenceEffectiveConfig);
+          // Clamp the requested reasoning effort onto the reference model's
+          // effective ladder; a model without reasoning always runs `off`.
+          const clampedReferenceThinking = clampThinkingLevel(
+            referenceCaps,
+            parseThinkingLevel(referenceSettings?.thinkingLevel),
+          );
           if (
             referenceSecret.value ||
             referenceRow.authKind === "none" ||
@@ -784,6 +794,7 @@ export function createSessionLaunchRuntime({
               supportedThinkingLevels: [...referenceCaps.supportedThinkingLevels],
               ...(referenceEffectiveConfig ? { modelConfig: referenceEffectiveConfig } : {}),
             };
+            strategyReferenceThinkingLevel = canonicalThinkingLevel(clampedReferenceThinking);
           } else {
             logger.app("session", "warn", "strategy reference provider has no stored credential", {
               sessionId,
@@ -891,6 +902,7 @@ export function createSessionLaunchRuntime({
         attachmentsDir: join(dataDir, "attachments"),
         projectPath,
         ...(strategyReference ? { strategyReference } : {}),
+        ...(strategyReference ? { strategyReferenceThinkingLevel } : {}),
         ...(strategyReference ? { strategyConsultLog: join(dataDir, "logs", "moa-consult.jsonl") } : {}),
         ...(remoteWorkspace ? { remoteWorkspace } : {}),
         ...(workspaceRoot ? { workspaceRoot } : {}),

@@ -1817,6 +1817,8 @@ sklm: {
     "modeStrategy": "Estrategia",
     "strategyReference": "Modelo de referencia del modo estrategia",
     "strategyReferenceDesc": "Modelo consultado para una segunda opinión cuando una ejecución se atasca. Hasta ~2000 caracteres de la salida fallida de herramientas se envían al proveedor de este modelo.",
+    "strategyReferenceThinking": "Nivel de razonamiento del modelo de referencia",
+    "strategyReferenceThinkingDesc": "Esfuerzo de razonamiento para la consulta de referencia. Los niveles más altos son más lentos y costosos; Desactivado mantiene la respuesta breve de 800 tokens.",
     "strategyReferenceNone": "Ninguno",
     "strategyReferenceUnavailable": "{{label}} (no disponible)",
     "modePlan": "Plan",

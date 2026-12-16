@@ -1832,6 +1832,8 @@ sklm: {
     modeStrategy: "Strategy",
     strategyReference: "Strategy mode reference model",
     strategyReferenceDesc: "Model consulted for a second opinion when a strategy run stalls. Up to ~2000 characters of failed tool output are sent to this model's provider.",
+    strategyReferenceThinking: "Reference thinking level",
+    strategyReferenceThinkingDesc: "Reasoning effort for the reference consultation. Higher levels are slower and cost more; Off keeps the quick 800-token reply.",
     strategyReferenceNone: "None",
     strategyReferenceUnavailable: "{{label}} (unavailable)",
     modePlan: "Plan",

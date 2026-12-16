@@ -65,10 +65,15 @@ export type AppSettings = {
   defaultProviderId?: string;
   defaultModelId?: string;
   /**
-   * Reference model the builtin `strategy` mode consults when a run stalls.
-   * Absent means the strategy mode runs as plain Agent without consultation.
+   * Strategy-mode reference model (ADR 0350). `thinkingLevel` is the
+   * canonical reasoning effort for the consultation call; absent means `off`.
+   * Absent `strategyReference` means the strategy mode runs as plain Agent.
    */
-  strategyReference?: { providerId: string; modelId: string } | null;
+  strategyReference?: {
+    providerId: string;
+    modelId: string;
+    thinkingLevel?: ThinkingLevel;
+  } | null;
   /** Per-install update behavior; absent uses the package's safe default. */
   updatePreference?: UpdatePreference;
   /** Last manually announced release; kept local to avoid repeating notices. */

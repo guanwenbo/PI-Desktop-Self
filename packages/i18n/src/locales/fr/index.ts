@@ -1817,6 +1817,8 @@ sklm: {
     "modeStrategy": "Stratégie",
     "strategyReference": "Modèle de référence du mode stratégie",
     "strategyReferenceDesc": "Modèle interrogé pour un second avis quand une exécution bloque. Jusqu'à ~2000 caractères de sortie d'outil en échec sont envoyés au fournisseur de ce modèle.",
+    "strategyReferenceThinking": "Niveau de réflexion du modèle de référence",
+    "strategyReferenceThinkingDesc": "Effort de raisonnement pour la consultation de référence. Les niveaux plus élevés sont plus lents et coûteux ; Désactivé conserve la réponse courte de 800 jetons.",
     "strategyReferenceNone": "Aucun",
     "strategyReferenceUnavailable": "{{label}} (indisponible)",
     "modePlan": "Plan",

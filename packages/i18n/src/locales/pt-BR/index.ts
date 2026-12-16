@@ -1790,6 +1790,8 @@ export const ptBR = {
     modeStrategy: "Estratégia",
     strategyReference: "Modelo de referência do modo estratégia",
     strategyReferenceDesc: "Modelo consultado para uma segunda opinião quando uma execução trava. Até ~2000 caracteres da saída de ferramenta com falha são enviados ao provedor deste modelo.",
+    strategyReferenceThinking: "Nível de raciocínio do modelo de referência",
+    strategyReferenceThinkingDesc: "Esforço de raciocínio para a consulta de referência. Níveis mais altos são mais lentos e caros; Desativado mantém a resposta curta de 800 tokens.",
     strategyReferenceNone: "Nenhum",
     strategyReferenceUnavailable: "{{label}} (indisponível)",
     modePlan: "Plano",

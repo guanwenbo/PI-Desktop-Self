@@ -41,6 +41,11 @@ Add a fourth builtin operating mode `strategy` ("策略"):
 - The reference model receives up to ~2000 characters of the most recent
   failed tool output; the Settings row says so explicitly. It is a paid call
   against the selected model's provider (possibly another vendor).
+- `settings.strategyReference.thinkingLevel` selects the reference call's
+  reasoning effort (`off` by default). The launch resolver clamps it onto the
+  reference model's effective thinking ladder; when reasoning is enabled the
+  output budget grows from 800 tokens to 4096 so thinking does not starve the
+  reply.
 
 ## Consequences
 

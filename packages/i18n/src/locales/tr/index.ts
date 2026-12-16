@@ -1822,6 +1822,8 @@ sklm: {
     modeStrategy: "Strateji",
     strategyReference: "Strateji modu referans modeli",
     strategyReferenceDesc: "Bir strateji çalışması takıldığında ikinci görüş için çağrılan model. Başarısız araç çıktısının ~2000 karaktere kadar olan kısmı bu modelin sağlayıcısına gönderilir.",
+    strategyReferenceThinking: "Referans model düşünme düzeyi",
+    strategyReferenceThinkingDesc: "Referans danışması için akıl yürütme çabası. Yüksek düzeyler daha yavaş ve pahalıdır; Kapalı, kısa 800 token yanıtı korur.",
     strategyReferenceNone: "Yok",
     strategyReferenceUnavailable: "{{label}} (kullanılamıyor)",
     modePlan: "Plan",
