@@ -1,0 +1,28 @@
+apps/desktop/src/components/settings/ModelConfigPage.tsx
+  h_b98c004121ae66 10,21-24,340-351,355-367,372-374,420-422,432-435
+apps/desktop/src/lib/strategy-reference.ts
+  h_b98c004121ae66 1-32
+apps/desktop/test/strategy-reference-thinking.test.mjs
+  h_b98c004121ae66 1-63
+docs/adr/0350-strategy-mode-adaptive-consultation.md
+  h_b98c004121ae66 48-51
+packages/agent-runtime/src/one-shot-complete.ts
+  h_b98c004121ae66 201-203,205-209,219-222,228,230-231,235,238
+packages/agent-runtime/src/one-shot-idle-timeout.test.ts
+  h_b98c004121ae66 82-100
+packages/agent-runtime/src/runtime.test.ts
+  h_b98c004121ae66 28,15637-15642,15754-15873
+packages/agent-runtime/src/runtime.ts
+  h_b98c004121ae66 279-284,929-945,2157-2158,7997-8046,8050-8056
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ba958296d5a027230098fbea84841ce123de5a75",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
