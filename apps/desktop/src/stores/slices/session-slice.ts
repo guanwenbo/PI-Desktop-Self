@@ -221,7 +221,7 @@ export function createSessionSlice({
             : durableMode === "plan" || durableMode === "goal"
               ? "planning"
               : "inactive");
-        // Goal and user modes are not Plan negotiations (ADR mode-definitions).
+        // Goal, Strategy and user modes are not Plan negotiations (ADR mode-definitions).
         const nextState = visiblePlanningState(
           durableMode,
           hostState,

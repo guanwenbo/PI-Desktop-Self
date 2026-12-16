@@ -108,8 +108,8 @@ test("an accepted direct Goal start resets the Goal input on the Host", async ()
   assert.deepEqual(resets, ["s"]);
 });
 
-test("an inactive Plan projection preserves a custom or staged Goal mode", () => {
-  for (const mode of ["review", "goal"]) {
+test("an inactive Plan projection preserves a custom, Strategy or staged Goal mode", () => {
+  for (const mode of ["review", "strategy", "goal"]) {
     assert.equal(modeAfterPlanningUpdate(mode, "inactive", () => "agent"), mode);
   }
   assert.equal(modeAfterPlanningUpdate("plan", "inactive", () => "agent"), "agent");
