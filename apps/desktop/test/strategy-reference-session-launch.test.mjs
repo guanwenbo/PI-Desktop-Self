@@ -143,6 +143,15 @@ test("strategy mode launch resolves, warns about, and binds the reference model 
     // A stored-key provider signs its own requests, so it needs no vendor binding.
     assert.deepEqual(bindings.at(-1), []);
 
+    // The reference thinking level travels to the sidecar; absent means off.
+    assert.equal(resolved.sidecarParams.strategyReferenceThinkingLevel, "off");
+    const thoughtful = await launch("strategy", {
+      providerId: referenceProvider.id,
+      modelId: "ref-model",
+      thinkingLevel: "high",
+    });
+    assert.equal(thoughtful.sidecarParams.strategyReferenceThinkingLevel, "high");
+
     // A vendor-account (OAuth) reference resolves without a stored key and is
     // named in the vendor-auth bindings the sidecar may request auth for.
     const oauth = await launch("strategy", { providerId: "oauth-ref", modelId: "oauth-model" });
@@ -160,6 +169,7 @@ test("strategy mode launch resolves, warns about, and binds the reference model 
     warnings.length = 0;
     const agent = await launch("agent", { providerId: "oauth-ref", modelId: "oauth-model" });
     assert.equal(agent.sidecarParams.strategyReference, undefined);
+    assert.equal(agent.sidecarParams.strategyReferenceThinkingLevel, undefined);
     assert.equal(agent.sidecarParams.strategyConsultLog, undefined);
     assert.equal(bindings.at(-1).some((binding) => binding.providerId === "oauth-ref"), false);
     assert.equal(warnings.length, 0);

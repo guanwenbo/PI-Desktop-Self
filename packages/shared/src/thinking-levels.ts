@@ -9,6 +9,16 @@ export function isSessionThinkingLevel(value: unknown): value is SessionThinking
   return typeof value === "string" && (SESSION_THINKING_LEVELS as readonly string[]).includes(value);
 }
 
+/**
+ * Read a stored canonical reasoning level (never `omit`). Anything else —
+ * including `omit` or a non-string — falls back to `off`.
+ */
+export function parseThinkingLevel(value: unknown): ThinkingLevel {
+  return typeof value === "string" && (THINKING_LEVELS as readonly string[]).includes(value)
+    ? (value as ThinkingLevel)
+    : "off";
+}
+
 /** Map omit onto bookkeeping `off` for APIs that only accept canonical levels. */
 export function canonicalThinkingLevel(level: SessionThinkingLevel): ThinkingLevel {
   return level === "omit" ? "off" : level;

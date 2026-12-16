@@ -4,15 +4,18 @@ import { join } from "node:path";
 import {
   ErrorCodes,
   OAUTH_AUTH_KIND,
+  canonicalThinkingLevel,
   isActiveInProject,
   isCommandShellCatalog,
   normalizeMode,
+  parseThinkingLevel,
   resolveBindingLimits,
   trustedExtensionAgentKeyFromProviderId,
   type CommandShellCatalog,
   type ModelBinding,
   type Mode,
   type SessionThinkingLevel,
+  type ThinkingLevel,
   type UserSkillRecord,
   type UserSubagentRecord,
 } from "@pi-desktop/shared";
@@ -371,9 +374,10 @@ export function createHeadlessLaunchResolver(options: HeadlessLaunchResolverOpti
     // headless host cannot sign in a vendor account, so only API-key or keyless
     // rows resolve; every refusal warns and leaves the mode as plain Agent.
     let strategyReference: RuntimeProviderConfig | undefined;
+    let strategyReferenceThinkingLevel: ThinkingLevel = "off";
     if (mode === "strategy") {
       const referenceSettings = settings.strategyReference as
-        | { providerId?: unknown; modelId?: unknown }
+        | { providerId?: unknown; modelId?: unknown; thinkingLevel?: unknown }
         | null
         | undefined;
       const referenceProviderId =
@@ -422,6 +426,11 @@ export function createHeadlessLaunchResolver(options: HeadlessLaunchResolverOpti
                 supportedThinkingLevels: [...effective.capabilities.supportedThinkingLevels],
                 modelConfig: effective.modelConfig,
               };
+              const clampedReferenceThinking = clampThinkingLevel(
+                capabilitiesFromModelConfig(effective.modelConfig),
+                parseThinkingLevel(referenceSettings?.thinkingLevel),
+              );
+              strategyReferenceThinkingLevel = canonicalThinkingLevel(clampedReferenceThinking);
             }
           } catch (error) {
             log("warn", "strategy reference model could not be resolved", {
@@ -444,6 +453,7 @@ export function createHeadlessLaunchResolver(options: HeadlessLaunchResolverOpti
         ...(strategyReference
           ? {
               strategyReference,
+              strategyReferenceThinkingLevel,
               strategyConsultLog: join(dataDir, "logs", "moa-consult.jsonl"),
             }
           : {}),

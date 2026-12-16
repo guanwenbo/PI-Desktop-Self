@@ -150,7 +150,7 @@ describe("createHeadlessLaunchResolver", () => {
       id: "ref",
       name: "Reference",
       models: [
-        { id: "ref-model", contextWindow: 128_000, maxTokens: 8_192, thinkingLevels: ["off"], defaultThinkingLevel: null, availableForSubagents: false },
+        { id: "ref-model", contextWindow: 128_000, maxTokens: 8_192, thinkingLevels: ["off", "low", "high"], defaultThinkingLevel: null, availableForSubagents: false },
       ],
       hasSecret: true,
     };
@@ -165,6 +165,17 @@ describe("createHeadlessLaunchResolver", () => {
     const strategy = await resolver.resolve("s1", { providerId: "p1", modelId: "gpt-a" }, settings, { mode: "strategy" });
     expect(strategy.sidecarParams.strategyReference).toMatchObject({ id: "ref", modelId: "ref-model", apiKey: "sk-ref" });
     expect(strategy.sidecarParams.strategyConsultLog).toBe(join("/data", "logs", "moa-consult.jsonl"));
+    expect(strategy.sidecarParams.strategyReferenceThinkingLevel).toBe("off");
+
+    // A configured thinking level is clamped onto the reference model's ladder
+    // and passed to the sidecar with the reference.
+    const thoughtful = await resolver.resolve(
+      "s1",
+      { providerId: "p1", modelId: "gpt-a" },
+      { ...settings, strategyReference: { providerId: "ref", modelId: "ref-model", thinkingLevel: "high" } },
+      { mode: "strategy" },
+    );
+    expect(thoughtful.sidecarParams.strategyReferenceThinkingLevel).toBe("high");
 
     // Agent mode never reads the reference.
     warnings.length = 0;

@@ -1,4 +1,4 @@
-import { appendLocalFileReferenceContext } from "@pi-desktop/shared";
+import { appendLocalFileReferenceContext, parseThinkingLevel } from "@pi-desktop/shared";
 import { buildJobTools } from "./background-job-tools.js";
 import {
   MAX_MUTATION_RECOVERY_FAILURES, BASH_PATCH_FAILURE_KEY,
@@ -901,6 +901,26 @@ function submitToolKind(name: string): ProposalKind | undefined {
       : undefined;
 }
 
+/** Output budget for a reference consultation that does not reason. */
+export const STRATEGY_REFERENCE_MAX_OUTPUT_TOKENS = 800;
+/** Output budget when the reference model reasons: thinking and reply share it. */
+export const STRATEGY_REFERENCE_THINKING_MAX_OUTPUT_TOKENS = 4096;
+
+/** Output-token budget for one reference consultation at the given thinking level. */
+export function strategyReferenceCallBudget(thinkingLevel: ThinkingLevel): number {
+  return thinkingLevel === "off"
+    ? STRATEGY_REFERENCE_MAX_OUTPUT_TOKENS
+    : STRATEGY_REFERENCE_THINKING_MAX_OUTPUT_TOKENS;
+}
+
+/** Thinking level and output budget one reference consultation actually sends. */
+export function strategyReferenceCallOptions(thinkingLevel: ThinkingLevel): {
+  thinkingLevel: ThinkingLevel;
+  maxOutputTokens: number;
+} {
+  return { thinkingLevel, maxOutputTokens: strategyReferenceCallBudget(thinkingLevel) };
+}
+
 /** The strategy prompt lets the model ask for a second opinion with this token. */
 const SECOND_OPINION_MARKER = /\[\[\s*second[- ]opinion\s*\]\]/i;
 
@@ -1133,6 +1153,8 @@ export type AgentRuntimeOptions = {
    * resolved by Electron main from settings. Absent leaves strategy as Agent.
    */
   strategyReference?: RuntimeProviderConfig;
+  /** Reasoning effort for the reference consultation; absent means `off`. */
+  strategyReferenceThinkingLevel?: ThinkingLevel;
   /** JSONL path for strategy-mode consultation telemetry. */
   strategyConsultLog?: string;
   /**
@@ -1239,6 +1261,7 @@ export type RuntimeMatchConfig = {
   jevApiKey?: string;
   jevEndpoint?: JevEndpoint;
   strategyReference?: RuntimeProviderConfig;
+  strategyReferenceThinkingLevel?: ThinkingLevel;
   strategyConsultLog?: string;
   computerUseEnabled?: boolean;
   pluginTools?: PluginToolDef[];
@@ -2106,6 +2129,7 @@ export class DesktopAgentRuntime {
   private jevApiKey?: string;
   private jevEndpoint?: JevEndpoint;
   private strategyReference?: RuntimeProviderConfig;
+  private strategyReferenceThinkingLevel: ThinkingLevel = "off";
   private strategyConsultLog?: string;
   private strategyConsult?: ConsultBridge;
   private computerUseEnabled = false;
@@ -2227,6 +2251,7 @@ export class DesktopAgentRuntime {
     this.jevApiKey = opts.jevApiKey;
     this.jevEndpoint = opts.jevEndpoint;
     this.strategyReference = opts.strategyReference;
+    this.strategyReferenceThinkingLevel = parseThinkingLevel(opts.strategyReferenceThinkingLevel);
     this.strategyConsultLog = opts.strategyConsultLog;
     this.computerUseEnabled = opts.computerUseEnabled === true;
     this.host = opts.host;
@@ -2965,6 +2990,7 @@ Do not invent objections or turn speculative risks into blockers. Stop when the 
       ["jevApiKey", this.jevApiKey === config.jevApiKey],
       ["jevEndpoint", jevEndpointsEqual(this.jevEndpoint, config.jevEndpoint)],
       ["strategyReference", safeJson(this.strategyReference ?? null) === safeJson(config.strategyReference ?? null)],
+      ["strategyReferenceThinkingLevel", this.strategyReferenceThinkingLevel === parseThinkingLevel(config.strategyReferenceThinkingLevel)],
       ["strategyConsultLog", (this.strategyConsultLog ?? "") === (config.strategyConsultLog ?? "")],
       // Turning computer use on or off changes the tool list, so the runtime
       // is retired rather than left advertising a stale set.
@@ -7944,6 +7970,7 @@ Do not invent objections or turn speculative risks into blockers. Stop when the 
     const reference = this.strategyReference;
     if (!reference) throw new Error("strategy reference model is not configured");
     const usageTurnId = this.turnId;
+    const referenceCall = strategyReferenceCallOptions(this.strategyReferenceThinkingLevel);
     const result = await completeOneShot(
       reference,
       {
@@ -7951,8 +7978,13 @@ Do not invent objections or turn speculative risks into blockers. Stop when the 
           "You are a stronger reference model answering a second-opinion request from a coding agent. Reply concisely with the root cause and the single next action.",
         messages: [{ role: "user", content: [{ type: "text", text: prompt }], timestamp: Date.now() }],
       },
-      "off",
-      { maxOutputTokens: 800, sessionId: this.sessionId, idleTimeoutMs: streamIdleTimeoutMs(), ...(signal ? { signal } : {}) },
+      referenceCall.thinkingLevel,
+      {
+        maxOutputTokens: referenceCall.maxOutputTokens,
+        sessionId: this.sessionId,
+        idleTimeoutMs: streamIdleTimeoutMs(),
+        ...(signal ? { signal } : {}),
+      },
     );
     // The reference call is a real paid request: account for it in session
     // usage/cost like any other provider call.

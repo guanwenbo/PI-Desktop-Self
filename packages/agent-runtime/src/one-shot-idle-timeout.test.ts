@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   createAssistantMessageEventStream,
   type AssistantMessage,
+  type SimpleStreamOptions,
 } from "@earendil-works/pi-ai";
 
 import { completeOneShot } from "./one-shot-complete.js";
@@ -48,6 +49,37 @@ function doneStream(message: AssistantMessage) {
   });
   return stream;
 }
+
+describe("completeOneShot reasoning options", () => {
+  it("sends the requested reasoning level and output budget to the provider", async () => {
+    const reasoningProvider: RuntimeProviderConfig = {
+      ...provider,
+      supportsReasoning: true,
+      supportedThinkingLevels: ["off", "low", "medium", "high"],
+    };
+    let captured: SimpleStreamOptions | undefined;
+    const stream = (_model: unknown, _context: unknown, options?: SimpleStreamOptions) => {
+      captured = options;
+      return doneStream(assistantOk());
+    };
+    await completeOneShot(
+      reasoningProvider,
+      { systemPrompt: "s", messages: [] },
+      "high",
+      { maxOutputTokens: 4096, stream },
+    );
+    expect(captured?.reasoning).toBe("high");
+    expect(captured?.maxTokens).toBe(4096);
+    await completeOneShot(
+      reasoningProvider,
+      { systemPrompt: "s", messages: [] },
+      "off",
+      { maxOutputTokens: 800, stream },
+    );
+    expect(captured?.reasoning).toBeUndefined();
+    expect(captured?.maxTokens).toBe(800);
+  });
+});
 
 describe("completeOneShot idle watchdog", () => {
   it("watches each network attempt: a stalled attempt is retried and can recover", async () => {

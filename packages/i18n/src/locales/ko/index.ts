@@ -1828,6 +1828,8 @@ sklm: {
     modeStrategy: "전략",
     strategyReference: "전략 모드 참조 모델",
     strategyReferenceDesc: "전략 실행이 막혔을 때 두 번째 의견을 위해 호출하는 모델입니다. 실패한 도구 출력 최대 ~2000자가 이 모델의 제공자에게 전송됩니다.",
+    strategyReferenceThinking: "참조 모델 사고 수준",
+    strategyReferenceThinkingDesc: "참조 상담에 쓰는 추론 강도입니다. 높을수록 느리고 비쌉니다. 끄면 800토큰의 짧은 답변을 유지합니다.",
     strategyReferenceNone: "없음",
     strategyReferenceUnavailable: "{{label}} (사용 불가)",
     modePlan: "계획",

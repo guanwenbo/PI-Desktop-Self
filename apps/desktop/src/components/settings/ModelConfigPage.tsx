@@ -11,12 +11,18 @@ import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   isImageOnlyChatModel,
+  nearestSupportedThinkingLevel,
+  parseThinkingLevel,
+  THINKING_LEVELS,
   vendorAccountImageCandidates,
   type ImageGenerationBinding,
   type ModelBinding,
   type ModelInfo,
   type ProviderPublic,
+  type ThinkingLevel,
 } from "@pi-desktop/shared";
+import { providerThinkingLevels } from "../../lib/session-thinking";
+import { thinkingProviderForModel } from "../../features/chat/composer/model";
 import { useAppStore } from "../../stores/app-store";
 import { api } from "../../lib/api";
 import { useRowBusy } from "../../hooks/use-row-busy";
@@ -338,7 +344,13 @@ export function ModelConfigPage() {
     const strategyReference =
       separator < 0
         ? null
-        : { providerId: value.slice(0, separator), modelId: value.slice(separator + 1) };
+        : {
+            providerId: value.slice(0, separator),
+            modelId: value.slice(separator + 1),
+            ...(settings.strategyReference?.thinkingLevel
+              ? { thinkingLevel: settings.strategyReference.thinkingLevel }
+              : {}),
+          };
     setChangingStrategyReference(true);
     try {
       const current = await api.getSettings();
@@ -379,6 +391,53 @@ export function ModelConfigPage() {
   const strategyReferenceValue = settings.strategyReference
     ? `${settings.strategyReference.providerId}\u0000${settings.strategyReference.modelId}`
     : "";
+
+  const strategyReferenceThinking = useMemo(() => {
+    const reference = settings.strategyReference;
+    if (!reference) return { levels: ["off"] as ThinkingLevel[], value: "off" as ThinkingLevel };
+    const provider = providers.find((item) => item.id === reference.providerId);
+    const projected = thinkingProviderForModel(
+      provider,
+      reference.modelId,
+      provider ? providerModels?.[provider.id] : undefined,
+    );
+    const supported = providerThinkingLevels(projected);
+    // `off` is always offered; the remaining ladder follows the reference
+    // model's effective capabilities in canonical order.
+    const levels: ThinkingLevel[] = THINKING_LEVELS.filter(
+      (level) => level === "off" || supported.includes(level),
+    );
+    const requested = parseThinkingLevel(reference.thinkingLevel);
+    return { levels, value: nearestSupportedThinkingLevel(requested, levels) };
+  }, [settings.strategyReference, providers, providerModels]);
+
+  const setStrategyReferenceThinking = async (value: string) => {
+    if (changingStrategyReference) return;
+    const currentReference = settings.strategyReference;
+    if (!currentReference) return;
+    const thinkingLevel = parseThinkingLevel(value);
+    setChangingStrategyReference(true);
+    try {
+      const current = await api.getSettings();
+      const stored = current.strategyReference ?? currentReference;
+      const nextSettings = {
+        ...current,
+        strategyReference: {
+          providerId: stored.providerId,
+          modelId: stored.modelId,
+          thinkingLevel,
+        },
+      };
+      await api.setSettings(nextSettings);
+      useAppStore.setState({ settings: nextSettings });
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : String(error), {
+        variant: "error",
+      });
+    } finally {
+      setChangingStrategyReference(false);
+    }
+  };
 
   const toggleEnabled = async (provider: ProviderPublic) => {
     if (!rowBusy.begin(provider.id)) return;
@@ -661,6 +720,28 @@ export function ModelConfigPage() {
                 ]}
               />
             </div>
+            {settings.strategyReference ? (
+              <div className="settings-row model-default-row">
+                <div className="settings-row-copy model-default-copy">
+                  <div className="settings-row-title model-default-label">
+                    {t("settings.strategyReferenceThinking")}
+                  </div>
+                  <div className="settings-row-detail model-default-value">
+                    {t("settings.strategyReferenceThinkingDesc")}
+                  </div>
+                </div>
+                <SettingsMenuSelect
+                  label={t("settings.strategyReferenceThinking")}
+                  value={strategyReferenceThinking.value}
+                  onChange={(value) => void setStrategyReferenceThinking(value)}
+                  busy={changingStrategyReference}
+                  options={strategyReferenceThinking.levels.map((level) => ({
+                    id: level,
+                    label: level,
+                  }))}
+                />
+              </div>
+            ) : null}
           </div>
         </section>
       ) : null}

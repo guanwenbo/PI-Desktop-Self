@@ -20,9 +20,13 @@ import {
   COMPACTION_FALLBACK_MARKER,
   DesktopAgentRuntime,
   PATH_INSTRUCTION_RESOLUTION_TIMEOUT_MS,
+  STRATEGY_REFERENCE_MAX_OUTPUT_TOKENS,
+  STRATEGY_REFERENCE_THINKING_MAX_OUTPUT_TOKENS,
   isolatedWorkspaceGuidance,
   delegateWorktreeNote,
   looksLikePseudoToolCall,
+  strategyReferenceCallBudget,
+  strategyReferenceCallOptions,
   toolResultFromUi,
   type CompactionStrategy,
   type PluginToolDef,
@@ -197,6 +201,7 @@ function createRuntime(
     turnId: string;
     host: { call: ReturnType<typeof vi.fn>; onNotification?: ReturnType<typeof vi.fn> };
     strategyReference: RuntimeProviderConfig;
+    strategyReferenceThinkingLevel: import("@pi-desktop/shared").ThinkingLevel;
     strategyConsultLog: string;
     onEvent: (envelope: unknown) => void;
   }> = {},
@@ -208,6 +213,7 @@ function createRuntime(
     jevApiKey: overrides.jevApiKey,
     jevEndpoint: overrides.jevEndpoint,
     strategyReference: overrides.strategyReference,
+    strategyReferenceThinkingLevel: overrides.strategyReferenceThinkingLevel,
     strategyConsultLog: overrides.strategyConsultLog,
     turnId: overrides.turnId,
     provider: overrides.provider ?? provider,
@@ -15712,6 +15718,30 @@ describe("strategy mode consultation", () => {
     runtime.setMode("plan");
     expect((runtime as any).strategyConsult).toBeUndefined();
     await runtime.dispose();
+  });
+
+  it("reads the configured reference thinking level and raises the output budget", async () => {
+    const runtime = createRuntime({
+      mode: "strategy",
+      strategyReference: reference,
+      strategyReferenceThinkingLevel: "high",
+    });
+    expect((runtime as any).strategyReferenceThinkingLevel).toBe("high");
+    const fallback = createRuntime({
+      mode: "strategy",
+      strategyReference: reference,
+      strategyReferenceThinkingLevel: "bogus" as never,
+    });
+    expect((runtime as any).strategyReferenceThinkingLevel).toBe("high");
+    expect((fallback as any).strategyReferenceThinkingLevel).toBe("off");
+    expect(strategyReferenceCallBudget("off")).toBe(STRATEGY_REFERENCE_MAX_OUTPUT_TOKENS);
+    expect(STRATEGY_REFERENCE_MAX_OUTPUT_TOKENS).toBe(800);
+    expect(strategyReferenceCallBudget("high")).toBe(STRATEGY_REFERENCE_THINKING_MAX_OUTPUT_TOKENS);
+    expect(STRATEGY_REFERENCE_THINKING_MAX_OUTPUT_TOKENS).toBe(4096);
+    expect(strategyReferenceCallOptions("high")).toEqual({ thinkingLevel: "high", maxOutputTokens: 4096 });
+    expect(strategyReferenceCallOptions("off")).toEqual({ thinkingLevel: "off", maxOutputTokens: 800 });
+    await runtime.dispose();
+    await fallback.dispose();
   });
 
   it("consults the reference when the model writes [[second-opinion]] alongside a tool call", async () => {

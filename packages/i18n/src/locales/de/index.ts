@@ -1817,6 +1817,8 @@ sklm: {
     "modeStrategy": "Strategie",
     "strategyReference": "Referenzmodell für den Strategie-Modus",
     "strategyReferenceDesc": "Modell, das bei Stillstand um eine zweite Meinung gefragt wird. Auszüge aus fehlgeschlagenen Tool-Ergebnissen (bis ~2000 Zeichen) werden an dieses Modell bzw. seinen Anbieter gesendet.",
+    "strategyReferenceThinking": "Denkstufe des Referenzmodells",
+    "strategyReferenceThinkingDesc": "Denkaufwand für die Referenzbefragung. Höhere Stufen sind langsamer und teurer; Aus behält die kurze 800-Token-Antwort.",
     "strategyReferenceNone": "Keins",
     "strategyReferenceUnavailable": "{{label}} (nicht verfügbar)",
     "modePlan": "Plan",

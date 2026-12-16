@@ -1812,6 +1812,8 @@ sklm: {
     modeStrategy: "策略",
     strategyReference: "策略模式参考模型",
     strategyReferenceDesc: "策略模式下卡住时，用它征求第二意见；会向该模型厂商发送失败工具输出的最多约 2000 字符。",
+    strategyReferenceThinking: "参考模型思考强度",
+    strategyReferenceThinkingDesc: "征求第二意见时参考模型使用的思考强度。越高越慢、越贵；关闭时按 800 token 快速回复。",
     strategyReferenceNone: "未设置",
     strategyReferenceUnavailable: "{{label}}（不可用）",
     modePlan: "规划",
