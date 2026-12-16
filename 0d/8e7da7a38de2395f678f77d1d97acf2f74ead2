@@ -1,0 +1,22 @@
+apps/desktop/src/stores/helpers/planning-projection.ts
+  h_b98c004121ae66 9-14,17
+apps/desktop/src/stores/slices/session-slice.ts
+  h_b98c004121ae66 224
+apps/desktop/test/custom-mode-dispatch.test.mjs
+  h_b98c004121ae66 111-112
+apps/desktop/test/mode-definitions-renderer.test.mjs
+  h_b98c004121ae66 243,251,262
+apps/desktop/test/mode-planning-approval.test.mjs
+  h_b98c004121ae66 54,62-71
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0d8e7da7a38de2395f678f77d1d97acf2f74ead2",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
