@@ -51,11 +51,21 @@ test("old approved Goal history cannot rename a newly selected staged Goal", asy
 
 test("inactive planning without an approved legacy Goal preserves staged and custom modes", async t => {
   t.mock.method(api, "pendingPlans", async () => ({ state: "inactive", plans: [] }));
-  for (const mode of ["goal", "review"]) {
+  for (const mode of ["goal", "strategy", "review"]) {
     const h = harness(mode);
     h.events.handlePlansChanged({ sessionId: "s", state: "inactive" });
     assert.equal(h.get().sessions[0].mode, mode);
     await h.sessions.restorePendingPlan("s");
     assert.equal(h.get().sessions[0].mode, mode);
   }
+});
+
+test("Strategy mode survives planning restoration and host planning answers", async t => {
+  t.mock.method(api, "pendingPlans", async () => ({ state: "inactive", plans: [] }));
+  const h = harness("strategy");
+  h.events.handlePlansChanged({ sessionId: "s", state: "planning" });
+  assert.equal(h.get().sessions[0].mode, "strategy");
+  assert.equal(h.get().planningStates.s, "inactive");
+  await h.sessions.restorePendingPlan("s");
+  assert.equal(h.get().sessions[0].mode, "strategy");
 });

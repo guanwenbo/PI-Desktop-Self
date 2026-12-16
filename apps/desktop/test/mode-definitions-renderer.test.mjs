@@ -240,7 +240,7 @@ test("a catalog push during the startup read wins", async () => {
   assert.equal(store.useModesStore.getState().catalog.directory, "/pushed");
 });
 
-test("Goal and user modes are never shown as Plan-style planning and keep their mode", () => {
+test("Goal, Strategy and user modes are never shown as Plan-style planning and keep their mode", () => {
   const agent = () => "agent";
   const plan = () => "plan";
   // Plan keeps the ADR 0053 behavior.
@@ -248,7 +248,7 @@ test("Goal and user modes are never shown as Plan-style planning and keep their 
   assert.equal(planning.modeAfterPlanningUpdate("agent", "planning", plan), "plan");
   assert.equal(planning.modeAfterPlanningUpdate("plan", "inactive", agent), "agent");
   // host-core answers `planning` for any non-Agent session.
-  for (const mode of ["goal", "review"]) {
+  for (const mode of ["goal", "strategy", "review"]) {
     assert.equal(planning.visiblePlanningState(mode, "planning", false), "inactive", mode);
     assert.equal(planning.visiblePlanningState(mode, "awaiting_approval", false), "inactive", mode);
     assert.equal(planning.modeAfterPlanningUpdate(mode, "planning", plan), mode, mode);
@@ -259,7 +259,7 @@ test("Goal and user modes are never shown as Plan-style planning and keep their 
     kind: "goal", status: "approved",
   }), "agent");
   // Inactive Plan state does not establish a mode change for other modes.
-  for (const mode of ["goal", "review"]) {
+  for (const mode of ["goal", "strategy", "review"]) {
     assert.equal(planning.modeAfterPlanningUpdate(mode, "inactive", agent), mode);
   }
 });
