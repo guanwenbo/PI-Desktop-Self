@@ -7,13 +7,10 @@
  * vendor-account editor and `deleteOauthAccount`, never the provider CRUD.
  *
  */
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   isImageOnlyChatModel,
-  nearestSupportedThinkingLevel,
-  parseThinkingLevel,
-  THINKING_LEVELS,
   vendorAccountImageCandidates,
   type ImageGenerationBinding,
   type ModelBinding,
@@ -21,8 +18,10 @@ import {
   type ProviderPublic,
   type ThinkingLevel,
 } from "@pi-desktop/shared";
-import { providerThinkingLevels } from "../../lib/session-thinking";
-import { thinkingProviderForModel } from "../../features/chat/composer/model";
+import {
+  clampedStrategyReferenceThinking,
+  strategyReferenceThinkingLevels,
+} from "../../lib/strategy-reference";
 import { useAppStore } from "../../stores/app-store";
 import { api } from "../../lib/api";
 import { useRowBusy } from "../../hooks/use-row-busy";
@@ -338,18 +337,41 @@ export function ModelConfigPage() {
     }
   };
 
+  const strategyReferenceThinkingLevelsFor = useCallback(
+    (providerId: string, modelId: string): ThinkingLevel[] => {
+      const provider = providers.find((item) => item.id === providerId);
+      return strategyReferenceThinkingLevels(
+        provider,
+        modelId,
+        provider ? providerModels?.[provider.id] : undefined,
+      );
+    },
+    [providers, providerModels],
+  );
+
   const setStrategyReference = async (value: string) => {
     if (changingStrategyReference) return;
     const separator = value.indexOf("\u0000");
+    const providerId = separator < 0 ? "" : value.slice(0, separator);
+    const modelId = separator < 0 ? "" : value.slice(separator + 1);
+    const previous = settings.strategyReference?.thinkingLevel;
+    // Switching reference models keeps the effort only at a level the new
+    // model supports; stale picks would otherwise be silently clamped later by
+    // the launch resolver.
+    const thinkingLevel =
+      separator >= 0 && previous
+        ? clampedStrategyReferenceThinking(
+            previous,
+            strategyReferenceThinkingLevelsFor(providerId, modelId),
+          )
+        : undefined;
     const strategyReference =
       separator < 0
         ? null
         : {
-            providerId: value.slice(0, separator),
-            modelId: value.slice(separator + 1),
-            ...(settings.strategyReference?.thinkingLevel
-              ? { thinkingLevel: settings.strategyReference.thinkingLevel }
-              : {}),
+            providerId,
+            modelId,
+            ...(thinkingLevel ? { thinkingLevel } : {}),
           };
     setChangingStrategyReference(true);
     try {
@@ -395,31 +417,22 @@ export function ModelConfigPage() {
   const strategyReferenceThinking = useMemo(() => {
     const reference = settings.strategyReference;
     if (!reference) return { levels: ["off"] as ThinkingLevel[], value: "off" as ThinkingLevel };
-    const provider = providers.find((item) => item.id === reference.providerId);
-    const projected = thinkingProviderForModel(
-      provider,
-      reference.modelId,
-      provider ? providerModels?.[provider.id] : undefined,
-    );
-    const supported = providerThinkingLevels(projected);
-    // `off` is always offered; the remaining ladder follows the reference
-    // model's effective capabilities in canonical order.
-    const levels: ThinkingLevel[] = THINKING_LEVELS.filter(
-      (level) => level === "off" || supported.includes(level),
-    );
-    const requested = parseThinkingLevel(reference.thinkingLevel);
-    return { levels, value: nearestSupportedThinkingLevel(requested, levels) };
-  }, [settings.strategyReference, providers, providerModels]);
+    const levels = strategyReferenceThinkingLevelsFor(reference.providerId, reference.modelId);
+    return { levels, value: clampedStrategyReferenceThinking(reference.thinkingLevel, levels) };
+  }, [settings.strategyReference, strategyReferenceThinkingLevelsFor]);
 
   const setStrategyReferenceThinking = async (value: string) => {
     if (changingStrategyReference) return;
     const currentReference = settings.strategyReference;
     if (!currentReference) return;
-    const thinkingLevel = parseThinkingLevel(value);
     setChangingStrategyReference(true);
     try {
       const current = await api.getSettings();
       const stored = current.strategyReference ?? currentReference;
+      const thinkingLevel = clampedStrategyReferenceThinking(
+        value,
+        strategyReferenceThinkingLevelsFor(stored.providerId, stored.modelId),
+      );
       const nextSettings = {
         ...current,
         strategyReference: {

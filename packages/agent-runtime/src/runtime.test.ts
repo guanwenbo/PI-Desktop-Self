@@ -25,6 +25,7 @@ import {
   isolatedWorkspaceGuidance,
   delegateWorktreeNote,
   looksLikePseudoToolCall,
+  shouldRetryReferenceWithoutThinking,
   strategyReferenceCallBudget,
   strategyReferenceCallOptions,
   toolResultFromUi,
@@ -15633,6 +15634,12 @@ describe("strategy mode consultation", () => {
     supportedThinkingLevels: ["off"],
   };
 
+  const reasoningReference: RuntimeProviderConfig = {
+    ...reference,
+    supportsReasoning: true,
+    supportedThinkingLevels: ["off", "low", "medium", "high"],
+  };
+
   function reply(runtime: DesktopAgentRuntime) {
     (runtime as any).models = {
       streamSimple: () => {
@@ -15742,6 +15749,126 @@ describe("strategy mode consultation", () => {
     expect(strategyReferenceCallOptions("off")).toEqual({ thinkingLevel: "off", maxOutputTokens: 800 });
     await runtime.dispose();
     await fallback.dispose();
+  });
+
+  it("decides when an empty reasoning reply should be retried without reasoning", () => {
+    const empty = Object.assign(new Error("The model returned no text."), { errorCode: "EMPTY_COMPLETION" });
+    const other = Object.assign(new Error("boom"), { errorCode: "PROVIDER_ERROR" });
+    expect(shouldRetryReferenceWithoutThinking(true, empty, false)).toBe(true);
+    expect(shouldRetryReferenceWithoutThinking(false, empty, false)).toBe(false);
+    expect(shouldRetryReferenceWithoutThinking(true, other, false)).toBe(false);
+    expect(shouldRetryReferenceWithoutThinking(true, empty, true)).toBe(false);
+  });
+
+  it("retries an empty reasoning reply at off and accounts for both calls", async () => {
+    const runtime = createRuntime({
+      mode: "strategy",
+      strategyReference: reasoningReference,
+      strategyReferenceThinkingLevel: "high",
+    });
+    const emit = vi.spyOn(runtime as unknown as { emit: (...args: unknown[]) => void }, "emit");
+    const emptyError = Object.assign(new Error("The model returned no text."), {
+      errorCode: "EMPTY_COMPLETION",
+      data: { usage: { inputTokens: 10, outputTokens: 0, totalTokens: 10 } },
+    });
+    const completeReference = vi
+      .fn()
+      .mockRejectedValueOnce(emptyError)
+      .mockResolvedValueOnce({
+        text: "advice",
+        usage: { inputTokens: 11, outputTokens: 7, totalTokens: 18 },
+      });
+    (runtime as any).completeReference = completeReference;
+    const result = await (runtime as any).requestStrategyReference("stuck");
+    expect(result.text).toBe("advice");
+    expect(completeReference).toHaveBeenCalledTimes(2);
+    expect(completeReference.mock.calls[0]![2]).toBe("high");
+    expect(completeReference.mock.calls[0]![3]).toMatchObject({ maxOutputTokens: 4096 });
+    expect(completeReference.mock.calls[1]![2]).toBe("off");
+    expect(completeReference.mock.calls[1]![3]).toMatchObject({ maxOutputTokens: 800 });
+    const usageEmits = emit.mock.calls.filter(
+      ([event]) => (event as { type?: string } | undefined)?.type === "usage",
+    );
+    expect(usageEmits).toHaveLength(2);
+    expect(result.usage).toMatchObject({ inputTokens: 21, outputTokens: 7 });
+    await runtime.dispose();
+  });
+
+  it("does not retry an empty reply when thinking is off and still counts its usage", async () => {
+    const runtime = createRuntime({ mode: "strategy", strategyReference: reference });
+    const emit = vi.spyOn(runtime as unknown as { emit: (...args: unknown[]) => void }, "emit");
+    const emptyError = Object.assign(new Error("The model returned no text."), {
+      errorCode: "EMPTY_COMPLETION",
+      data: { usage: { inputTokens: 4, outputTokens: 0, totalTokens: 4 } },
+    });
+    const completeReference = vi.fn().mockRejectedValueOnce(emptyError);
+    (runtime as any).completeReference = completeReference;
+    await expect((runtime as any).requestStrategyReference("stuck")).rejects.toMatchObject({
+      errorCode: "EMPTY_COMPLETION",
+    });
+    expect(completeReference).toHaveBeenCalledTimes(1);
+    const usageEmits = emit.mock.calls.filter(
+      ([event]) => (event as { type?: string } | undefined)?.type === "usage",
+    );
+    expect(usageEmits).toHaveLength(1);
+    await runtime.dispose();
+  });
+
+  it("counts both attempts when the reasoning fallback also fails empty", async () => {
+    const runtime = createRuntime({
+      mode: "strategy",
+      strategyReference: reasoningReference,
+      strategyReferenceThinkingLevel: "high",
+    });
+    const emit = vi.spyOn(runtime as unknown as { emit: (...args: unknown[]) => void }, "emit");
+    const emptyFailure = (usage: object) =>
+      Object.assign(new Error("The model returned no text."), {
+        errorCode: "EMPTY_COMPLETION",
+        data: { usage },
+      });
+    const completeReference = vi
+      .fn()
+      .mockRejectedValueOnce(emptyFailure({ inputTokens: 10, outputTokens: 0, totalTokens: 10 }))
+      .mockRejectedValueOnce(emptyFailure({ inputTokens: 6, outputTokens: 0, totalTokens: 6 }));
+    (runtime as any).completeReference = completeReference;
+    await expect((runtime as any).requestStrategyReference("stuck")).rejects.toMatchObject({
+      errorCode: "EMPTY_COMPLETION",
+    });
+    expect(completeReference).toHaveBeenCalledTimes(2);
+    expect(completeReference.mock.calls[1]![2]).toBe("off");
+    expect(completeReference.mock.calls[1]![3]).toMatchObject({ maxOutputTokens: 800 });
+    const usageEmits = emit.mock.calls.filter(
+      ([event]) => (event as { type?: string } | undefined)?.type === "usage",
+    );
+    expect(usageEmits).toHaveLength(2);
+    await runtime.dispose();
+  });
+
+  it("does not retry when the reference model did not actually reason", async () => {
+    const nonReasoning: RuntimeProviderConfig = {
+      ...reasoningReference,
+      supportsReasoning: false,
+      supportedThinkingLevels: ["off"],
+    };
+    const runtime = createRuntime({
+      mode: "strategy",
+      strategyReference: nonReasoning,
+      strategyReferenceThinkingLevel: "high",
+    });
+    const completeReference = vi
+      .fn()
+      .mockRejectedValueOnce(
+        Object.assign(new Error("The model returned no text."), {
+          errorCode: "EMPTY_COMPLETION",
+          data: { usage: { inputTokens: 1, outputTokens: 0, totalTokens: 1 } },
+        }),
+      );
+    (runtime as any).completeReference = completeReference;
+    await expect((runtime as any).requestStrategyReference("stuck")).rejects.toMatchObject({
+      errorCode: "EMPTY_COMPLETION",
+    });
+    expect(completeReference).toHaveBeenCalledTimes(1);
+    await runtime.dispose();
   });
 
   it("consults the reference when the model writes [[second-opinion]] alongside a tool call", async () => {

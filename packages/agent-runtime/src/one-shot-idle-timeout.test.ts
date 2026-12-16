@@ -79,6 +79,25 @@ describe("completeOneShot reasoning options", () => {
     expect(captured?.reasoning).toBeUndefined();
     expect(captured?.maxTokens).toBe(800);
   });
+
+  it("attaches the attempt usage to an empty completion error", async () => {
+    let sawError: { errorCode?: string; data?: { usage?: unknown } } | undefined;
+    try {
+      await completeOneShot(
+        provider,
+        { systemPrompt: "s", messages: [] },
+        "off",
+        {
+          maxOutputTokens: 800,
+          stream: () => doneStream({ ...assistantOk(), content: [] }),
+        },
+      );
+    } catch (error) {
+      sawError = error as { errorCode?: string; data?: { usage?: unknown } };
+    }
+    expect(sawError?.errorCode).toBe("EMPTY_COMPLETION");
+    expect(sawError?.data?.usage).toMatchObject({ inputTokens: 1, outputTokens: 1 });
+  });
 });
 
 describe("completeOneShot idle watchdog", () => {
