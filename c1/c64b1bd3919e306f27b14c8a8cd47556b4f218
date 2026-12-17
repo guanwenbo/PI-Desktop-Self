@@ -1,0 +1,44 @@
+docs/adr/0350-strategy-mode-adaptive-consultation.md
+  h_b98c004121ae66 3,5
+docs/adr/0351-strategy-mode-moa-orchestration.md
+  h_b98c004121ae66 1-191
+docs/adr/README.md
+  h_b98c004121ae66 431-432
+docs/spec/03-runtime/01-ipc-protocol.md
+  h_b98c004121ae66 47,997-998,1306-1328
+docs/spec/03-runtime/02-agent-runtime.md
+  h_b98c004121ae66 897-980
+docs/spec/03-runtime/03-tools-and-permissions.md
+  h_b98c004121ae66 907
+docs/spec/03-runtime/04-data-storage.md
+  h_b98c004121ae66 1,772-776,2355-2394
+docs/spec/03-runtime/06-host-rpc-protocol.md
+  h_b98c004121ae66 330-331,1740-1770
+docs/spec/03-runtime/08-error-codes.md
+  h_b98c004121ae66 400-424
+docs/spec/03-runtime/09-logging-and-observability.md
+  h_b98c004121ae66 30,43-57
+docs/spec/03-runtime/10-session-state-machine.md
+  h_b98c004121ae66 6-8
+docs/spec/03-runtime/22-config-sync.md
+  h_b98c004121ae66 32-39,367-377
+docs/spec/04-ux/01-ui-ia.md
+  h_b98c004121ae66 566-574
+docs/spec/04-ux/06-settings-ia.md
+  h_b98c004121ae66 542-544,552-580
+docs/spec/06-delivery/04-e2e-test-plan.md
+  h_b98c004121ae66 3-26
+docs/spec/06-delivery/e2e/providers-and-models.md
+  h_b98c004121ae66 2337-2377
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "c1c64b1bd3919e306f27b14c8a8cd47556b4f218",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
