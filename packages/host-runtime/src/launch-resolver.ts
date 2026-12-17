@@ -29,11 +29,13 @@ import {
   optionalProviderHeaders,
   resolveSubagentProviders,
   visionFromModelConfig,
+  type RuntimeMoaConfig,
   type RuntimeProviderConfig,
   type UserSubagentDocument,
 } from "@pi-desktop/agent-runtime";
 
 import type { HostRpc } from "./host-ports.js";
+import { resolveHeadlessMoaLaunch } from "./launch-moa.js";
 
 /** A provider row as `providers.list` returns it. */
 export type HostProviderRecord = {
@@ -375,6 +377,7 @@ export function createHeadlessLaunchResolver(options: HeadlessLaunchResolverOpti
     // rows resolve; every refusal warns and leaves the mode as plain Agent.
     let strategyReference: RuntimeProviderConfig | undefined;
     let strategyReferenceThinkingLevel: ThinkingLevel = "off";
+    let moa: RuntimeMoaConfig | undefined;
     if (mode === "strategy") {
       const referenceSettings = settings.strategyReference as
         | { providerId?: unknown; modelId?: unknown; thinkingLevel?: unknown }
@@ -442,6 +445,16 @@ export function createHeadlessLaunchResolver(options: HeadlessLaunchResolverOpti
           }
         }
       }
+      moa = await resolveHeadlessMoaLaunch({
+        sessionId,
+        session,
+        settings,
+        primary: { providerId: provider.id, modelId },
+        providers: providers.providers,
+        getSecret,
+        effectiveModelConfig,
+        log,
+      });
     }
     return {
       providerId: provider.id,
@@ -454,9 +467,12 @@ export function createHeadlessLaunchResolver(options: HeadlessLaunchResolverOpti
           ? {
               strategyReference,
               strategyReferenceThinkingLevel,
-              strategyConsultLog: join(dataDir, "logs", "moa-consult.jsonl"),
             }
           : {}),
+        ...(strategyReference || moa
+          ? { strategyConsultLog: join(dataDir, "logs", "moa-consult.jsonl") }
+          : {}),
+        ...(moa ? { moa } : {}),
         ...(overrides.turnId ? { turnId: overrides.turnId } : {}),
         thinkingLevel,
         infiniteProviderRetry: settings.infiniteProviderRetry === true,
