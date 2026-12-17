@@ -1,0 +1,18 @@
+packages/agent-runtime/src/moa/policy.test.ts
+  h_b98c004121ae66 54-99
+packages/agent-runtime/src/moa/policy.ts
+  h_b98c004121ae66 13,155-157
+packages/agent-runtime/src/moa/retry.ts
+  h_b98c004121ae66 81-88,94-98,123,135
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "b55cb855bed1a9de934460ea2368e38039042e74",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
