@@ -1,0 +1,22 @@
+apps/desktop/src/components/settings/MoaPanel.tsx
+  h_b98c004121ae66 1-109
+apps/desktop/src/components/settings/MoaPanelView.tsx
+  h_b98c004121ae66 1-214
+apps/desktop/src/components/settings/ModelConfigPage.tsx
+  h_b98c004121ae66 55,723
+apps/desktop/src/components/settings/moa-panel.ts
+  h_b98c004121ae66 1-196
+apps/desktop/test/moa-panel.test.mjs
+  h_b98c004121ae66 1-364
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "c53147236f251bcf314a71f042c12f9d5482f10f",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
