@@ -1,0 +1,16 @@
+packages/agent-runtime/src/runtime.test.ts
+  h_b98c004121ae66 207,220,15975-16245
+packages/agent-runtime/src/runtime.ts
+  h_b98c004121ae66 111-117,291,316-338,1179-1249,1283-1284,1391-1392,2262-2273,2397,2771-2772,2774-2781,3146,8098-8102,8110-8111,8113,8125-8352,9721-9737,10075-10091,10444-10453,10474,10482-10488,10779-10785,10951-10960,10968
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "55a5419f3384d709ac91d64687cdd1bac806d050",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
