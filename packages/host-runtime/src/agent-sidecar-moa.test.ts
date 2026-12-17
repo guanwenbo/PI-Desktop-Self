@@ -106,6 +106,64 @@ function startSidecar() {
   return sidecar;
 }
 
+// The runtime's MoA data-plane methods go through `host.proxy` to host-core:
+// policy snapshot read plus two-phase experience telemetry. Anything that
+// mutates configuration or policy stays outside the allowlist.
+const PROXY_PROBE_SIDECAR = `const rl = require('node:readline').createInterface({ input: process.stdin });
+const pending = new Map();
+rl.on('line', (line) => {
+  const m = JSON.parse(line);
+  if (m.method === 'probe') {
+    pending.set('r' + m.id, m.id);
+    process.stdout.write(JSON.stringify({ id: 'r' + m.id, method: 'host.proxy', params: m.params }) + '\\n');
+  } else if (pending.has(m.id)) {
+    const reply = { ...m, id: pending.get(m.id) };
+    pending.delete(m.id);
+    process.stdout.write(JSON.stringify(reply) + '\\n');
+  }
+});`;
+
+describe("MoA host.proxy allowlist over the sidecar boundary", () => {
+  it("forwards the MoA data-plane RPCs and rejects config/policy writers", async () => {
+    const sidecar = new AgentSidecar({
+      launch: { command: process.execPath, args: ["-e", PROXY_PROBE_SIDECAR] },
+      onStderr: () => {},
+    });
+    sidecars.push(sidecar);
+    const calls: Array<{ method: string; params: unknown }> = [];
+    sidecar.setHost({
+      call: async <T>(method: string, params?: unknown) => {
+        calls.push({ method, params });
+        return { ok: true } as T;
+      },
+      onNotification: () => () => {},
+      onExit: () => () => {},
+    });
+
+    for (const method of [
+      "moa_policy_get",
+      "moa_experience_record",
+      "moa_experience_finalize",
+    ]) {
+      const params = { policyKey: "consult-reference-models", sessionId: "s1" };
+      await expect(sidecar.call("probe", { method, params })).resolves.toEqual({ ok: true });
+      expect(calls.at(-1)).toEqual({ method, params });
+    }
+    for (const method of [
+      "settings.set",
+      "moa_config_update",
+      "moa_policy_publish",
+      "moa_policy_rollback",
+      "session.setMoaGroup",
+    ]) {
+      await expect(
+        sidecar.call("probe", { method, params: {} }),
+      ).rejects.toMatchObject({ code: -32601 });
+    }
+    expect(calls).toHaveLength(3);
+  });
+});
+
 describe("MoA vendor-auth bindings over the sidecar boundary", () => {
   it("resolves every MoA OAuth row and rewrites the full set on the next launch", async () => {
     const sidecar = startSidecar();

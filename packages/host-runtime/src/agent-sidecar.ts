@@ -88,6 +88,12 @@ const HOST_PROXY_ALLOWED = new Set([
   "session.fork",
   "session.queuePush",
   "session.queuePrioritize",
+  // MoA runtime data plane: policy snapshot read and experience telemetry.
+  // These only touch the MoA tables (`moa_policy_revision`,
+  // `moa_experience`) and never read credentials or rewrite configuration.
+  "moa_policy_get",
+  "moa_experience_record",
+  "moa_experience_finalize",
 ]);
 
 /** Host-side answers for the `extensions.*` proxy methods. */
