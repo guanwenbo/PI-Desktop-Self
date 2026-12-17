@@ -1,0 +1,16 @@
+crates/host-core/src/db/migrations.rs
+  h_b98c004121ae66 704-709
+crates/host-core/src/db/moa_experience_migration.rs
+  h_b98c004121ae66 326-432
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "6e93c2f9d77c8ce4c680b43ba797c7fccccd477e",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
