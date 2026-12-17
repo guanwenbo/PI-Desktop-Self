@@ -1,0 +1,16 @@
+packages/agent-runtime/src/moa/telemetry.test.ts
+  h_b98c004121ae66 1-513
+packages/agent-runtime/src/moa/telemetry.ts
+  h_b98c004121ae66 1-407
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "275229854c8ae709938c4559d72ff4510041c31b",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
