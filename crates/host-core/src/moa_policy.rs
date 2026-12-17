@@ -213,7 +213,11 @@ fn validate_source(source: &str) -> Result<(), PolicyError> {
 }
 
 fn begin_immediate(conn: &rusqlite::Connection) -> Result<Transaction<'_>, PolicyError> {
-    conn.unchecked_transaction().map_err(PolicyError::from)
+    // A real `BEGIN IMMEDIATE`: take the write lock up front so a concurrent
+    // writer is waited out before any read, instead of reading a stale
+    // snapshot in a DEFERRED transaction and failing the upgrade with BUSY.
+    rusqlite::Transaction::new_unchecked(conn, rusqlite::TransactionBehavior::Immediate)
+        .map_err(PolicyError::from)
 }
 
 fn active_in_tx(
@@ -705,6 +709,56 @@ mod tests {
         assert_eq!(old.status, STATUS_ARCHIVED);
         assert_eq!(active_count(&db, KEY).unwrap(), 1);
         assert_eq!(get_active(&db, KEY).unwrap().unwrap().revision, 2);
+    }
+
+    #[test]
+    fn publish_waits_for_a_concurrent_writer_and_then_reports_revision_conflict() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("concurrent.sqlite");
+        let db = Database::open(&path).unwrap();
+        publish_v1(&db, "v1");
+
+        // Another connection holds the write lock and publishes revision 2
+        // before committing. `publish` must take the write lock up front
+        // (BEGIN IMMEDIATE), wait for that commit, then compare against the
+        // fresh active revision: expected 1 vs actual 2 -> REVISION_CONFLICT,
+        // not a SQLITE_BUSY failure from a stale DEFERRED snapshot.
+        let writer = Database::open(&path).unwrap();
+        let tx = rusqlite::Transaction::new_unchecked(
+            writer.conn(),
+            rusqlite::TransactionBehavior::Immediate,
+        )
+        .unwrap();
+        tx.execute(
+            "UPDATE moa_policy_revision SET status = 'archived'
+             WHERE policy_key = ?1 AND status = 'active'",
+            params![KEY],
+        )
+        .unwrap();
+        tx.execute(
+            "INSERT INTO moa_policy_revision
+               (policy_key, revision, content_hash, content, status, source, published_at, created_at)
+             VALUES (?1, 2, ?2, 'v2', 'active', 'manual', 1, 1)",
+            params![KEY, content_hash("v2")],
+        )
+        .unwrap();
+
+        let handle = std::thread::spawn(move || publish(&db, KEY, "v3", 1, SOURCE_MANUAL));
+        std::thread::sleep(std::time::Duration::from_millis(150));
+        tx.commit().unwrap();
+
+        let error = handle.join().unwrap().unwrap_err();
+        assert!(
+            matches!(
+                error,
+                PolicyError::RevisionConflict {
+                    expected: 1,
+                    actual: 2
+                }
+            ),
+            "expected REVISION_CONFLICT, got {error:?}"
+        );
+        assert_eq!(active_count(&writer, KEY).unwrap(), 1);
     }
 
     #[test]
