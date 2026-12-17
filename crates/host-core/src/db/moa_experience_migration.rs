@@ -323,4 +323,111 @@ mod tests {
             "unexpected error: {error}"
         );
     }
+
+    /// Shape an opened database like a real v35 file: no MoA schema, no
+    /// session column, old version stamp, plus one preserved session row.
+    fn downgrade_fixture_to_v35(path: &std::path::Path) {
+        {
+            let db = Database::open(path).expect("open database");
+            insert_session(db.conn(), "session-kept");
+            db.conn()
+                .execute_batch(
+                    "DROP TABLE moa_experience;
+                     DROP TABLE moa_policy_revision;
+                     ALTER TABLE sessions DROP COLUMN moa_group_id;
+                     PRAGMA user_version = 35;",
+                )
+                .expect("downgrade fixture to v35");
+        }
+    }
+
+    #[test]
+    fn a_failed_v35_to_v36_migration_rolls_back_and_keeps_version_35() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let path = database_path(&dir);
+        downgrade_fixture_to_v35(&path);
+        // Make the additive DDL fail part-way through the batch: the first
+        // index succeeds against this pre-existing table, the second index
+        // references a missing column. The first index must be rolled back.
+        {
+            let conn = Connection::open(&path).expect("open raw fixture");
+            conn.execute_batch(
+                "CREATE TABLE moa_experience (id INTEGER PRIMARY KEY, consultation_id TEXT);
+                 PRAGMA user_version = 35;",
+            )
+            .expect("create conflicting table");
+        }
+
+        let result = Database::open(&path);
+        assert!(
+            result.is_err(),
+            "a failing v35 -> v36 migration must return an error"
+        );
+
+        let conn = Connection::open(&path).expect("reopen raw database");
+        assert_eq!(user_version(&conn), 35);
+        assert!(!has_object(&conn, "table", "moa_policy_revision"));
+        assert!(
+            !has_object(&conn, "index", "ux_moa_experience_consultation"),
+            "index created before the failing statement must roll back"
+        );
+        assert!(!has_object(&conn, "index", "ux_moa_policy_active"));
+        assert!(!session_has_moa_group_id(&conn));
+        let kept: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM sessions WHERE id = 'session-kept'",
+                [],
+                |row| row.get(0),
+            )
+            .expect("count preserved session");
+        assert_eq!(kept, 1);
+        assert!(migration_backup_path(&path, 35).exists());
+    }
+
+    #[test]
+    fn a_failed_migration_backup_aborts_before_any_schema_change() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let path = database_path(&dir);
+        downgrade_fixture_to_v35(&path);
+        // Deterministic backup failure: the backup install cannot replace a
+        // directory sitting at the backup path.
+        let backup_dir = migration_backup_path(&path, 35);
+        std::fs::create_dir(&backup_dir).expect("create blocking backup directory");
+        let temporary = dir.path().join("pi.sqlite.v35.bak.tmp");
+
+        let result = Database::open(&path);
+        let error = match result {
+            Ok(_) => panic!("backup failure must abort the migration"),
+            Err(error) => error,
+        };
+        assert!(
+            error.to_string().contains("migration backup"),
+            "unexpected error: {error}"
+        );
+
+        let conn = Connection::open(&path).expect("reopen raw database");
+        assert_eq!(user_version(&conn), 35);
+        assert!(!has_object(&conn, "table", "moa_policy_revision"));
+        assert!(!has_object(&conn, "table", "moa_experience"));
+        assert!(!session_has_moa_group_id(&conn));
+        for index in MOA_INDEXES {
+            assert!(
+                !has_object(&conn, "index", index),
+                "unexpected index {index}"
+            );
+        }
+        let kept: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM sessions WHERE id = 'session-kept'",
+                [],
+                |row| row.get(0),
+            )
+            .expect("count preserved session");
+        assert_eq!(kept, 1);
+        assert!(
+            !temporary.exists(),
+            "no half-written backup temporary file may remain"
+        );
+        assert!(backup_dir.is_dir(), "blocking directory stays untouched");
+    }
 }
