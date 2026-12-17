@@ -7333,8 +7333,7 @@ mod tests {
     fn fork_session_copies_the_moa_group_override() {
         let dir = tempfile::tempdir().unwrap();
         let db = Database::open(&dir.path().join("pi.sqlite")).unwrap();
-        let source =
-            create_session(&db, Some("Source".into()), None, None, None, None).unwrap();
+        let source = create_session(&db, Some("Source".into()), None, None, None, None).unwrap();
         append_message(
             &db,
             &source.id,

@@ -81,9 +81,9 @@ where
         .get_setting(APP_SETTINGS_KEY)
         .map_err(|error| MoaConfigError::Persist(error.to_string()))?
         .unwrap_or_else(|| json!({}));
-    let settings = document
-        .as_object_mut()
-        .ok_or_else(|| MoaConfigError::Malformed("settings document is not an object".to_string()))?;
+    let settings = document.as_object_mut().ok_or_else(|| {
+        MoaConfigError::Malformed("settings document is not an object".to_string())
+    })?;
     let current_moa = settings.get("moa").filter(|moa| !moa.is_null());
     let current_revision = current_moa.map(stored_revision).unwrap_or_default();
     if let RevisionCheck::Expect(expected) = check {
@@ -280,8 +280,7 @@ mod tests {
         // Another connection holds the write lock and adds a group + bumps the
         // revision; the write below must wait for it and build on its result.
         let writer = Database::open(&path).unwrap();
-        let tx = Transaction::new_unchecked(writer.conn(), TransactionBehavior::Immediate)
-            .unwrap();
+        let tx = Transaction::new_unchecked(writer.conn(), TransactionBehavior::Immediate).unwrap();
         writer
             .set_setting(
                 APP_SETTINGS_KEY,
@@ -292,7 +291,9 @@ mod tests {
         let handle = std::thread::spawn(move || {
             write_moa(&db, RevisionCheck::Current, |current| {
                 let mut moa = current.cloned().unwrap_or_else(|| json!({}));
-                moa.as_object_mut().unwrap().insert("defaultGroupId".into(), json!("g"));
+                moa.as_object_mut()
+                    .unwrap()
+                    .insert("defaultGroupId".into(), json!("g"));
                 Ok(moa)
             })
         });

@@ -235,25 +235,21 @@ fn default_group(db: &Database) -> Result<Option<String>> {
 /// before commit. A concurrent model-group edit is therefore never lost, and
 /// a settings page holding an older revision gets `CONFLICT` on its next save.
 fn write_default_group_id(db: &Database, group_id: &str) -> Result<()> {
-    crate::moa_config::write_moa(
-        db,
-        crate::moa_config::RevisionCheck::Current,
-        |current| {
-            let mut moa = match current {
-                Some(value) if value.is_object() => value.clone(),
-                Some(_) => return Err("settings.moa is not an object".to_string()),
-                None => json!({ "modelGroups": [], "revision": 0 }),
-            };
-            let object = moa
-                .as_object_mut()
-                .ok_or_else(|| "settings.moa is not an object".to_string())?;
-            object.insert(
-                "defaultGroupId".to_string(),
-                Value::String(group_id.to_string()),
-            );
-            Ok(moa)
-        },
-    )
+    crate::moa_config::write_moa(db, crate::moa_config::RevisionCheck::Current, |current| {
+        let mut moa = match current {
+            Some(value) if value.is_object() => value.clone(),
+            Some(_) => return Err("settings.moa is not an object".to_string()),
+            None => json!({ "modelGroups": [], "revision": 0 }),
+        };
+        let object = moa
+            .as_object_mut()
+            .ok_or_else(|| "settings.moa is not an object".to_string())?;
+        object.insert(
+            "defaultGroupId".to_string(),
+            Value::String(group_id.to_string()),
+        );
+        Ok(moa)
+    })
     .map(|_| ())
     .map_err(|error| anyhow!("{error}"))
 }
@@ -438,8 +434,9 @@ mod tests {
         // bumping revision 4 -> 10. The default write must wait for it and
         // build on its document instead of overwriting it with a stale read.
         let writer = Database::open(&path).unwrap();
-        let tx = rusqlite::Transaction::new_unchecked(writer.conn(), TransactionBehavior::Immediate)
-            .unwrap();
+        let tx =
+            rusqlite::Transaction::new_unchecked(writer.conn(), TransactionBehavior::Immediate)
+                .unwrap();
         let mut document = writer.get_setting(APP_SETTINGS_KEY).unwrap().unwrap();
         document["moa"]["revision"] = json!(10);
         document["moa"]["modelGroups"]
@@ -448,7 +445,9 @@ mod tests {
             .push(json!({ "id": "group-c", "name": "C", "routes": [] }));
         writer.set_setting(APP_SETTINGS_KEY, &document).unwrap();
 
-        let handle = std::thread::spawn(move || set_moa_group(&db, input(&session.id, Some("group-b"), true)));
+        let handle = std::thread::spawn(move || {
+            set_moa_group(&db, input(&session.id, Some("group-b"), true))
+        });
         std::thread::sleep(std::time::Duration::from_millis(150));
         tx.commit().unwrap();
         let update = handle.join().unwrap().unwrap();
@@ -465,7 +464,10 @@ mod tests {
             .iter()
             .filter_map(|group| group.get("id").and_then(Value::as_str))
             .collect();
-        assert!(ids.contains(&"group-c"), "concurrent modelGroups edit must survive: {ids:?}");
+        assert!(
+            ids.contains(&"group-c"),
+            "concurrent modelGroups edit must survive: {ids:?}"
+        );
         assert_eq!(document["theme"], json!("dark"));
     }
 
