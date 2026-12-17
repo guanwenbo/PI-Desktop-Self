@@ -1,0 +1,20 @@
+packages/agent-runtime/src/index.ts
+  h_b98c004121ae66 43
+packages/host-runtime/src/launch-moa.ts
+  h_b98c004121ae66 1-311
+packages/host-runtime/src/launch-resolver.test.ts
+  h_b98c004121ae66 5-14,203-406
+packages/host-runtime/src/launch-resolver.ts
+  h_b98c004121ae66 32,38,380,448-457,472-475
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "9578d663e93d63571fedb408039810ebcde9a27d",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
