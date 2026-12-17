@@ -1,0 +1,30 @@
+crates/host-core/src/moa_experience/finalize.rs
+  h_b98c004121ae66 1-207
+crates/host-core/src/moa_experience/mod.rs
+  h_b98c004121ae66 1-163
+crates/host-core/src/moa_experience/record.rs
+  h_b98c004121ae66 1-114
+crates/host-core/src/moa_experience/summary.rs
+  h_b98c004121ae66 5-9,218,223
+crates/host-core/src/moa_experience/tests.rs
+  h_b98c004121ae66 1-554
+crates/host-core/src/moa_policy/mod.rs
+  h_b98c004121ae66 18-29,34,37-38,41-42,49-50,153-154,166-167,313-314,331-332,348-349,360-362,372-374,376-396,398-407
+crates/host-core/src/moa_policy/publish.rs
+  h_b98c004121ae66 1-276
+crates/host-core/src/moa_policy/rollback.rs
+  h_b98c004121ae66 1-48
+crates/host-core/src/moa_policy/tests.rs
+  h_b98c004121ae66 1-543
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "833bccf89b1aa9736dd19ee9ecea37fc11b5976b",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
