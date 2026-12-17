@@ -1,0 +1,20 @@
+crates/host-core/src/moa_config.rs
+  h_b98c004121ae66 111-160,234-268
+crates/host-core/src/rpc/moa_rpc.rs
+  h_b98c004121ae66 128-134
+crates/host-core/src/rpc/moa_rpc_tests.rs
+  h_b98c004121ae66 213-285
+packages/agent-runtime/src/moa/model-group.ts
+  h_b98c004121ae66 19-20
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "d736eddff26bfca6861f6018c6298abf280f750b",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
