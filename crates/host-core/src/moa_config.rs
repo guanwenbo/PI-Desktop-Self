@@ -108,6 +108,56 @@ where
     Ok(next)
 }
 
+/// Group id of the single group synthesized in memory from the legacy
+/// `strategyReference` setting (design 6.4).
+pub const LEGACY_STRATEGY_GROUP_ID: &str = "legacy-strategy-reference";
+
+/// Record the one-time legacy migration marker on the first persisted config
+/// that carries the migrated group. Pure read paths (launch resolution) never
+/// call this; the marker is written only when the config is actually written
+/// back through `moa_config_update`.
+///
+/// An explicit `legacyMigration` from the caller is kept, and a marker
+/// already recorded on the stored `settings.moa` is carried over so repeated
+/// edits of the migrated group never rewrite `migratedAt`.
+pub fn stamp_legacy_migration(config: &mut Value, stored: Option<&Value>, now: i64) {
+    let Some(object) = config.as_object_mut() else {
+        return;
+    };
+    if object
+        .get("legacyMigration")
+        .is_some_and(|marker| !marker.is_null())
+    {
+        return;
+    }
+    let has_migrated_group = object
+        .get("modelGroups")
+        .and_then(Value::as_array)
+        .is_some_and(|groups| {
+            groups.iter().any(|group| {
+                group.get("id").and_then(Value::as_str) == Some(LEGACY_STRATEGY_GROUP_ID)
+            })
+        });
+    if !has_migrated_group {
+        return;
+    }
+    if let Some(existing) = stored
+        .and_then(|moa| moa.get("legacyMigration"))
+        .filter(|marker| !marker.is_null())
+    {
+        object.insert("legacyMigration".to_string(), existing.clone());
+        return;
+    }
+    object.insert(
+        "legacyMigration".to_string(),
+        json!({
+            "from": "strategyReference",
+            "migratedAt": now,
+            "groupId": LEGACY_STRATEGY_GROUP_ID,
+        }),
+    );
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -179,6 +229,41 @@ mod tests {
         })
         .unwrap();
         assert_eq!(next["revision"], json!(1));
+    }
+
+    #[test]
+    fn stamp_legacy_migration_marks_the_migrated_group_once() {
+        let mut config = json!({
+            "modelGroups": [{ "id": LEGACY_STRATEGY_GROUP_ID, "name": "Migrated", "routes": [] }],
+            "revision": 0
+        });
+        stamp_legacy_migration(&mut config, None, 1_700_000_000_000);
+        assert_eq!(
+            config["legacyMigration"],
+            json!({
+                "from": "strategyReference",
+                "migratedAt": 1_700_000_000_000i64,
+                "groupId": LEGACY_STRATEGY_GROUP_ID
+            })
+        );
+
+        // A later edit that omits the marker keeps the stored one verbatim.
+        let stored = config.clone();
+        let mut edit = config.clone();
+        edit.as_object_mut().unwrap().remove("legacyMigration");
+        stamp_legacy_migration(&mut edit, Some(&stored), 1_800_000_000_000);
+        assert_eq!(edit["legacyMigration"], stored["legacyMigration"]);
+
+        // An explicit marker from the caller wins; unrelated configs get none.
+        let mut explicit = json!({
+            "modelGroups": [{ "id": LEGACY_STRATEGY_GROUP_ID }],
+            "legacyMigration": { "from": "strategyReference", "migratedAt": 5 }
+        });
+        stamp_legacy_migration(&mut explicit, None, 99);
+        assert_eq!(explicit["legacyMigration"]["migratedAt"], json!(5));
+        let mut plain = json!({ "modelGroups": [{ "id": "group-a" }] });
+        stamp_legacy_migration(&mut plain, None, 99);
+        assert!(plain.get("legacyMigration").is_none());
     }
 
     #[test]

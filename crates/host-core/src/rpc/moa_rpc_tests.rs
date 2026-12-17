@@ -211,6 +211,79 @@ async fn config_get_update_round_trip_and_optimistic_lock() {
 }
 
 #[tokio::test]
+async fn config_update_persists_the_legacy_migration_marker_on_first_write() {
+    let (_data, state, tx) = fixture();
+
+    // Pure reads never create or rewrite the marker.
+    let before = call(&state, &tx, "moa_config_get", json!({}))
+        .await
+        .unwrap();
+    assert_eq!(before, json!({ "config": null, "revision": 0 }));
+
+    let migrated = json!({
+        "modelGroups": [{
+            "id": "legacy-strategy-reference",
+            "name": "Migrated strategy profile",
+            "routes": [
+                { "id": "primary", "providerId": "p1", "modelId": "m1" },
+                { "id": "reference", "providerId": "p1", "modelId": "m2" }
+            ]
+        }],
+        "defaultGroupId": "legacy-strategy-reference",
+        "decisionModel": { "mode": "follow-primary" },
+        "revision": 0
+    });
+    let first = call(
+        &state,
+        &tx,
+        "moa_config_update",
+        json!({ "config": migrated, "expectedRevision": 0 }),
+    )
+    .await
+    .unwrap();
+    let marker = &first["config"]["legacyMigration"];
+    assert_eq!(marker["from"], "strategyReference");
+    assert_eq!(marker["groupId"], "legacy-strategy-reference");
+    let migrated_at = marker["migratedAt"].as_i64().expect("migratedAt is set");
+    assert!(migrated_at >= 0);
+    assert_eq!(first["revision"], 1);
+
+    let stored = call(&state, &tx, "moa_config_get", json!({}))
+        .await
+        .unwrap();
+    assert_eq!(stored["config"]["legacyMigration"], *marker);
+
+    // A later edit that omits the marker keeps the stored migratedAt.
+    let mut edited = first["config"].clone();
+    edited.as_object_mut().unwrap().remove("legacyMigration");
+    edited["modelGroups"][0]["name"] = json!("Renamed");
+    let second = call(
+        &state,
+        &tx,
+        "moa_config_update",
+        json!({ "config": edited, "expectedRevision": 1 }),
+    )
+    .await
+    .unwrap();
+    assert_eq!(second["revision"], 2);
+    assert_eq!(second["config"]["legacyMigration"], *marker);
+
+    // A config that never came from the legacy reference gets no marker.
+    let mut plain = valid_config();
+    plain["revision"] = json!(2);
+    let third = call(
+        &state,
+        &tx,
+        "moa_config_update",
+        json!({ "config": plain, "expectedRevision": 2 }),
+    )
+    .await
+    .unwrap();
+    assert_eq!(third["revision"], 3);
+    assert!(third["config"].get("legacyMigration").is_none());
+}
+
+#[tokio::test]
 async fn experience_rpcs_route_and_map_errors() {
     let (_data, state, tx) = fixture();
 

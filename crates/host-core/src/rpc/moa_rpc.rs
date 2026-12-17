@@ -125,8 +125,13 @@ fn config_update(db: &Database, params: Value) -> Result<Value, JsonRpcError> {
         .ok_or_else(|| validation_failed("config is required"))?;
     validate_moa_config(&config).map_err(validation_failed)?;
 
-    let next = moa_config::write_moa(db, RevisionCheck::Expect(expected_revision), |_| {
-        Ok(config.clone())
+    let next = moa_config::write_moa(db, RevisionCheck::Expect(expected_revision), |stored| {
+        let mut next = config.clone();
+        // First persistence of a config built from the legacy
+        // `strategyReference` records the one-time migration marker; pure
+        // read paths never write it (design 6.4 step 2).
+        moa_config::stamp_legacy_migration(&mut next, stored, crate::db::now_ms());
+        Ok(next)
     })
     .map_err(map_moa_config_error)?;
     let next_revision = moa_config::stored_revision(&next);

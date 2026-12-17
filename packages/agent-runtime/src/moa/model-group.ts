@@ -16,8 +16,8 @@
  * - `resolveMoaConfig` migrates a legacy `strategyReference` into a single
  *   model group when no `modelGroups` are configured. The migration is pure
  *   and idempotent; it never overwrites configured model groups and never
- *   writes a `legacyMigration` marker (the persistence path does that on the
- *   first write-back).
+ *   writes a `legacyMigration` marker (host-core `moa_config_update` stamps
+ *   the marker when the migrated group is persisted for the first time).
  */
 import {
   canonicalThinkingLevel,
