@@ -1,0 +1,22 @@
+packages/agent-runtime/src/sidecar-moa.test.ts
+  h_b98c004121ae66 1-280
+packages/agent-runtime/src/sidecar-moa.ts
+  h_b98c004121ae66 1-412
+packages/agent-runtime/src/sidecar.ts
+  h_b98c004121ae66 34,148-153,266-274,309,396
+packages/host-runtime/src/agent-sidecar-moa.test.ts
+  h_b98c004121ae66 1-163
+packages/host-runtime/src/agent-sidecar.ts
+  h_b98c004121ae66 3,123-173,411-415
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "ed783c0ae98c358448ca7d0c537a153e85bb87b4",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
