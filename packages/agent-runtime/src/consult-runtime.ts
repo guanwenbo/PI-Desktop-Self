@@ -13,8 +13,27 @@
 import { appendFile, mkdir, rename, stat, unlink } from "node:fs/promises";
 import { dirname } from "node:path";
 
+import type { AssistantMessageEvent, AssistantMessageEventStream } from "@earendil-works/pi-ai";
+import {
+  addUsage,
+  type MessageUsage,
+  type MoaReferenceLimits,
+  type ThinkingLevel,
+} from "@pi-desktop/shared";
+import { classifyAgentError } from "./agent-errors.js";
 import type { ConsultCandidate, ConsultDecision } from "./consult.js";
 import { ConsultationTracker } from "./consult-session.js";
+import {
+  MOA_TRANSIENT_MAX_ATTEMPTS,
+  isMoaAbortError,
+  runMoaRetry,
+} from "./moa/retry.js";
+import { completeOneShot, type OneShotCompleteStream } from "./one-shot-complete.js";
+import {
+  buildProviderModel,
+  createProviderModels,
+  type RuntimeProviderConfig,
+} from "./provider-binding.js";
 
 export interface ConsultTelemetryEvent {
   ts: string;
@@ -285,4 +304,489 @@ export function consultationMessage(advice: string): { role: "user"; content: { 
     ],
     timestamp: Date.now(),
   };
+}
+
+
+// ---------------------------------------------------------------------------
+// MoA reference / decision call transport (REQ-20261217-pi-moa-mode, T-09)
+// ---------------------------------------------------------------------------
+
+/** Reference call budgets (design 6.4; code constants, not runtime-tunable). */
+export const MOA_REFERENCE_TOTAL_TIMEOUT_MS = 600_000;
+export const MOA_REFERENCE_FIRST_OUTPUT_TIMEOUT_MS = 300_000;
+export const MOA_REFERENCE_IDLE_TIMEOUT_MS = 60_000;
+export const MOA_REFERENCE_MAX_TOKENS = 64_000;
+
+export const MOA_USAGE_SOURCES = ["moa.reference", "moa.decision"] as const;
+export type MoaUsageSource = (typeof MOA_USAGE_SOURCES)[number];
+
+/**
+ * Standard session usage event tagged with the MoA call that produced it.
+ * `source` lets telemetry split reference/decision spend while the existing
+ * session usage accounting (`usageForEvent` -> `addTurnUsage`) reads `type`
+ * and `usage` and therefore counts it like any other provider call (AC-09).
+ */
+export type MoaUsageEvent = {
+  type: "usage";
+  usage: MessageUsage;
+  source: MoaUsageSource;
+};
+
+export type MoaUsageListener = (event: MoaUsageEvent) => void;
+
+export type MoaCallTarget = {
+  provider: RuntimeProviderConfig;
+  thinkingLevel: ThinkingLevel;
+};
+
+export type MoaCallInput = {
+  systemPrompt: string;
+  prompt: string;
+};
+
+export type MoaCompletionRequest = {
+  provider: RuntimeProviderConfig;
+  thinkingLevel: ThinkingLevel;
+  systemPrompt: string;
+  prompt: string;
+  maxOutputTokens: number;
+  idleTimeoutMs: number;
+  sessionId?: string;
+  signal?: AbortSignal;
+  /** Fires once when the provider emits its first text/thinking output. */
+  onFirstOutput?: () => void;
+};
+
+export type MoaCompletionResult = { text: string; usage?: MessageUsage };
+
+export type MoaCompletionFn = (request: MoaCompletionRequest) => Promise<MoaCompletionResult>;
+
+export type MoaCallOptions = {
+  signal?: AbortSignal;
+  sessionId?: string;
+  limits?: MoaReferenceLimits;
+  /** Receives one source-tagged usage event per billed attempt. */
+  onUsage?: MoaUsageListener;
+  /** Telemetry hook for each retry wait. */
+  onRetry?: (info: { attempt: number; delayMs: number; error: unknown }) => void;
+  /** Injectable transport; defaults to `completeOneShot` over pi-ai. */
+  complete?: MoaCompletionFn;
+  /** Test seams for retry timing. */
+  sleep?: (ms: number, signal?: AbortSignal) => Promise<void>;
+  random?: () => number;
+  now?: () => number;
+};
+
+export type MoaCallStatus = "ok" | "failed" | "timeout" | "aborted";
+
+export type MoaCallOutcome = {
+  status: MoaCallStatus;
+  text?: string;
+  usage?: MessageUsage;
+  usageUnknown: boolean;
+  attempts: number;
+  latencyMs: number;
+  errorCode?: string;
+  errorMessage?: string;
+};
+
+export type MoaReferenceTarget = MoaCallTarget & { routeId: string };
+
+export type MoaReferenceCall = {
+  routeId: string;
+  providerId: string;
+  modelId: string;
+  outcome: MoaCallOutcome;
+};
+
+const KNOWN_MOA_ERROR_CODES = new Set([
+  "TURN_ABORTED",
+  "TIMEOUT",
+  "NETWORK_ERROR",
+  "STREAM_FAILED",
+  "PROVIDER_RATE_LIMITED",
+  "PROVIDER_ERROR",
+  "PROVIDER_UNAUTHORIZED",
+  "CONTEXT_TOO_LARGE",
+  "MODEL_NOT_CONFIGURED",
+  "EMPTY_COMPLETION",
+  "REQUEST_TOO_LARGE",
+  "INTERNAL",
+  "HOST_OVERLOADED",
+  "HOST_UNAVAILABLE",
+]);
+
+function moaTimeoutError(message: string): Error {
+  return Object.assign(new Error(message), {
+    errorCode: "TIMEOUT",
+    data: { retriable: true },
+  });
+}
+
+function moaAbortCallError(): Error {
+  return Object.assign(new Error("MoA call aborted"), {
+    name: "AbortError",
+    errorCode: "TURN_ABORTED",
+  });
+}
+
+function structuredMoaErrorCode(error: unknown): string | undefined {
+  if (error === null || typeof error !== "object") return undefined;
+  const record = error as Record<string, unknown>;
+  if (typeof record.errorCode === "string") return record.errorCode;
+  if (typeof record.code === "string") return record.code;
+  return undefined;
+}
+
+function usageFromError(error: unknown): MessageUsage | undefined {
+  if (error === null || typeof error !== "object") return undefined;
+  const data = (error as { data?: unknown }).data;
+  if (data === null || typeof data !== "object") return undefined;
+  const usage = (data as { usage?: unknown }).usage;
+  if (usage === null || typeof usage !== "object") return undefined;
+  return usage as MessageUsage;
+}
+
+function classifyMoaFailure(error: unknown): {
+  code: string;
+  message: string;
+  timeout: boolean;
+} {
+  if (isMoaAbortError(error)) {
+    return { code: "TURN_ABORTED", message: "MoA call aborted.", timeout: false };
+  }
+  const rawCode = structuredMoaErrorCode(error);
+  const classified = classifyAgentError(error);
+  const code = rawCode !== undefined && KNOWN_MOA_ERROR_CODES.has(rawCode) ? rawCode : classified.code;
+  const timeout =
+    code === "TIMEOUT" ||
+    (code === "STREAM_FAILED" && /stall|timeout|timed out/i.test(classified.message));
+  return {
+    code: timeout ? "TIMEOUT" : code,
+    message: classified.message,
+    timeout,
+  };
+}
+
+function raceCompletion<T>(
+  promise: Promise<T>,
+  signal: AbortSignal,
+  onAbort: () => Error,
+): Promise<T> {
+  if (signal.aborted) {
+    promise.catch(() => undefined);
+    return Promise.reject(onAbort());
+  }
+  return new Promise<T>((resolve, reject) => {
+    const handleAbort = () => {
+      signal.removeEventListener("abort", handleAbort);
+      promise.catch(() => undefined);
+      reject(onAbort());
+    };
+    signal.addEventListener("abort", handleAbort, { once: true });
+    promise.then(
+      (value) => {
+        signal.removeEventListener("abort", handleAbort);
+        resolve(value);
+      },
+      (error: unknown) => {
+        signal.removeEventListener("abort", handleAbort);
+        reject(error);
+      },
+    );
+  });
+}
+
+const FIRST_OUTPUT_EVENT_TYPES = new Set<AssistantMessageEvent["type"]>([
+  "text_start",
+  "text_delta",
+  "text_end",
+  "thinking_start",
+  "thinking_delta",
+  "thinking_end",
+  "toolcall_start",
+  "toolcall_delta",
+  "toolcall_end",
+  "hosted_search_update",
+]);
+
+/**
+ * Forward a provider stream unchanged while reporting the first output event.
+ * Methods are bound to the real stream because pi-ai's event stream class
+ * carries private state that a proxy receiver would not satisfy.
+ */
+function observeFirstOutput(
+  inner: AssistantMessageEventStream,
+  onFirstOutput: () => void,
+): AssistantMessageEventStream {
+  let seen = false;
+  const note = (event: AssistantMessageEvent) => {
+    if (seen || !FIRST_OUTPUT_EVENT_TYPES.has(event.type)) return;
+    seen = true;
+    onFirstOutput();
+  };
+  return new Proxy(inner, {
+    get(target, property, receiver) {
+      if (property === Symbol.asyncIterator) {
+        return async function* () {
+          for await (const event of target) {
+            note(event);
+            yield event;
+          }
+        };
+      }
+      const value = Reflect.get(target, property, receiver);
+      return typeof value === "function" ? value.bind(target) : value;
+    },
+  });
+}
+
+const defaultMoaComplete: MoaCompletionFn = async (request) => {
+  const model = buildProviderModel(request.provider);
+  const models = createProviderModels(request.provider, model);
+  const stream: OneShotCompleteStream = (requestModel, context, streamOptions) => {
+    const inner = models.streamSimple(requestModel, context, streamOptions);
+    return request.onFirstOutput ? observeFirstOutput(inner, request.onFirstOutput) : inner;
+  };
+  const result = await completeOneShot(
+    request.provider,
+    {
+      systemPrompt: request.systemPrompt,
+      messages: [
+        {
+          role: "user",
+          content: [{ type: "text", text: request.prompt }],
+          timestamp: Date.now(),
+        },
+      ],
+    },
+    request.thinkingLevel,
+    {
+      maxOutputTokens: request.maxOutputTokens,
+      idleTimeoutMs: request.idleTimeoutMs,
+      ...(request.sessionId ? { sessionId: request.sessionId } : {}),
+      ...(request.signal ? { signal: request.signal } : {}),
+      stream,
+    },
+  );
+  return { text: result.text, usage: result.usage };
+};
+
+/**
+ * One MoA model call (reference or decision) with total / first-output / idle
+ * watchdogs, maxTokens cap, bounded transient retry, abort passthrough and
+ * source-tagged usage events. Never throws: the outcome carries the status,
+ * attempts, latency, error code and accumulated usage.
+ */
+export async function callMoaModel(
+  source: MoaUsageSource,
+  target: MoaCallTarget,
+  input: MoaCallInput,
+  options: MoaCallOptions = {},
+): Promise<MoaCallOutcome> {
+  const now = options.now ?? Date.now;
+  const startedAt = now();
+  const complete = options.complete ?? defaultMoaComplete;
+  const callerSignal = options.signal;
+  if (callerSignal?.aborted) {
+    return {
+      status: "aborted",
+      usageUnknown: true,
+      attempts: 0,
+      latencyMs: 0,
+      errorCode: "TURN_ABORTED",
+      errorMessage: "MoA call aborted before it started.",
+    };
+  }
+
+  const limits = options.limits ?? {};
+  const totalTimeoutMs = limits.totalTimeoutMs ?? MOA_REFERENCE_TOTAL_TIMEOUT_MS;
+  const firstOutputTimeoutMs = limits.firstOutputTimeoutMs ?? MOA_REFERENCE_FIRST_OUTPUT_TIMEOUT_MS;
+  const idleTimeoutMs = limits.idleTimeoutMs ?? MOA_REFERENCE_IDLE_TIMEOUT_MS;
+  const maxTokens = limits.maxTokens ?? MOA_REFERENCE_MAX_TOKENS;
+  const maxAttempts = limits.transientMaxAttempts ?? MOA_TRANSIENT_MAX_ATTEMPTS;
+
+  const totalController = new AbortController();
+  let totalTimedOut = false;
+  let totalTimer: ReturnType<typeof setTimeout> | undefined;
+  if (totalTimeoutMs > 0) {
+    totalTimer = setTimeout(() => {
+      totalTimedOut = true;
+      totalController.abort();
+    }, totalTimeoutMs);
+  }
+  const callSignal = callerSignal
+    ? AbortSignal.any([callerSignal, totalController.signal])
+    : totalController.signal;
+
+  let accumulatedUsage: MessageUsage | undefined;
+  const recordUsage = (usage: MessageUsage | undefined) => {
+    if (!usage) return;
+    accumulatedUsage = addUsage(accumulatedUsage, usage);
+    options.onUsage?.({ type: "usage", usage, source });
+  };
+
+  const operation = async (_attempt: number, retrySignal?: AbortSignal) => {
+    const attemptController = new AbortController();
+    let firstOutputTimedOut = false;
+    let firstOutputTimer: ReturnType<typeof setTimeout> | undefined;
+    if (firstOutputTimeoutMs > 0) {
+      firstOutputTimer = setTimeout(() => {
+        firstOutputTimedOut = true;
+        attemptController.abort();
+      }, firstOutputTimeoutMs);
+    }
+    const attemptSignal = retrySignal
+      ? AbortSignal.any([retrySignal, attemptController.signal])
+      : attemptController.signal;
+    const clearFirstOutputTimer = () => {
+      if (firstOutputTimer !== undefined) {
+        clearTimeout(firstOutputTimer);
+        firstOutputTimer = undefined;
+      }
+    };
+    try {
+      const result = await raceCompletion(
+        complete({
+          provider: target.provider,
+          thinkingLevel: target.thinkingLevel,
+          systemPrompt: input.systemPrompt,
+          prompt: input.prompt,
+          maxOutputTokens: maxTokens,
+          idleTimeoutMs,
+          ...(options.sessionId ? { sessionId: options.sessionId } : {}),
+          signal: attemptSignal,
+          onFirstOutput: clearFirstOutputTimer,
+        }),
+        attemptSignal,
+        () => {
+          if (firstOutputTimedOut) {
+            return moaTimeoutError(
+              `MoA call produced no output within ${firstOutputTimeoutMs}ms.`,
+            );
+          }
+          if (totalTimedOut) {
+            return moaTimeoutError(
+              `MoA call exceeded the total timeout of ${totalTimeoutMs}ms.`,
+            );
+          }
+          return moaAbortCallError();
+        },
+      );
+      recordUsage(result.usage);
+      return result;
+    } catch (error) {
+      recordUsage(usageFromError(error));
+      if (firstOutputTimedOut) {
+        throw moaTimeoutError(`MoA call produced no output within ${firstOutputTimeoutMs}ms.`);
+      }
+      throw error;
+    } finally {
+      clearFirstOutputTimer();
+    }
+  };
+
+  try {
+    const retryOutcome = await runMoaRetry(operation, {
+      maxAttempts,
+      signal: callSignal,
+      ...(options.sleep ? { sleep: options.sleep } : {}),
+      ...(options.random ? { random: options.random } : {}),
+      ...(options.onRetry ? { onRetry: options.onRetry } : {}),
+    });
+    const latencyMs = Math.max(0, now() - startedAt);
+    if (retryOutcome.ok) {
+      return {
+        status: "ok",
+        text: retryOutcome.value.text,
+        ...(accumulatedUsage ? { usage: accumulatedUsage } : {}),
+        usageUnknown: accumulatedUsage === undefined,
+        attempts: retryOutcome.attempts,
+        latencyMs,
+      };
+    }
+    if (callerSignal?.aborted) {
+      return {
+        status: "aborted",
+        ...(accumulatedUsage ? { usage: accumulatedUsage } : {}),
+        usageUnknown: accumulatedUsage === undefined,
+        attempts: retryOutcome.attempts,
+        latencyMs,
+        errorCode: "TURN_ABORTED",
+        errorMessage: "MoA call aborted.",
+      };
+    }
+    if (totalTimedOut) {
+      return {
+        status: "timeout",
+        ...(accumulatedUsage ? { usage: accumulatedUsage } : {}),
+        usageUnknown: accumulatedUsage === undefined,
+        attempts: retryOutcome.attempts,
+        latencyMs,
+        errorCode: "TIMEOUT",
+        errorMessage: `MoA call exceeded the total timeout of ${totalTimeoutMs}ms.`,
+      };
+    }
+    if (retryOutcome.aborted) {
+      return {
+        status: "aborted",
+        ...(accumulatedUsage ? { usage: accumulatedUsage } : {}),
+        usageUnknown: accumulatedUsage === undefined,
+        attempts: retryOutcome.attempts,
+        latencyMs,
+        errorCode: "TURN_ABORTED",
+        errorMessage: "MoA call aborted.",
+      };
+    }
+    const classified = classifyMoaFailure(retryOutcome.error);
+    return {
+      status: classified.timeout ? "timeout" : "failed",
+      ...(accumulatedUsage ? { usage: accumulatedUsage } : {}),
+      usageUnknown: accumulatedUsage === undefined,
+      attempts: retryOutcome.attempts,
+      latencyMs,
+      errorCode: classified.code,
+      errorMessage: classified.message,
+    };
+  } finally {
+    if (totalTimer !== undefined) clearTimeout(totalTimer);
+  }
+}
+
+/** One reference-model call (source `moa.reference`). */
+export function callMoaReference(
+  target: MoaCallTarget,
+  input: MoaCallInput,
+  options: MoaCallOptions = {},
+): Promise<MoaCallOutcome> {
+  return callMoaModel("moa.reference", target, input, options);
+}
+
+/** One decision-model short call (source `moa.decision`). */
+export function callMoaDecision(
+  target: MoaCallTarget,
+  input: MoaCallInput,
+  options: MoaCallOptions = {},
+): Promise<MoaCallOutcome> {
+  return callMoaModel("moa.decision", target, input, options);
+}
+
+/**
+ * Run every reference route concurrently and collect the outcomes in route
+ * order. One route failing or timing out never cancels the others; the shared
+ * abort signal cancels every in-flight call.
+ */
+export async function callMoaReferences(
+  targets: ReadonlyArray<MoaReferenceTarget>,
+  input: MoaCallInput,
+  options: MoaCallOptions = {},
+): Promise<MoaReferenceCall[]> {
+  return Promise.all(
+    targets.map(async (target) => ({
+      routeId: target.routeId,
+      providerId: target.provider.id,
+      modelId: target.provider.modelId,
+      outcome: await callMoaReference(target, input, options),
+    })),
+  );
 }
