@@ -1,0 +1,18 @@
+packages/agent-runtime/src/consult-runtime.ts
+  h_b98c004121ae66 16-23,26-36,308-792
+packages/agent-runtime/src/moa/retry.test.ts
+  h_b98c004121ae66 1-246
+packages/agent-runtime/src/moa/retry.ts
+  h_b98c004121ae66 1-214
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "39c6e8d33c7495c08b54e7a6434b954da21ff5c8",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
