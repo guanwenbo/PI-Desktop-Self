@@ -38,7 +38,7 @@ import type {
   MoaResolvedRoute,
 } from "./model-group.js";
 import type { MoaCallInput, MoaCallOptions, MoaCallOutcome } from "../consult-runtime.js";
-import { isMoaAbortError, normalizeMoaMaxAttempts, runMoaRetry } from "./retry.js";
+import { isMoaAbortError } from "./retry.js";
 import {
   buildMoaInjection,
   buildMoaScoringPrompt,
@@ -152,9 +152,6 @@ export type MoaOrchestratorDeps = {
   progressIntervalMs?: number;
   /** Receives each emitted progress event (sidecar status events). */
   onProgress?: (event: MoaProgressEvent) => void;
-  /** Test seams for decision retry backoff. */
-  sleep?: (ms: number, signal?: AbortSignal) => Promise<void>;
-  random?: () => number;
   /** Non-fatal warnings (never prompt text or credentials). */
   onWarn?: (message: string, details?: Record<string, unknown>) => void;
 };
@@ -786,7 +783,10 @@ export class MoaOrchestrator {
       return finishSkipped("failed_all_routes", true);
     }
 
-    // Decision-model scoring.
+    // Decision-model scoring. Transient retries live in exactly one place:
+    // `callMoaDecision` -> `callMoaModel` (<= 3 total attempts). The
+    // orchestrator issues the call once so a transient failure can never be
+    // retried twice (outer x inner would be up to 9 paid calls).
     progress("scoring");
     const scoringInput: MoaCallInput = {
       systemPrompt: MOA_DECISION_SYSTEM_PROMPT,
@@ -797,52 +797,27 @@ export class MoaOrchestrator {
         scoringGuidance: policy.scoringPrompt,
       }),
     };
-    const maxAttempts = normalizeMoaMaxAttempts(limits?.transientMaxAttempts);
     let decisionOutcome: MoaCallOutcome;
+    const decisionPromise = this.deps.callDecision(this.deps.decisionModel, scoringInput, {
+      signal,
+      sessionId,
+      ...(limits ? { limits } : {}),
+      now,
+    });
     try {
-      const retryPromise = runMoaRetry<MoaCallOutcome>(
-        async (_attempt, retrySignal) =>
-          this.deps.callDecision(this.deps.decisionModel, scoringInput, {
-            signal: retrySignal ?? signal,
-            sessionId,
-            ...(limits ? { limits } : {}),
-            now,
-          }),
-        {
-          maxAttempts,
-          signal,
-          ...(this.deps.sleep ? { sleep: this.deps.sleep } : {}),
-          ...(this.deps.random ? { random: this.deps.random } : {}),
-        },
-      );
-      let retryOutcome: Awaited<typeof retryPromise>;
-      try {
-        retryOutcome = await raceWithAbort(retryPromise, signal);
-      } catch (error) {
-        // Abort settles the consultation immediately; a late decision result
-        // is discarded by `consultationId` when the call finally resolves.
-        if (signal.aborted || isMoaAbortError(error)) {
-          void retryPromise.then(
-            () => {
-              this.lateDiscarded += 1;
-            },
-            () => undefined,
-          );
-          return finishAborted();
-        }
-        throw error;
-      }
-      if (!retryOutcome.ok) {
-        if (signal.aborted || retryOutcome.aborted) return finishAborted();
-        this.warn("moa.orchestrator.decision_failed", {
-          consultationId,
-          attempts: retryOutcome.attempts,
-        });
-        return finishSkipped("decision_failed", true);
-      }
-      decisionOutcome = retryOutcome.value;
+      decisionOutcome = await raceWithAbort(decisionPromise, signal);
     } catch (error) {
-      if (signal.aborted || isMoaAbortError(error)) return finishAborted();
+      // Abort settles the consultation immediately; a late decision result
+      // is discarded by `consultationId` when the call finally resolves.
+      if (signal.aborted || isMoaAbortError(error)) {
+        void decisionPromise.then(
+          () => {
+            this.lateDiscarded += 1;
+          },
+          () => undefined,
+        );
+        return finishAborted();
+      }
       this.warn("moa.orchestrator.decision_failed", {
         consultationId,
         error: errorMessageOf(error),

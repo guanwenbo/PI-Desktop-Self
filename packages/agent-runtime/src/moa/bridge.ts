@@ -90,7 +90,6 @@ export type MoaBridgeDeps = {
   onProgress?: (event: MoaProgressEvent) => void;
   onWarn?: (message: string, details?: Record<string, unknown>) => void;
   sleep?: (ms: number, signal?: AbortSignal) => Promise<void>;
-  random?: () => number;
 };
 
 export type MoaBridgeConsultRequest = {
@@ -163,8 +162,6 @@ export function buildMoaBridge(deps: MoaBridgeDeps): MoaBridge | null {
     ...(deps.limits ? { limits: deps.limits } : {}),
     ...(deps.now ? { now: deps.now } : {}),
     ...(deps.onProgress ? { onProgress: deps.onProgress } : {}),
-    ...(deps.sleep ? { sleep: deps.sleep } : {}),
-    ...(deps.random ? { random: deps.random } : {}),
     ...(deps.onWarn ? { onWarn: deps.onWarn } : {}),
   });
 

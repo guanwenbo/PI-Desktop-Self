@@ -5,7 +5,7 @@ import type {
   MoaThresholds,
 } from "@pi-desktop/shared";
 
-import type { MoaCallOutcome } from "../consult-runtime.js";
+import { callMoaDecision, type MoaCallOutcome } from "../consult-runtime.js";
 import type {
   MoaResolvedDecisionModel,
   MoaResolvedGroup,
@@ -475,24 +475,20 @@ describe("MoaOrchestrator: decision scoring failures", () => {
     expect(result.injected).toBe(false);
   });
 
-  it("retries a transient decision failure up to 3 attempts and then skips", async () => {
+  it("calls the decision model once per consultation; it does not stack a second retry layer", async () => {
     let attempts = 0;
-    const sleeps: number[] = [];
     const { orchestrator, telemetry } = setup({
       callDecision: async () => {
         attempts += 1;
         throw Object.assign(new Error("rate limited"), { errorCode: "PROVIDER_RATE_LIMITED" });
       },
-      sleep: async (ms) => {
-        sleeps.push(ms);
-      },
-      random: () => 0,
     });
 
     const result = await orchestrator.consult(baseRequest({ round: 1 }));
 
-    expect(attempts).toBe(3);
-    expect(sleeps).toHaveLength(2);
+    // Transient retry is owned by `callMoaDecision` -> `callMoaModel`; the
+    // orchestrator must not wrap another retry loop around it.
+    expect(attempts).toBe(1);
     expect(result.status).toBe("skipped");
     expect(result.skipReason).toBe("decision_failed");
     expect(result.injected).toBe(false);
@@ -510,7 +506,6 @@ describe("MoaOrchestrator: decision scoring failures", () => {
         attempts += 1;
         throw Object.assign(new Error("unauthorized"), { errorCode: "PROVIDER_UNAUTHORIZED" });
       },
-      sleep: async () => undefined,
     });
 
     const result = await orchestrator.consult(baseRequest({ round: 1 }));
@@ -519,27 +514,83 @@ describe("MoaOrchestrator: decision scoring failures", () => {
     expect(result.skipReason).toBe("decision_failed");
   });
 
-  it("recovers when a transient decision failure succeeds within the retry budget", async () => {
-    let attempts = 0;
+  it("never exceeds 3 paid decision calls when composed with callMoaDecision (CR1-02)", async () => {
+    let paidCalls = 0;
+    const provider = {
+      id: "p-main",
+      name: "Primary",
+      modelId: "m-main",
+      apiKey: "k",
+      supportsReasoning: false,
+      supportedThinkingLevels: ["off" as const],
+    };
     const { orchestrator } = setup({
-      callDecision: async () => {
-        attempts += 1;
-        if (attempts < 3) {
-          throw Object.assign(new Error("temporarily unavailable"), {
-            errorCode: "NETWORK_ERROR",
-          });
-        }
-        return okOutcome(GOOD_SCORES);
-      },
-      sleep: async () => undefined,
-      random: () => 0,
+      limits: { transientMaxAttempts: 3 },
+      callDecision: (decision, input, options) =>
+        callMoaDecision(
+          { provider, thinkingLevel: decision.thinkingLevel },
+          input,
+          {
+            ...options,
+            complete: async () => {
+              paidCalls += 1;
+              throw Object.assign(new Error("rate limited"), {
+                errorCode: "PROVIDER_RATE_LIMITED",
+              });
+            },
+            sleep: async () => undefined,
+            random: () => 0,
+          },
+        ),
     });
 
     const result = await orchestrator.consult(baseRequest({ round: 1 }));
 
-    expect(attempts).toBe(3);
+    expect(paidCalls).toBe(3);
+    expect(result.status).toBe("skipped");
+    expect(result.skipReason).toBe("decision_failed");
+    expect(result.tokensDecision).toBe(0);
+  });
+
+  it("recovers when the transport's single retry layer succeeds on the third paid attempt", async () => {
+    let paidCalls = 0;
+    const provider = {
+      id: "p-main",
+      name: "Primary",
+      modelId: "m-main",
+      apiKey: "k",
+      supportsReasoning: false,
+      supportedThinkingLevels: ["off" as const],
+    };
+    const { orchestrator } = setup({
+      limits: { transientMaxAttempts: 3 },
+      callDecision: (decision, input, options) =>
+        callMoaDecision(
+          { provider, thinkingLevel: decision.thinkingLevel },
+          input,
+          {
+            ...options,
+            complete: async () => {
+              paidCalls += 1;
+              if (paidCalls < 3) {
+                throw Object.assign(new Error("temporarily unavailable"), {
+                  errorCode: "NETWORK_ERROR",
+                });
+              }
+              return { text: GOOD_SCORES, usage: usage(15) };
+            },
+            sleep: async () => undefined,
+            random: () => 0,
+          },
+        ),
+    });
+
+    const result = await orchestrator.consult(baseRequest({ round: 1 }));
+
+    expect(paidCalls).toBe(3);
     expect(result.status).toBe("injected");
     expect(result.injected).toBe(true);
+    expect(result.tokensDecision).toBe(15);
   });
 });
 
