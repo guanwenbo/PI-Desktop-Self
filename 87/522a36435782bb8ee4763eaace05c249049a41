@@ -1,0 +1,16 @@
+apps/desktop/src/lib/api.ts
+  h_b98c004121ae66 1000-1005,1010-1032
+apps/desktop/test/moa-ipc.test.mjs
+  h_b98c004121ae66 370-481
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "87522a36435782bb8ee4763eaace05c249049a41",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
