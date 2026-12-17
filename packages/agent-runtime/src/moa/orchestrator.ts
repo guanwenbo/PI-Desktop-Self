@@ -26,18 +26,13 @@
  *
  * All transports (reference/decision calls, clock, telemetry, policy) are
  * injected; the module performs no I/O of its own.
+ *
+ * Public contracts live in `orchestrator-types.ts` and pure helpers in
+ * `orchestrator-helpers.ts`; this module re-exports them unchanged.
  */
-import type {
-  MoaActivePolicy,
-  MoaPolicyProvider,
-} from "./policy.js";
+import type { MoaActivePolicy } from "./policy.js";
 import { DEFAULT_MOA_POLICY } from "./policy.js";
-import type {
-  MoaResolvedDecisionModel,
-  MoaResolvedGroup,
-  MoaResolvedRoute,
-} from "./model-group.js";
-import type { MoaCallInput, MoaCallOptions, MoaCallOutcome } from "../consult-runtime.js";
+import type { MoaCallInput, MoaCallOutcome } from "../consult-runtime.js";
 import { isMoaAbortError } from "./retry.js";
 import {
   buildMoaInjection,
@@ -46,320 +41,54 @@ import {
   parseMoaScoringOutput,
   rankMoaCandidates,
 } from "./scoring.js";
-import { truncateProposalSummary } from "./telemetry.js";
 import type {
   MoaCandidate,
-  MoaCandidateCompletedEvent,
-  MoaCandidateMarker,
-  MoaCandidateStatus,
-  MoaConsultationRequestedEvent,
-  MoaConsultationStatus,
-  MoaConsultationTrigger,
-  MoaInjectedEvent,
-  MoaInjection,
   MoaProgressEvent,
   MoaProgressStage,
-  MoaReferenceLimits,
   MoaScoredCandidate,
-  MoaScoredEvent,
   MoaSkipReason,
-  MoaSkippedEvent,
-  MoaThresholds,
-  MoaTokenUsage,
 } from "@pi-desktop/shared";
+import {
+  buildMoaReferencePrompt,
+  errorMessageOf,
+  isProgressEvent,
+  outcomeFromError,
+  raceWithAbort,
+  toCandidate,
+  usageTokens,
+} from "./orchestrator-helpers.js";
+import {
+  MOA_DECISION_SYSTEM_PROMPT,
+  MOA_PROGRESS_MIN_INTERVAL_MS,
+  MOA_REFERENCE_SYSTEM_PROMPT,
+  type ActiveConsultation,
+  type MoaConsultRequest,
+  type MoaConsultationResult,
+  type MoaDecisionCaller,
+  type MoaOrchestratorDeps,
+  type MoaOrchestratorTelemetry,
+  type MoaReferenceCaller,
+} from "./orchestrator-types.js";
 
-// ---------------------------------------------------------------------------
-// Telemetry sink contract
-// ---------------------------------------------------------------------------
-
-/** Event input before the writer stamps `type`, `eventSeq` and `at`. */
-type MoaEventPayload<T extends { type: string; eventSeq: number; at?: number }> = Omit<
-  T,
-  "type" | "eventSeq" | "at"
->;
-
-/**
- * Minimal telemetry surface the orchestrator needs. `MoaTelemetryWriter`
- * satisfies it structurally; tests pass a collecting fake.
- */
-export type MoaOrchestratorTelemetry = {
-  requested(input: MoaEventPayload<MoaConsultationRequestedEvent>): unknown;
-  progress(input: MoaEventPayload<MoaProgressEvent>): unknown;
-  candidateCompleted(input: MoaEventPayload<MoaCandidateCompletedEvent>): unknown;
-  scored(input: MoaEventPayload<MoaScoredEvent>): unknown;
-  injected(input: MoaEventPayload<MoaInjectedEvent>): unknown;
-  skipped(input: MoaEventPayload<MoaSkippedEvent>): unknown;
-};
-
-// ---------------------------------------------------------------------------
-// Injected call transports
-// ---------------------------------------------------------------------------
-
-/** One reference-route call; production wraps `callMoaReference`. */
-export type MoaReferenceCaller = (
-  route: MoaResolvedRoute,
-  input: MoaCallInput,
-  options: MoaCallOptions,
-) => Promise<MoaCallOutcome>;
-
-/** One decision-model call; production wraps `callMoaDecision`. */
-export type MoaDecisionCaller = (
-  decision: MoaResolvedDecisionModel,
-  input: MoaCallInput,
-  options: MoaCallOptions,
-) => Promise<MoaCallOutcome>;
-
-// ---------------------------------------------------------------------------
-// Public types
-// ---------------------------------------------------------------------------
-
-/** Default progress throttle: at most one `moa.progress` event per second. */
-export const MOA_PROGRESS_MIN_INTERVAL_MS = 1_000;
-
-/** System prompt for reference-model calls. */
-export const MOA_REFERENCE_SYSTEM_PROMPT = [
-  "You are a MoA reference model. You propose candidate approaches only; you never execute tools or change files.",
-  "Return one concrete, self-contained proposal for the next step.",
-].join("\n");
-
-/** System prompt for the decision-model scoring call. */
-export const MOA_DECISION_SYSTEM_PROMPT =
-  "You are the MoA decision model. Reply with one JSON object and nothing else.";
-
-/** Bound applied to each prompt section (goal / recent activity). */
-const MOA_PROMPT_SECTION_MAX_CHARS = 8_000;
-
-export type MoaOrchestratorDeps = {
-  /** Session this orchestrator belongs to; part of every `consultationId`. */
-  sessionId: string;
-  /** Resolved model group: `references` are the concurrent reference routes. */
-  group: MoaResolvedGroup;
-  /** Resolved decision model (independent short call, even when following primary). */
-  decisionModel: MoaResolvedDecisionModel;
-  callReference: MoaReferenceCaller;
-  callDecision: MoaDecisionCaller;
-  telemetry?: MoaOrchestratorTelemetry;
-  /** Active consultation-policy provider; absent uses the built-in default. */
-  policy?: Pick<MoaPolicyProvider, "get">;
-  thresholds?: MoaThresholds;
-  /** Cap on kept candidates; absent uses `MOA_DEFAULT_MAX_KEPT` (3). */
-  maxKept?: number;
-  /** Reference/decision call limits forwarded to the transport. */
-  limits?: MoaReferenceLimits;
-  /** Clock; defaults to `Date.now`. */
-  now?: () => number;
-  /** Progress throttle in ms; defaults to {@link MOA_PROGRESS_MIN_INTERVAL_MS}. */
-  progressIntervalMs?: number;
-  /** Receives each emitted progress event (sidecar status events). */
-  onProgress?: (event: MoaProgressEvent) => void;
-  /** Non-fatal warnings (never prompt text or credentials). */
-  onWarn?: (message: string, details?: Record<string, unknown>) => void;
-};
-
-export type MoaConsultRequest = {
-  /** Request-boundary round (1-based, monotonic per session). */
-  round: number;
-  trigger: MoaConsultationTrigger;
-  /** User goal / task statement. */
-  goal: string;
-  /** Recent execution summary (actions, tool feedback). */
-  recentActivity: string;
-  /** Stop / teardown signal; aborting it cancels in-flight calls. */
-  signal?: AbortSignal;
-  /**
-   * Optional idempotency key. While a consultation is in flight every trigger
-   * merges into it; after completion a repeat with the same key returns the
-   * cached result (`merged: true`) instead of starting a new consultation.
-   */
-  requestKey?: string;
-};
-
-export type MoaConsultationResult = {
-  consultationId: string;
-  sessionId: string;
-  round: number;
-  seq: number;
-  trigger: MoaConsultationTrigger;
-  status: MoaConsultationStatus;
-  /** True only when ranked candidates reached the injection block. */
-  injected: boolean;
-  skipReason?: MoaSkipReason;
-  /** Request-only injection block; `null` when nothing is injected. */
-  injection: MoaInjection | null;
-  /** Route ids kept for injection, in rank order. */
-  keptRouteIds: string[];
-  /** Markers assigned to kept candidates (`[MoA#1]` …) for adoption tracking. */
-  keptMarkers: MoaCandidateMarker[];
-  /** Every reference candidate (ok/failed/timeout/aborted), in route order. */
-  candidates: MoaCandidate[];
-  /** Scored candidates (kept and dropped) in ranking order. */
-  scored: MoaScoredCandidate[];
-  /** Kept candidates in rank order. */
-  kept: MoaScoredCandidate[];
-  /** Reference-call token total across routes. */
-  tokensReference: number;
-  /** Decision-call token total. */
-  tokensDecision: number;
-  /** True when any call reported missing/unknown usage. */
-  usageUnknown: boolean;
-  latencyMs: number;
-  startedAt: number;
-  endedAt: number;
-  policyRevision: number | null;
-  /** True when this caller merged into an in-flight or completed consultation. */
-  merged?: boolean;
-};
-
-type ActiveConsultation = {
-  consultationId: string;
-  controller: AbortController;
-  promise: Promise<MoaConsultationResult>;
-};
-
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
-function abortError(): Error {
-  return Object.assign(new Error("MoA consultation aborted"), {
-    name: "AbortError",
-    errorCode: "TURN_ABORTED",
-  });
-}
-
-function errorCodeOf(error: unknown): string | undefined {
-  if (error === null || typeof error !== "object") return undefined;
-  const record = error as Record<string, unknown>;
-  if (typeof record.errorCode === "string" && record.errorCode.length > 0) return record.errorCode;
-  if (typeof record.code === "string" && record.code.length > 0) return record.code;
-  return undefined;
-}
-
-function errorMessageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
-/** Resolve with `promise`, or reject with an abort error as soon as `signal` aborts. */
-function raceWithAbort<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
-  if (signal.aborted) {
-    promise.catch(() => undefined);
-    return Promise.reject(abortError());
-  }
-  return new Promise<T>((resolve, reject) => {
-    const onAbort = () => {
-      signal.removeEventListener("abort", onAbort);
-      promise.catch(() => undefined);
-      reject(abortError());
-    };
-    signal.addEventListener("abort", onAbort, { once: true });
-    promise.then(
-      (value) => {
-        signal.removeEventListener("abort", onAbort);
-        resolve(value);
-      },
-      (error: unknown) => {
-        signal.removeEventListener("abort", onAbort);
-        reject(error);
-      },
-    );
-  });
-}
-
-function clampPromptSection(text: string, maxChars = MOA_PROMPT_SECTION_MAX_CHARS): string {
-  const normalized = typeof text === "string" ? text.trim() : "";
-  if (normalized.length <= maxChars) return normalized;
-  return `${normalized.slice(0, Math.max(0, maxChars - 1))}…`;
-}
-
-/** Build the reference-model prompt (goal + recent execution record + trigger). */
-export function buildMoaReferencePrompt(input: {
-  goal: string;
-  recentActivity: string;
-  trigger: MoaConsultationTrigger;
-}): string {
-  const goal = clampPromptSection(input.goal) || "(no goal provided)";
-  const recentActivity = clampPromptSection(input.recentActivity) || "(no recent activity recorded)";
-  return [
-    `Trigger: ${input.trigger.source} (${input.trigger.reason})`,
-    "",
-    "## Goal",
-    goal,
-    "",
-    "## Recent execution record",
-    recentActivity,
-    "",
-    "## Task",
-    "Propose the most promising next step for the goal above. Be specific and concise; explain why it is likely to work. Do not repeat approaches that already failed.",
-  ].join("\n");
-}
-
-function usageTokens(outcome: MoaCallOutcome): number {
-  const usage = outcome.usage;
-  if (!usage) return 0;
-  if (typeof usage.totalTokens === "number" && Number.isFinite(usage.totalTokens)) {
-    return usage.totalTokens;
-  }
-  const input = typeof usage.inputTokens === "number" ? usage.inputTokens : 0;
-  const output = typeof usage.outputTokens === "number" ? usage.outputTokens : 0;
-  return input + output;
-}
-
-function toTokenUsage(outcome: MoaCallOutcome): MoaTokenUsage | undefined {
-  if (!outcome.usage) return outcome.usageUnknown ? { usageUnknown: true } : undefined;
-  const usage: MoaTokenUsage = {};
-  if (typeof outcome.usage.inputTokens === "number") usage.inputTokens = outcome.usage.inputTokens;
-  if (typeof outcome.usage.outputTokens === "number") usage.outputTokens = outcome.usage.outputTokens;
-  if (typeof outcome.usage.totalTokens === "number") usage.totalTokens = outcome.usage.totalTokens;
-  if (outcome.usageUnknown) usage.usageUnknown = true;
-  return Object.keys(usage).length > 0 ? usage : undefined;
-}
-
-function toCandidate(route: MoaResolvedRoute, outcome: MoaCallOutcome): MoaCandidate {
-  const status: MoaCandidateStatus = outcome.status;
-  const text = typeof outcome.text === "string" ? outcome.text : "";
-  const trimmed = text.trim();
-  const usage = toTokenUsage(outcome);
-  const candidate: MoaCandidate = {
-    routeId: route.id,
-    providerId: route.providerId,
-    modelId: route.modelId,
-    status,
-    latencyMs: Math.max(0, outcome.latencyMs),
-    attempts: Math.max(0, outcome.attempts),
-  };
-  if (status === "ok" && trimmed.length > 0) {
-    candidate.summary = truncateProposalSummary(trimmed);
-    candidate.summaryLength = text.length;
-  }
-  if (usage) candidate.usage = usage;
-  if (outcome.errorCode) candidate.errorCode = outcome.errorCode;
-  if (outcome.errorMessage) candidate.errorMessage = outcome.errorMessage;
-  return candidate;
-}
-
-function outcomeFromError(error: unknown): MoaCallOutcome {
-  const aborted = isMoaAbortError(error);
-  return {
-    status: aborted ? "aborted" : "failed",
-    usageUnknown: true,
-    attempts: 1,
-    latencyMs: 0,
-    errorCode: errorCodeOf(error) ?? (aborted ? "TURN_ABORTED" : "INTERNAL"),
-    errorMessage: errorMessageOf(error),
-  };
-}
-
-function isProgressEvent(value: unknown): value is MoaProgressEvent {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    (value as { type?: unknown }).type === "moa.progress"
-  );
-}
+export {
+  MOA_DECISION_SYSTEM_PROMPT,
+  MOA_PROGRESS_MIN_INTERVAL_MS,
+  MOA_REFERENCE_SYSTEM_PROMPT,
+} from "./orchestrator-types.js";
+export type {
+  MoaConsultRequest,
+  MoaConsultationResult,
+  MoaDecisionCaller,
+  MoaOrchestratorDeps,
+  MoaOrchestratorTelemetry,
+  MoaReferenceCaller,
+} from "./orchestrator-types.js";
+export { buildMoaReferencePrompt } from "./orchestrator-helpers.js";
 
 // ---------------------------------------------------------------------------
 // Orchestrator
 // ---------------------------------------------------------------------------
+
 
 /**
  * Session-scoped MoA consultation orchestrator. One instance owns the
