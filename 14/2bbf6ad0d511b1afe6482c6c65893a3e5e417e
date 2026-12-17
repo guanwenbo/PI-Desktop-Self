@@ -1,0 +1,16 @@
+crates/host-core/src/main.rs
+  h_b98c004121ae66 14
+crates/host-core/src/moa_experience.rs
+  h_b98c004121ae66 1-1304
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "142bbf6ad0d511b1afe6482c6c65893a3e5e417e",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
