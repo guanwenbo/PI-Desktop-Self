@@ -1,0 +1,18 @@
+crates/host-core/src/rpc/moa_rpc.rs
+  h_b98c004121ae66 1-549
+crates/host-core/src/rpc/moa_rpc_tests.rs
+  h_b98c004121ae66 1-583
+crates/host-core/src/rpc/mod.rs
+  h_b98c004121ae66 7,44-46,2025-2029,2582-2585
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "4118e803e3b8d7477a6af9306bd82b35e4406dde",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
