@@ -1,0 +1,16 @@
+docs/adr/0351-strategy-mode-moa-orchestration.md
+  h_b98c004121ae66 44,46-48
+docs/spec/03-runtime/02-agent-runtime.md
+  h_b98c004121ae66 921-926
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "3e6ab6d0ef133fc7800b764eaae27d99d1299f15",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
