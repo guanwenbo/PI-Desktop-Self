@@ -337,3 +337,99 @@ test("inline review cards expose localized accessible labels", () => {
     "该文件在此消息之后又发生了变化，已跳过回退。",
   );
 });
+
+test("MoA settings, session picker, panel, and error copy is localized in every shipped catalog", () => {
+  // REQ-20261217-pi-moa-mode T-26: the strategy-mode MoA surface renders only
+  // catalog keys, so every shipped locale must define the full set with the
+  // English interpolation variables intact.
+  const errorCodes = [
+    "VALIDATION_FAILED",
+    "CONFLICT",
+    "PARTIAL_FAILURE",
+    "PERSIST_FAILED",
+    "DB_ERROR",
+    "MOA_RPC_FAILED",
+    "SESSION_NOT_FOUND",
+    "GROUP_NOT_FOUND",
+    "GROUP_DISABLED",
+    "NOT_FOUND",
+    "REVISION_CONFLICT",
+    "REVISION_NOT_FOUND",
+    "HASH_MISMATCH",
+    "ALREADY_ACTIVE",
+    "INVALID_CONTENT",
+  ];
+  const groups = {
+    "settings.moa": [
+      "title", "desc", "modelGroups", "modelGroupsDesc", "addGroup", "removeGroup",
+      "removeGroupConfirm", "groupName", "groupNamePlaceholder", "groupDescription",
+      "groupEnabled", "groupDisabled", "routes", "routesDesc", "addRoute", "removeRoute",
+      "routeId", "routeModel", "routeModelNone", "routeThinking", "routePrimaryBadge",
+      "routeReferenceBadge", "routeInvalidId", "routeMissingModel", "noRoutes",
+      "defaultGroup", "defaultGroupDesc", "defaultGroupNone", "decisionModel",
+      "decisionModelDesc", "decisionFollowPrimary", "decisionExplicit",
+      "decisionIncomplete", "thresholds", "thresholdsDesc", "executionScoreThreshold",
+      "proposalScoreThreshold", "persistReferenceProposals",
+      "persistReferenceProposalsDesc", "verifier", "verifierDesc", "verifierInterval",
+      "legacyMigrationTitle", "legacyMigrationDesc", "legacyMigrationUndo",
+      "legacyMigrationUndoDesc", "openPanel", "saved", "saveFailed", "saveConflict",
+    ],
+    "moa.panel": [
+      "title", "desc", "totalConsultations", "successRate", "avgCost", "avgCostValue",
+      "p95Latency", "latencyValue", "timing", "timingDesc", "timingTooEarly",
+      "timingTooLate", "timingMissed", "timingDuplicate", "timingNormal", "policy",
+      "policyRevision", "policyHash", "policyPublishedAt", "policyNone", "publishPolicy",
+      "rollbackPolicy", "rollbackConfirm", "rollbackDone", "rollbackAlreadyActive",
+      "rollbackFailed", "empty", "emptyHint", "loadFailed", "retry", "filterSince",
+      "filterUntil", "filterSession", "filterAllSessions", "valueUnavailable",
+      "percent", "costUsd", "durationMs",
+    ],
+    "session.moa": [
+      "pickerLabel", "pickerDesc", "followDefault", "followDefaultHint", "none",
+      "loading", "setAsGlobalDefault", "globalDefaultSet", "saveFailed",
+      "fallbackNotice", "noDefaultNotice",
+    ],
+  };
+  const keys = [
+    ...Object.entries(groups).flatMap(([prefix, fields]) =>
+      fields.map((field) => `${prefix}.${field}`),
+    ),
+    ...errorCodes.map((code) => `moa.errors.${code}`),
+  ];
+
+  for (const [id, catalog] of Object.entries(catalogs)) {
+    const flat = flattenCatalog(catalog);
+    for (const key of keys) {
+      assert.equal(typeof flat[key], "string", `${id} ${key}`);
+      assert.ok(flat[key].trim(), `${id} ${key} must not be blank`);
+      assert.deepEqual(placeholders(flat[key]), placeholders(english[key]), `${id} ${key}`);
+    }
+  }
+
+  // The two locales this repo reviews most closely must actually be translated,
+  // not left as English placeholders, on the labels users read first.
+  for (const key of [
+    "settings.moa.modelGroups",
+    "settings.moa.defaultGroup",
+    "settings.moa.decisionModel",
+    "settings.moa.legacyMigrationTitle",
+    "session.moa.pickerLabel",
+    "session.moa.setAsGlobalDefault",
+    "moa.panel.successRate",
+    "moa.panel.timingMissed",
+    "moa.errors.CONFLICT",
+    "moa.errors.GROUP_DISABLED",
+  ]) {
+    assert.notEqual(flattenCatalog(zhCN)[key], english[key], `zh-CN ${key}`);
+    assert.notEqual(flattenCatalog(zhTW)[key], english[key], `zh-TW ${key}`);
+  }
+
+  // Every error code the shared MoA contract can surface has user-facing copy.
+  assert.deepEqual(
+    Object.keys(english)
+      .filter((key) => key.startsWith("moa.errors."))
+      .map((key) => key.slice("moa.errors.".length))
+      .sort(),
+    [...errorCodes].sort(),
+  );
+});
