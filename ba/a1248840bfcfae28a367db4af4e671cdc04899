@@ -1,0 +1,32 @@
+packages/i18n/src/locales/de/index.ts
+  h_b98c004121ae66 796-809,1837-1888,3393-3451
+packages/i18n/src/locales/en/index.ts
+  h_b98c004121ae66 809-821,1852-1903,3536-3594
+packages/i18n/src/locales/es/index.ts
+  h_b98c004121ae66 796-809,1837-1888,3391-3449
+packages/i18n/src/locales/fr/index.ts
+  h_b98c004121ae66 796-809,1837-1888,3391-3449
+packages/i18n/src/locales/ko/index.ts
+  h_b98c004121ae66 806-818,1848-1899,3434-3492
+packages/i18n/src/locales/pt-BR/index.ts
+  h_b98c004121ae66 795-808,1810-1861,3362-3420
+packages/i18n/src/locales/tr/index.ts
+  h_b98c004121ae66 806-818,1842-1893,3427-3485
+packages/i18n/src/locales/zh-CN/index.ts
+  h_b98c004121ae66 802-814,1832-1883,3465-3523
+packages/i18n/src/locales/zh-TW/index.ts
+  h_b98c004121ae66 802-814,1832-1883,3415-3473
+packages/i18n/test/catalogs.test.mjs
+  h_b98c004121ae66 340-435
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "baa1248840bfcfae28a367db4af4e671cdc04899",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
