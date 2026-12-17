@@ -10,6 +10,7 @@
  */
 import { createHash } from "node:crypto";
 import type { MoaPolicySnapshot } from "@pi-desktop/shared";
+import { readMoaErrorCode } from "./retry.js";
 
 /** Logical key of the consultation policy (design 6.4 `moa.policy.policyKey`). */
 export const MOA_POLICY_KEY = "consult-reference-models";
@@ -151,11 +152,9 @@ export const DEFAULT_MOA_POLICY: MoaActivePolicy = buildPolicy("default", {
 });
 
 function isNotFound(error: unknown): boolean {
-  return (
-    typeof error === "object" &&
-    error !== null &&
-    (error as { code?: unknown }).code === "NOT_FOUND"
-  );
+  // Host RPC errors carry a numeric `code` (1007) plus the stable string code
+  // in `errorCode` / `data.errorCode`; plain mocks use `code: "NOT_FOUND"`.
+  return readMoaErrorCode(error) === "NOT_FOUND";
 }
 
 function isValidSnapshot(value: unknown): value is MoaPolicySnapshot {

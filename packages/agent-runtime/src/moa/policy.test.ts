@@ -51,6 +51,52 @@ describe("moa policy provider", () => {
     expect(warn).not.toHaveBeenCalled();
   });
 
+  it.each([
+    [
+      "host RPC wire error (numeric code + errorCode)",
+      Object.assign(new Error("no active policy revision"), {
+        code: 1007,
+        errorCode: "NOT_FOUND",
+        data: { errorCode: "NOT_FOUND" },
+      }),
+    ],
+    [
+      "host RPC error carrying the string code only in data.errorCode",
+      Object.assign(new Error("no active policy revision"), {
+        code: 1007,
+        data: { errorCode: "NOT_FOUND" },
+      }),
+    ],
+  ])("treats %s as missing without warning", async (_name, error) => {
+    const warn = vi.fn();
+    const provider = createMoaPolicyProvider({
+      read: async () => {
+        throw error;
+      },
+      onWarn: warn,
+    });
+
+    expect(await provider.get()).toBe(DEFAULT_MOA_POLICY);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("still warns on a numeric host RPC error that is not NOT_FOUND", async () => {
+    const warn = vi.fn();
+    const provider = createMoaPolicyProvider({
+      read: async () => {
+        throw Object.assign(new Error("database failure"), {
+          code: 1000,
+          errorCode: "DB_ERROR",
+          data: { errorCode: "DB_ERROR" },
+        });
+      },
+      onWarn: warn,
+    });
+
+    expect(await provider.get()).toBe(DEFAULT_MOA_POLICY);
+    expect(warn).toHaveBeenCalledTimes(1);
+  });
+
   it("returns the active policy and parses its sections", async () => {
     const provider = createMoaPolicyProvider({ read: async () => snapshot() });
 

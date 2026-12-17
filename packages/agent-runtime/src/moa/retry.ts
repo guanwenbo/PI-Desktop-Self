@@ -78,12 +78,24 @@ const TRANSIENT_NETWORK_CODES = new Set([
 const TRANSIENT_MESSAGE_PATTERN =
   /rate.?limit|too many requests|overload|service unavailable|bad gateway|gateway timeout|try again|temporar|connection reset|socket hang up|fetch failed|network error|ECONNRESET|ETIMEDOUT|ENOTFOUND|EPIPE|stream stalled/i;
 
-function readErrorCode(error: unknown): string | undefined {
+/**
+ * Stable string error code of a failure, looking through the shapes the
+ * repository produces: `errorCode`, a nested `data.errorCode` (host RPC wire
+ * errors carry a numeric `code` plus the string code here), a string `code`,
+ * and the `cause` chain. Exported so MoA consumers (`policy.ts`) classify
+ * host RPC failures the same way the retry logic does.
+ */
+export function readMoaErrorCode(error: unknown): string | undefined {
   let current: unknown = error;
   for (let depth = 0; depth < 4 && current; depth += 1) {
     if (current === null || typeof current !== "object") return undefined;
     const record = current as Record<string, unknown>;
     if (typeof record.errorCode === "string" && record.errorCode.length > 0) return record.errorCode;
+    const data = record.data;
+    if (data !== null && typeof data === "object") {
+      const nested = (data as Record<string, unknown>).errorCode;
+      if (typeof nested === "string" && nested.length > 0) return nested;
+    }
     if (typeof record.code === "string" && record.code.length > 0) return record.code;
     current = record.cause;
   }
@@ -108,7 +120,7 @@ export function isMoaAbortError(error: unknown): boolean {
   const record = error as Record<string, unknown>;
   if (record.name === "AbortError") return true;
   if (record.stopReason === "aborted") return true;
-  const code = readErrorCode(error);
+  const code = readMoaErrorCode(error);
   return code === "TURN_ABORTED" || code === "ABORT_ERR";
 }
 
@@ -120,7 +132,7 @@ export function isMoaAbortError(error: unknown): boolean {
 export function isTransientMoaError(error: unknown): boolean {
   if (error === undefined || error === null) return false;
   if (isMoaAbortError(error)) return false;
-  const code = readErrorCode(error);
+  const code = readMoaErrorCode(error);
   if (code !== undefined && TERMINAL_ERROR_CODES.has(code)) return false;
   const retriableHint = readRetriableHint(error);
   if (retriableHint === false) return false;
