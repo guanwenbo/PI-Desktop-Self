@@ -2011,10 +2011,11 @@ pub fn fork_session_through(
                 "INSERT INTO sessions (
                     id, title, project_id, provider_id, model_id, mode, thinking_level,
                     permission_mode, fast_mode, mode_snapshot_hash, source, pinned, last_seq,
-                    created_at, updated_at
+                    moa_group_id, created_at, updated_at
                  )
                  SELECT ?1, ?2, project_id, provider_id, model_id, mode, thinking_level,
-                        permission_mode, fast_mode, mode_snapshot_hash, NULL, 0, ?3, ?4, ?4
+                        permission_mode, fast_mode, mode_snapshot_hash, NULL, 0, ?3,
+                        moa_group_id, ?4, ?4
                  FROM sessions WHERE id = ?5",
             )?
             .execute(params![id, title, records.len() as i64, now, source_id])?;
@@ -7326,6 +7327,72 @@ mod tests {
             grandchild.messages[0].content,
             format!("Read @\"{}\"", grandchild_file.display())
         );
+    }
+
+    #[test]
+    fn fork_session_copies_the_moa_group_override() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = Database::open(&dir.path().join("pi.sqlite")).unwrap();
+        let source =
+            create_session(&db, Some("Source".into()), None, None, None, None).unwrap();
+        append_message(
+            &db,
+            &source.id,
+            &user_msg("user-1", "hello", "2025-05-01T00:00:00Z"),
+            None,
+        )
+        .unwrap();
+        db.conn()
+            .execute(
+                "UPDATE sessions SET moa_group_id = 'group-b' WHERE id = ?1",
+                params![source.id],
+            )
+            .unwrap();
+
+        let ForkSessionResult::Created(fork) =
+            fork_session_through(&db, &source.id, None, None).unwrap()
+        else {
+            panic!("expected forked session");
+        };
+
+        // The returned summary and the persisted row both carry the parent's group.
+        assert_eq!(fork.summary.moa_group_id.as_deref(), Some("group-b"));
+        let stored: Option<String> = db
+            .conn()
+            .query_row(
+                "SELECT moa_group_id FROM sessions WHERE id = ?1",
+                params![fork.summary.id],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(stored.as_deref(), Some("group-b"));
+        let reread = get_session(&db, &fork.summary.id).unwrap().unwrap();
+        assert_eq!(reread.summary.moa_group_id.as_deref(), Some("group-b"));
+
+        // A parent following the global default forks to NULL as well.
+        let plain = create_session(&db, Some("Plain".into()), None, None, None, None).unwrap();
+        append_message(
+            &db,
+            &plain.id,
+            &user_msg("user-2", "hi", "2025-05-01T00:00:03Z"),
+            None,
+        )
+        .unwrap();
+        let ForkSessionResult::Created(plain_fork) =
+            fork_session_through(&db, &plain.id, None, None).unwrap()
+        else {
+            panic!("expected forked session");
+        };
+        assert_eq!(plain_fork.summary.moa_group_id, None);
+        let stored_plain: Option<String> = db
+            .conn()
+            .query_row(
+                "SELECT moa_group_id FROM sessions WHERE id = ?1",
+                params![plain_fork.summary.id],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(stored_plain, None);
     }
 
     #[test]
