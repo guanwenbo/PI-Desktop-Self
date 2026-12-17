@@ -52,6 +52,7 @@ import { JevSettingsCard } from "./JevSettingsCard";
 import { JEV_SERVICE } from "./service-catalog";
 import { isPluginCatalogSetupForProvider } from "./provider-setup-mode";
 import { MoaSettingsSection } from "./MoaSettingsSection";
+import { MoaPanel } from "./MoaPanel";
 
 type CatalogStatus = {
   loaded: boolean;
@@ -719,18 +720,7 @@ export function ModelConfigPage() {
           id="moa-panel-slot"
           aria-label={t("moa.panel.title")}
         >
-          <div className="settings-panel model-default-panel">
-            <div className="settings-row model-default-row">
-              <div className="settings-row-copy model-default-copy">
-                <div className="settings-row-title model-default-label">
-                  {t("moa.panel.title")}
-                </div>
-                <div className="settings-row-detail model-default-value">
-                  {t("moa.panel.desc")}
-                </div>
-              </div>
-            </div>
-          </div>
+          <MoaPanel />
         </section>
       ) : null}
 
