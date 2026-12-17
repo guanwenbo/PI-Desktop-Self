@@ -1,0 +1,14 @@
+packages/agent-runtime/src/consult-runtime.test.ts
+  h_b98c004121ae66 7-18,229-366
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "0d3cc6df271ade657c1a3fd7815ae13759fd01f0",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
