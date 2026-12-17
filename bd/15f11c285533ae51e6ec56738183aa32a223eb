@@ -1,0 +1,16 @@
+scripts/moa-policy.mjs
+  h_b98c004121ae66 383-397
+scripts/moa-policy.test.mjs
+  h_b98c004121ae66 286-348
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "bd15f11c285533ae51e6ec56738183aa32a223eb",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
