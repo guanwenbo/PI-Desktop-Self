@@ -24,15 +24,20 @@ import { randomUUID } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { DesktopAgentRuntime } from "../packages/agent-runtime/dist/runtime.js";
-import { ConsultationTracker } from "../packages/agent-runtime/dist/consult-session.js";
 import { PROTOCOL_VERSION } from "../packages/shared/dist/protocol.js";
 import { Host, resolveHostBinary } from "./e2e/host.mjs";
+import { MOA_JUDGE_PASS_SCORE, judgeScore } from "./moa-eval-replay.mjs";
+import {
+  buildRuntimeMoaConfig,
+  createStubHost,
+  startStubModelServer,
+  stubModels,
+} from "./moa-eval-stub.mjs";
 
 const repo = join(dirname(fileURLToPath(import.meta.url)), "..");
-const ARGS = parseArgs(process.argv.slice(2));
 // The eval shell may not have cargo on PATH even though the agent's login shell does.
 const CARGO = process.env.CARGO_BIN?.trim() || (existsSync(join(process.env.HOME ?? "", ".cargo/bin/cargo")) ? join(process.env.HOME ?? "", ".cargo/bin/cargo") : "cargo");
 const CHECK = [CARGO, "test", "-p", "host-core", "--offline", "workspace_sync::"];
@@ -51,13 +56,17 @@ const REGRESSIONS = [
   },
 ];
 
-function parseArgs(argv) {
-  const out = { dataDir: join(process.env.HOME ?? "", ".pi-desktop"), main: "", reference: "", judge: "", attempts: "2", arm: "both", workDir: join(tmpdir(), "pi-moa-rust-work") };
+export function parseArgs(argv) {
+  const out = { dataDir: join(process.env.HOME ?? "", ".pi-desktop"), main: "", reference: "", judge: "", attempts: "2", arm: "both", workDir: join(tmpdir(), "pi-moa-rust-work"), stub: false };
   for (let index = 0; index < argv.length; index += 1) {
     const key = argv[index]?.replace(/^--/, "");
     const value = argv[index + 1];
     if (key === "probe-only") {
       out.probeOnly = true;
+      continue;
+    }
+    if (key === "stub") {
+      out.stub = true;
       continue;
     }
     if (!key || value === undefined) continue;
@@ -131,26 +140,6 @@ function providerConfig(provider, apiKey, modelId) {
   };
 }
 
-async function complete(provider, apiKey, modelId, prompt, maxTokens = 900) {
-  if ((provider.apiStyle ?? "") === "anthropic_messages") {
-    const response = await fetch(`${provider.baseUrl}/messages`, {
-      method: "POST",
-      headers: { "content-type": "application/json", "x-api-key": apiKey, "anthropic-version": "2023-06-01" },
-      body: JSON.stringify({ model: modelId, max_tokens: maxTokens, messages: [{ role: "user", content: prompt }] }),
-    });
-    const body = await response.json();
-    return { text: (body.content ?? []).map((part) => part.text ?? "").join("") };
-  }
-  const response = await fetch(`${provider.baseUrl}/chat/completions`, {
-    method: "POST",
-    headers: { "content-type": "application/json", authorization: `Bearer ${apiKey}` },
-    body: JSON.stringify({ model: modelId, max_tokens: maxTokens, messages: [{ role: "user", content: prompt }] }),
-  });
-  const body = await response.json();
-  const text = body.choices?.[0]?.message?.content ?? "";
-  return { text: typeof text === "string" ? text : JSON.stringify(text) };
-}
-
 async function resolveProvider(host, spec) {
   const [name] = spec.split("/");
   const listed = await host.call("providers.list", {});
@@ -160,7 +149,7 @@ async function resolveProvider(host, spec) {
   return { provider, apiKey: secret.value, modelId: spec.split("/")[1] ?? provider.defaultModelId };
 }
 
-async function runTurn({ host, sessionId, prompt, provider, metrics }) {
+async function runTurn({ host, sessionId, prompt, provider, workspace, metrics, mode = "agent", moa }) {
   const turn = await host.call("session.beginTurn", { sessionId });
   const userMessageId = randomUUID();
   await host.call("session.appendMessage", {
@@ -173,9 +162,11 @@ async function runTurn({ host, sessionId, prompt, provider, metrics }) {
     host,
     sessionId,
     turnId: turn.turnId,
-    mode: "agent",
+    mode,
     provider: providerConfig(provider.provider, provider.apiKey, provider.modelId),
     thinkingLevel: "off",
+    ...(workspace ? { projectPath: workspace } : {}),
+    ...(moa ? { moa } : {}),
     commandShell: { id: "bash", label: "Bash", dialect: "posix", available: true, isDefault: true },
     onEvent: (event) => events.push(event.event),
   });
@@ -184,6 +175,9 @@ async function runTurn({ host, sessionId, prompt, provider, metrics }) {
     for (const event of events) {
       if (event.type === "message_end" && event.message.role === "assistant") {
         await host.call("session.appendMessage", { sessionId, turnId: turn.turnId, message: event.message });
+      } else if (event.type === "usage") {
+        if (event.source === "moa.reference") metrics.consultations += 1;
+        else if (event.source === "moa.decision") metrics.decisionCalls += 1;
       }
     }
   } finally {
@@ -192,52 +186,60 @@ async function runTurn({ host, sessionId, prompt, provider, metrics }) {
   }
 }
 
-async function runArm({ host, template, workspace, arm, models, attempts, env }) {
+function stubTask() {
+  return {
+    name: "rust-workspace-sync",
+    proposal: "Restore the roots retain loop in remote.rs and the CASE expression in roots.rs.",
+    fixes: REGRESSIONS.map((regression) => ({
+      path: regression.file,
+      content: readFileSync(join(repo, regression.file), "utf8"),
+    })),
+  };
+}
+
+async function judgeStubRust({ models, workspace }) {
+  const fixes = stubTask().fixes;
+  return judgeScore({
+    models,
+    prompt: "Fix the two injected regressions so `cargo test -p host-core --offline workspace_sync::` passes.",
+    gold: fixes.map((fix) => fix.content).join("\n"),
+    candidate: fixes.map((fix) => readFileSync(join(workspace, fix.path), "utf8")).join("\n"),
+  });
+}
+
+async function runArm({ host, template, workspace, arm, models, attempts, env, moa, stub, server }) {
   resetWorkspace(template, workspace);
   const session = await host.call("session.create", { title: `moa-rust ${arm}`, mode: "agent", projectPath: workspace });
-  const tracker = new ConsultationTracker();
-  const metrics = { arm, attempts: 0, consultations: 0, kept: 0, ms: 0, ok: false };
+  const metrics = { arm, attempts: 0, consultations: 0, decisionCalls: 0, kept: 0, score: null, ms: 0, ok: false };
   const started = Date.now();
-  let advice = "";
   let check;
+  const mode = arm === "adaptive" ? "strategy" : "agent";
+  const runtimeMoa = arm === "adaptive" ? moa : undefined;
   try {
     for (let attempt = 1; attempt <= attempts; attempt += 1) {
       metrics.attempts += 1;
       const prompt =
         attempt === 1
           ? `In this Rust workspace, \`cargo test -p host-core --offline workspace_sync::\` fails. Find the real cause and fix the code (do not change tests). Run the command yourself until it passes, then summarise what was wrong.`
-          : `The suite still fails:\n\n${check?.output ?? ""}\n${advice ? `\nA stronger model reviewed the failure and suggested:\n${advice}\n` : ""}\nFix the code so \`cargo test -p host-core --offline workspace_sync::\` passes.`;
-      await runTurn({ host, sessionId: session.session.id, prompt, provider: models.main, metrics });
+          : `The suite still fails:\n\n${check?.output ?? ""}\nFix the code so \`cargo test -p host-core --offline workspace_sync::\` passes.`;
+      await runTurn({
+        host,
+        sessionId: session.session.id,
+        prompt,
+        provider: models.main,
+        workspace,
+        metrics,
+        mode,
+        moa: runtimeMoa,
+      });
       check = runCheck(workspace, env);
       if (check.ok) {
         metrics.ok = true;
-        break;
-      }
-      tracker.beginRound(`attempt-${attempt}`);
-      if (attempt > 1) tracker.failure();
-      tracker.endRound();
-      if (arm === "adaptive") {
-        const decision = tracker.decide();
-        if (decision.consult) {
-          metrics.consultations += 1;
-          const reference = await complete(
-            models.reference.provider,
-            models.reference.apiKey,
-            models.reference.modelId,
-            `A Rust agent is stuck on host-core workspace-sync tests.\n\nFailing output:\n${check.output}\n\nName the most likely root cause and the exact next change, at most 8 lines.`,
-          );
-          const judge = await complete(
-            models.judge.provider,
-            models.judge.apiKey,
-            models.judge.modelId,
-            `Score 0..1 how likely this advice fixes the failing tests. Reply with one number.\n\n${reference.text}`,
-            20,
-          );
-          const score = Number.parseFloat(judge.text.match(/\d*\.?\d+/)?.[0] ?? "0");
-          const kept = tracker.recordConsultation([{ source: "reference", score, text: reference.text }]);
-          metrics.kept += kept.length;
-          advice = kept[0]?.text ?? "";
+        if (stub) {
+          metrics.score = await judgeStubRust({ models, workspace });
+          if ((metrics.score ?? 0) < MOA_JUDGE_PASS_SCORE) metrics.ok = false;
         }
+        break;
       }
     }
   } finally {
@@ -245,11 +247,30 @@ async function runArm({ host, template, workspace, arm, models, attempts, env })
     await host.call("session.delete", { sessionId: session.session.id }).catch(() => {});
     // The fixed workspace is reused by the next arm; resetWorkspace() restores it.
   }
+  if (stub) {
+    if (arm === "adaptive") {
+      if (!server.stats.sawMoaInjection || server.stats.reference < 1 || server.stats.scoring < 1) {
+        throw new Error("rust adaptive arm did not run the new MoA path");
+      }
+      metrics.kept = server.stats.scoring > 0 ? 1 : 0;
+    } else if (server.stats.reference !== 0 || server.stats.scoring !== 0 || server.stats.sawMoaInjection) {
+      throw new Error("rust baseline arm must not consult MoA");
+    }
+  }
   return metrics;
 }
 
-async function main() {
-  if (!ARGS.main || !ARGS.reference || !ARGS.judge) {
+export async function main(argv = process.argv.slice(2)) {
+  const args = parseArgs(argv);
+  if (!["baseline", "adaptive", "both"].includes(args.arm)) {
+    console.error("invalid --arm: expected baseline|adaptive|both");
+    process.exit(2);
+  }
+  const provided = [args.main, args.reference, args.judge];
+  const anyModel = provided.some(Boolean);
+  const allModels = provided.every(Boolean);
+  const stub = args.stub || process.env.MOA_EVAL_STUB === "1" || !anyModel;
+  if (!stub && !allModels) {
     console.error("required: --main --reference --judge (provider/model)");
     process.exit(2);
   }
@@ -257,20 +278,37 @@ async function main() {
   // workspace path keeps cargo from rebuilding dependencies per arm.
   const sharedTarget = process.env.CARGO_TARGET_DIR?.trim() || join(repo, "target");
   const env = { ...process.env, CARGO_TARGET_DIR: sharedTarget };
-  const workDir = ARGS.workDir;
+  const workDir = args.workDir;
   const template = join(workDir, "template");
   const workspace = join(workDir, "ws");
   mkdirSync(workDir, { recursive: true });
-  const dataDir = copyDataDir(ARGS.dataDir);
-  const host = new Host(resolveHostBinary(repo), dataDir, { env: { CARGO_TARGET_DIR: sharedTarget } });
+  let dataDir = null;
+  let server = null;
+  let host;
+  if (stub) {
+    server = await startStubModelServer({ task: stubTask() });
+    host = createStubHost();
+  } else {
+    dataDir = copyDataDir(args.dataDir);
+    host = new Host(resolveHostBinary(repo), dataDir, { env: { CARGO_TARGET_DIR: sharedTarget } });
+  }
   const results = [];
   try {
     await host.start(PROTOCOL_VERSION);
-    const models = {
-      main: await resolveProvider(host, ARGS.main),
-      reference: await resolveProvider(host, ARGS.reference),
-      judge: await resolveProvider(host, ARGS.judge),
-    };
+    const models = stub
+      ? stubModels(server.baseUrl)
+      : {
+          main: await resolveProvider(host, args.main),
+          reference: await resolveProvider(host, args.reference),
+          judge: await resolveProvider(host, args.judge),
+        };
+    const moa = buildRuntimeMoaConfig({
+      primary: models.main,
+      references: [models.reference],
+      decision: models.judge,
+      verifierInterval: 1,
+      stub,
+    });
     // One compile first: the template must fail before the model touches it, and
     // every later build reuses these artifacts.
     rmSync(template, { recursive: true, force: true });
@@ -278,22 +316,42 @@ async function main() {
     resetWorkspace(template, workspace);
     const initial = runCheck(workspace, env);
     if (initial.ok) throw new Error("the injected regressions do not fail the suite; nothing to measure");
-    if (ARGS.probeOnly) {
+    if (args.probeOnly) {
       console.log(`regressions fail the suite as intended:\n${initial.output.split("\n").filter((line) => line.startsWith("test ") || line.startsWith("failures:")).slice(0, 12).join("\n")}`);
       return;
     }
     console.log("task is failing as intended\n");
-    for (const arm of ARGS.arm === "both" ? ["baseline", "adaptive"] : [ARGS.arm]) {
-      const metrics = await runArm({ host, template, workspace, arm, models, attempts: Number(ARGS.attempts), env });
+    for (const arm of args.arm === "both" ? ["baseline", "adaptive"] : [args.arm]) {
+      if (server) server.resetStats();
+      const metrics = await runArm({
+        host,
+        template,
+        workspace,
+        arm,
+        models,
+        attempts: Number(args.attempts),
+        env,
+        moa,
+        stub,
+        server,
+      });
+      if (server) server.assertLocalTraffic();
       results.push(metrics);
       console.log(
         `${metrics.ok ? "PASS" : "FAIL"} ${arm.padEnd(8)} attempts=${metrics.attempts} ` +
-          `consults=${metrics.consultations} kept=${metrics.kept} ${(metrics.ms / 1000).toFixed(0)}s`,
+          `consults=${metrics.consultations} kept=${metrics.kept} ${(metrics.ms / 1000).toFixed(0)}s` +
+          (metrics.score === null ? "" : ` judge=${metrics.score}`),
       );
+    }
+    if (stub) {
+      const adaptive = results.find((row) => row.arm === "adaptive");
+      if (adaptive && adaptive.consultations < 1) throw new Error("rust adaptive arm reported no new-MoA consultation");
+      console.log(`stub mode: all provider traffic stayed on ${server.baseUrl}`);
     }
   } finally {
     await host.stop().catch(() => {});
-    rmSync(dataDir, { recursive: true, force: true });
+    if (dataDir) rmSync(dataDir, { recursive: true, force: true });
+    if (server) await server.close().catch(() => {});
   }
   const line = (name) => {
     const rows = results.filter((row) => row.arm === name);
@@ -303,9 +361,13 @@ async function main() {
   console.log("\nsummary");
   line("baseline");
   line("adaptive");
+  if (results.some((row) => !row.ok)) process.exitCode = 1;
 }
 
-main().catch((error) => {
-  console.error(`eval failed: ${error.message}`);
-  process.exit(1);
-});
+if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
+  main().catch((error) => {
+    console.error(`eval failed: ${error.message}`);
+    if (process.env.MOA_EVAL_DEBUG) console.error(error.stack, error.cause);
+    process.exit(1);
+  });
+}

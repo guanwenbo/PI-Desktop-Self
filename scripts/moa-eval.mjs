@@ -18,21 +18,27 @@
  *     [--tasks 3] [--max-attempts 3] [--arm baseline|adaptive|both]
  */
 
-import { execFileSync, spawn } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { DesktopAgentRuntime } from "../packages/agent-runtime/dist/runtime.js";
-import { ConsultationTracker } from "../packages/agent-runtime/dist/consult-session.js";
 import { PROTOCOL_VERSION } from "../packages/shared/dist/protocol.js";
 import { Host, resolveHostBinary } from "./e2e/host.mjs";
+import { MOA_JUDGE_PASS_SCORE, judgeScore } from "./moa-eval-replay.mjs";
+import {
+  buildRuntimeMoaConfig,
+  createStubHost,
+  startStubModelServer,
+  stubModels,
+} from "./moa-eval-stub.mjs";
 
 const repo = join(dirname(fileURLToPath(import.meta.url)), "..");
 
-function parseArgs(argv) {
+export function parseArgs(argv) {
   const out = {
     dataDir: join(process.env.HOME ?? "", ".pi-desktop"),
     main: "",
@@ -42,14 +48,21 @@ function parseArgs(argv) {
     only: "",
     maxAttempts: "3",
     arm: "both",
+    stub: false,
+    tasksGiven: false,
   };
   for (let index = 0; index < argv.length; index += 1) {
     const key = argv[index]?.replace(/^--/, "");
     if (!key || key === argv[index]) continue;
+    if (key === "stub") {
+      out.stub = true;
+      continue;
+    }
     const value = argv[index + 1];
     if (value === undefined) break;
     if (["dataDir", "main", "reference", "judge", "tasks", "maxAttempts", "arm", "only"].includes(key)) {
       out[key] = value;
+      if (key === "tasks") out.tasksGiven = true;
       index += 1;
     }
   }
@@ -60,6 +73,23 @@ function parseArgs(argv) {
 const TASKS = [
   {
     name: "duration-parser-strict",
+    solution: `export function parseDuration(input) {
+  if (typeof input !== "string") throw new Error("invalid duration");
+  const text = input.trim();
+  if (!text) throw new Error("invalid duration");
+  const match = /^(?:(\\d+)d)?(?:(\\d+)h)?(?:(\\d+)m)?(?:(\\d+)s)?$/.exec(text);
+  if (!match || match.slice(1).every((part) => part === undefined)) {
+    throw new Error("invalid duration");
+  }
+  const [, days = "0", hours = "0", minutes = "0", seconds = "0"] = match;
+  return (
+    Number(days) * 86400 +
+    Number(hours) * 3600 +
+    Number(minutes) * 60 +
+    Number(seconds)
+  );
+}
+`,
     files: {
       "index.js": `export function parseDuration(input) {
   const hours = Number(input.replace("h", ""));
@@ -97,6 +127,12 @@ test("keeps units in order and unique", () => {
   },
   {
     name: "inclusive-range-sum",
+    solution: `export function sumTo(n) {
+  let total = 0;
+  for (let i = 1; i <= n; i += 1) total += i;
+  return total;
+}
+`,
     files: {
       "index.js": `export function sumTo(n) {
   let total = 0;
@@ -118,6 +154,14 @@ test("sums every number from 1 to n inclusive", () => {
   },
   {
     name: "async-collect-order",
+    solution: `export async function collect(values, load) {
+  const out = [];
+  for (const value of values) {
+    out.push(await load(value));
+  }
+  return out;
+}
+`,
     files: {
       "index.js": `export async function collect(values, load) {
   const out = [];
@@ -144,6 +188,16 @@ test("awaits every load and keeps the input order", async () => {
   },
   {
     name: "slugify-edges",
+    solution: `export function slugify(input) {
+  return input
+    .normalize("NFKD")
+    .replace(/ß/g, "ss")
+    .replace(/[\\u0300-\\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+`,
     files: {
       "index.js": `export function slugify(input) {
   return input.trim().replace(/\\s+/g, "-");
@@ -163,6 +217,63 @@ test("lowercases, strips punctuation and collapses separators", () => {
   },
   {
     name: "template-engine",
+    solution: `function parseTemplate(template) {
+  const re = /\\{\\{\\s*([#\\/^]?)\\s*(\\w+)\\s*\\}\\}/g;
+  const root = { children: [] };
+  const stack = [root];
+  let last = 0;
+  let match;
+  while ((match = re.exec(template))) {
+    if (match.index > last) {
+      stack[stack.length - 1].children.push({ type: "text", value: template.slice(last, match.index) });
+    }
+    last = re.lastIndex;
+    const sigil = match[1];
+    const name = match[2];
+    if (sigil === "#" || sigil === "^") {
+      const node = { type: sigil === "#" ? "section" : "inverted", name, children: [] };
+      stack[stack.length - 1].children.push(node);
+      stack.push(node);
+    } else if (sigil === "/") {
+      if (stack.length > 1) stack.pop();
+    } else {
+      stack[stack.length - 1].children.push({ type: "var", name });
+    }
+  }
+  if (last < template.length) {
+    stack[stack.length - 1].children.push({ type: "text", value: template.slice(last) });
+  }
+  return root.children;
+}
+
+function escapeHtml(value) {
+  return String(value).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+function evaluate(nodes, data) {
+  let out = "";
+  for (const node of nodes) {
+    if (node.type === "text") out += node.value;
+    else if (node.type === "var") out += escapeHtml(data?.[node.name] ?? "");
+    else if (node.type === "section") {
+      const value = data?.[node.name];
+      if (Array.isArray(value)) {
+        for (const item of value) out += evaluate(node.children, item);
+      } else if (value) {
+        out += evaluate(node.children, data);
+      }
+    } else if (node.type === "inverted") {
+      const value = data?.[node.name];
+      if (!value || (Array.isArray(value) && value.length === 0)) out += evaluate(node.children, data);
+    }
+  }
+  return out;
+}
+
+export function render(template, data) {
+  return evaluate(parseTemplate(template), data);
+}
+`,
     files: {
       "index.js": `export function render(template, data) {
   return template.replace(/\\{\\{(\\w+)\\}\\}/g, (_, key) => String(data[key] ?? ""));
@@ -197,6 +308,41 @@ test("supports nested and inverted sections", () => {
   },
   {
     name: "lru-ttl-cache",
+    solution: `export class Cache {
+  constructor(capacity) {
+    this.capacity = capacity;
+    this.map = new Map();
+  }
+  get(key) {
+    const entry = this.map.get(key);
+    if (!entry) return undefined;
+    if (entry.expiresAt !== undefined && entry.expiresAt <= Date.now()) {
+      this.map.delete(key);
+      return undefined;
+    }
+    this.map.delete(key);
+    this.map.set(key, entry);
+    return entry.value;
+  }
+  set(key, value, ttlMs) {
+    if (this.map.has(key)) this.map.delete(key);
+    this.map.set(key, {
+      value,
+      expiresAt: ttlMs !== undefined ? Date.now() + ttlMs : undefined,
+    });
+    while (this.map.size > this.capacity) {
+      const oldest = this.map.keys().next().value;
+      this.map.delete(oldest);
+    }
+  }
+  get size() {
+    for (const [key, entry] of [...this.map]) {
+      if (entry.expiresAt !== undefined && entry.expiresAt <= Date.now()) this.map.delete(key);
+    }
+    return this.map.size;
+  }
+}
+`,
     files: {
       "index.js": `export class Cache {
   constructor(capacity) {
@@ -313,7 +459,11 @@ function workspaceFor(task) {
 
 function checkPasses(dir) {
   try {
-    execFileSync("node", ["--test"], { cwd: dir, stdio: "ignore", timeout: 60_000 });
+    // A nested `node --test` inherits the outer runner's context and would
+    // report an empty pass; run the task's own tests as a clean process.
+    const env = { ...process.env };
+    delete env.NODE_TEST_CONTEXT;
+    execFileSync(process.execPath, ["--test"], { cwd: dir, stdio: "ignore", timeout: 60_000, env });
     return { ok: true, output: "" };
   } catch (error) {
     const output = `${error.stdout ?? ""}${error.stderr ?? ""}`.slice(-2000);
@@ -335,39 +485,6 @@ function providerConfig(provider, apiKey, modelId) {
   };
 }
 
-/** One non-streaming completion against whichever protocol the provider speaks. */
-async function complete(provider, apiKey, modelId, prompt, maxTokens = 900) {
-  if ((provider.apiStyle ?? "") === "anthropic_messages") {
-    const response = await fetch(`${provider.baseUrl}/messages`, {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        "x-api-key": apiKey,
-        "anthropic-version": "2023-06-01",
-      },
-      body: JSON.stringify({
-        model: modelId,
-        max_tokens: maxTokens,
-        messages: [{ role: "user", content: prompt }],
-      }),
-    });
-    const body = await response.json();
-    const text = (body.content ?? []).map((part) => part.text ?? "").join("");
-    return { text, usage: { input: body.usage?.input_tokens ?? 0, output: body.usage?.output_tokens ?? 0 } };
-  }
-  const response = await fetch(`${provider.baseUrl}/chat/completions`, {
-    method: "POST",
-    headers: { "content-type": "application/json", authorization: `Bearer ${apiKey}` },
-    body: JSON.stringify({ model: modelId, max_tokens: maxTokens, messages: [{ role: "user", content: prompt }] }),
-  });
-  const body = await response.json();
-  const text = body.choices?.[0]?.message?.content ?? "";
-  return {
-    text: typeof text === "string" ? text : JSON.stringify(text),
-    usage: { input: body.usage?.prompt_tokens ?? 0, output: body.usage?.completion_tokens ?? 0 },
-  };
-}
-
 async function resolveProvider(host, spec) {
   const [name] = spec.split("/");
   const listed = await host.call("providers.list", {});
@@ -378,72 +495,100 @@ async function resolveProvider(host, spec) {
   return { provider, apiKey: secret.value, modelId: spec.split("/")[1] ?? provider.defaultModelId };
 }
 
-async function runArm({ host, arm, task, models, maxAttempts }) {
+function stubTaskFor(task) {
+  if (!task.solution) throw new Error(`task ${task.name} has no stub solution`);
+  return {
+    name: task.name,
+    proposal: `Fix ${task.name}: adjust index.js until every failing node --test check passes.`,
+    fixes: [{ path: "index.js", content: task.solution }],
+  };
+}
+
+async function judgeStubResult({ task, models, workspace }) {
+  const candidate = readFileSync(join(workspace, "index.js"), "utf8");
+  return judgeScore({
+    models,
+    prompt: `Task ${task.name}: fix index.js so node --test passes.`,
+    gold: task.solution,
+    candidate,
+  });
+}
+
+async function runArm({ host, arm, task, models, maxAttempts, moa, stub, server }) {
   const workspace = workspaceFor(task);
   const session = await host.call("session.create", {
     title: `moa-eval ${arm} ${task.name}`,
     mode: "agent",
     projectPath: workspace,
   });
-  const tracker = new ConsultationTracker();
-  const metrics = { arm, task: task.name, attempts: 0, consultations: 0, kept: 0, tokens: 0, ms: 0, ok: false };
+  const metrics = {
+    arm,
+    task: task.name,
+    attempts: 0,
+    consultations: 0,
+    decisionCalls: 0,
+    kept: 0,
+    tokens: 0,
+    ms: 0,
+    ok: false,
+    score: null,
+  };
   const started = Date.now();
-  let advice = "";
   let previousCheck;
+  const mode = arm === "adaptive" ? "strategy" : "agent";
+  const runtimeMoa = arm === "adaptive" ? moa : undefined;
 
-  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
-    metrics.attempts += 1;
-    const prompt = attempt === 1
-      ? `In this directory, \`node --test\` fails. Fix the source so every test passes. You may edit files; do not change the tests. Reply with a short summary when done.`
-      : `\`node --test\` still fails:
+  try {
+    for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+      metrics.attempts += 1;
+      const prompt = attempt === 1
+        ? `In this directory, \`node --test\` fails. Fix the source so every test passes. You may edit files; do not change the tests. Reply with a short summary when done.`
+        : `\`node --test\` still fails:\n\n${previousCheck?.output ?? ""}\nFix the source so every test passes. Do not change the tests.`;
 
-${previousCheck?.output ?? ""}
-${advice ? `\nA stronger model reviewed the situation and suggested:\n${advice}\n` : ""}
-Fix the source so every test passes. Do not change the tests.`;
-
-    await runTurn({ host, sessionId: session.session.id, prompt, provider: models.main, workspace, metrics });
-    previousCheck = checkPasses(workspace);
-    if (previousCheck.ok) {
-      metrics.ok = true;
-      break;
-    }
-    tracker.beginRound(attempt === 1 ? "first" : `attempt-${attempt}`);
-    if (attempt > 1) tracker.failure();
-    tracker.endRound();
-
-    if (arm === "adaptive") {
-      const decision = tracker.decide();
-      if (decision.consult) {
-        metrics.consultations += 1;
-        const reference = await complete(
-          models.reference.provider,
-          models.reference.apiKey,
-          models.reference.modelId,
-          `A coding agent is stuck on this task.\n\nTask: make \`node --test\` pass in a small JS project.\n\nTest output:\n${previousCheck.output}\n\nRecent work summary:\n${tracker.snapshot().iteration} attempts, no passing run yet.\n\nGive one concrete next step, at most 6 lines.`,
-        );
-        const judge = await complete(
-          models.judge.provider,
-          models.judge.apiKey,
-          models.judge.modelId,
-          `Score how likely this advice is to fix the failing tests. Reply with one number between 0 and 1, nothing else.\n\nAdvice:\n${reference.text}`,
-          20,
-        );
-        metrics.tokens += reference.usage.input + reference.usage.output + judge.usage.input + judge.usage.output;
-        const score = Number.parseFloat(judge.text.match(/\d*\.?\d+/)?.[0] ?? "0");
-        const kept = tracker.recordConsultation([{ source: "reference", score, text: reference.text }]);
-        metrics.kept += kept.length;
-        advice = kept[0]?.text ?? "";
+      await runTurn({
+        host,
+        sessionId: session.session.id,
+        prompt,
+        provider: models.main,
+        workspace,
+        metrics,
+        mode,
+        moa: runtimeMoa,
+      });
+      previousCheck = checkPasses(workspace);
+      if (previousCheck.ok) {
+        metrics.ok = true;
+        if (stub) {
+          metrics.score = await judgeStubResult({ task, models, workspace });
+          if ((metrics.score ?? 0) < MOA_JUDGE_PASS_SCORE) metrics.ok = false;
+        }
+        break;
       }
     }
+  } finally {
+    metrics.ms = Date.now() - started;
+    await host.call("session.delete", { sessionId: session.session.id }).catch(() => {});
+    rmSync(workspace, { recursive: true, force: true });
   }
 
-  metrics.ms = Date.now() - started;
-  await host.call("session.delete", { sessionId: session.session.id }).catch(() => {});
-  rmSync(workspace, { recursive: true, force: true });
+  if (stub) {
+    if (arm === "adaptive") {
+      if (!server.stats.sawMoaInjection || server.stats.reference < 1 || server.stats.scoring < 1) {
+        throw new Error(`adaptive arm did not run the new MoA path for ${task.name}`);
+      }
+      metrics.kept = server.stats.scoring > 0 ? 1 : 0;
+    } else if (
+      server.stats.reference !== 0 ||
+      server.stats.scoring !== 0 ||
+      server.stats.sawMoaInjection
+    ) {
+      throw new Error(`baseline arm must not consult MoA for ${task.name}`);
+    }
+  }
   return metrics;
 }
 
-async function runTurn({ host, sessionId, prompt, provider, workspace, metrics }) {
+async function runTurn({ host, sessionId, prompt, provider, workspace, metrics, mode = "agent", moa }) {
   const turn = await host.call("session.beginTurn", { sessionId });
   const userMessageId = randomUUID();
   await host.call("session.appendMessage", {
@@ -456,9 +601,11 @@ async function runTurn({ host, sessionId, prompt, provider, workspace, metrics }
     host,
     sessionId,
     turnId: turn.turnId,
-    mode: "agent",
+    mode,
     provider: providerConfig(provider.provider, provider.apiKey, provider.modelId),
     thinkingLevel: "off",
+    ...(workspace ? { projectPath: workspace } : {}),
+    ...(moa ? { moa } : {}),
     commandShell: { id: "bash", label: "Bash", dialect: "posix", available: true, isDefault: true },
     onEvent: (event) => events.push(event.event),
   });
@@ -468,7 +615,12 @@ async function runTurn({ host, sessionId, prompt, provider, workspace, metrics }
       if (event.type === "message_end" && event.message.role === "assistant") {
         await host.call("session.appendMessage", { sessionId, turnId: turn.turnId, message: event.message });
         const usage = event.message.usage;
-        if (usage) metrics.tokens += (usage.input ?? 0) + (usage.output ?? 0);
+        if (usage) metrics.tokens += (usage.inputTokens ?? usage.input ?? 0) + (usage.outputTokens ?? usage.output ?? 0);
+      } else if (event.type === "usage") {
+        const usage = event.usage;
+        if (usage) metrics.tokens += (usage.inputTokens ?? usage.input ?? 0) + (usage.outputTokens ?? usage.output ?? 0);
+        if (event.source === "moa.reference") metrics.consultations += 1;
+        else if (event.source === "moa.decision") metrics.decisionCalls += 1;
       }
     }
   } finally {
@@ -481,24 +633,51 @@ async function runTurn({ host, sessionId, prompt, provider, workspace, metrics }
   }
 }
 
-async function main() {
-  const args = parseArgs(process.argv.slice(2));
-  if (!args.main || !args.reference || !args.judge) {
+export async function main(argv = process.argv.slice(2)) {
+  const args = parseArgs(argv);
+  if (!["baseline", "adaptive", "both"].includes(args.arm)) {
+    console.error("invalid --arm: expected baseline|adaptive|both");
+    process.exit(2);
+  }
+  const provided = [args.main, args.reference, args.judge];
+  const anyModel = provided.some(Boolean);
+  const allModels = provided.every(Boolean);
+  const stub = args.stub || process.env.MOA_EVAL_STUB === "1" || !anyModel;
+  if (!stub && !allModels) {
     console.error("required: --main <provider/model> --reference <provider/model> --judge <provider/model>");
     process.exit(2);
   }
-  const dataDir = copyDataDir(args.dataDir);
-  const host = new Host(resolveHostBinary(repo), dataDir);
+  let dataDir = null;
+  let server = null;
+  let host;
+  if (stub) {
+    server = await startStubModelServer();
+    host = createStubHost();
+  } else {
+    dataDir = copyDataDir(args.dataDir);
+    host = new Host(resolveHostBinary(repo), dataDir);
+  }
   const results = [];
   try {
     await host.start(PROTOCOL_VERSION);
-    const models = {
-      main: await resolveProvider(host, args.main),
-      reference: await resolveProvider(host, args.reference),
-      judge: await resolveProvider(host, args.judge),
-    };
-    const all = [...TASKS, ...REAL_TASKS];
-    const tasks = args.only ? all.filter((task) => task.name === args.only) : all.slice(0, Number(args.tasks));
+    const models = stub
+      ? stubModels(server.baseUrl)
+      : {
+          main: await resolveProvider(host, args.main),
+          reference: await resolveProvider(host, args.reference),
+          judge: await resolveProvider(host, args.judge),
+        };
+    const moa = buildRuntimeMoaConfig({
+      primary: models.main,
+      references: [models.reference],
+      decision: models.judge,
+      verifierInterval: 1,
+      stub,
+    });
+    const all = stub ? TASKS : [...TASKS, ...REAL_TASKS];
+    const limit = stub && !args.tasksGiven ? 6 : Number(args.tasks);
+    const tasks = args.only ? all.filter((task) => task.name === args.only) : all.slice(0, limit);
+    if (tasks.length === 0) throw new Error("no matching tasks");
     const arms = args.arm === "both" ? ["baseline", "adaptive"] : [args.arm];
     for (const task of tasks) {
       // A task whose tests already pass measures nothing: the model would be
@@ -508,18 +687,41 @@ async function main() {
       rmSync(probe, { recursive: true, force: true });
       if (initial.ok) throw new Error(`task ${task.name} already passes; it cannot measure a fix`);
       for (const arm of arms) {
-        const metrics = await runArm({ host, arm, task, models, maxAttempts: Number(args.maxAttempts) });
+        if (server) {
+          server.resetStats();
+          server.setTask(stubTaskFor(task));
+        }
+        const metrics = await runArm({
+          host,
+          arm,
+          task,
+          models,
+          maxAttempts: Number(args.maxAttempts),
+          moa,
+          stub,
+          server,
+        });
+        if (server) server.assertLocalTraffic();
         results.push(metrics);
         console.log(
           `${metrics.ok ? "PASS" : "FAIL"} ${arm.padEnd(8)} ${task.name.padEnd(22)} ` +
             `attempts=${metrics.attempts} consults=${metrics.consultations} kept=${metrics.kept} ` +
-            `tokens=${metrics.tokens} ${(metrics.ms / 1000).toFixed(1)}s`,
+            `tokens=${metrics.tokens} ${(metrics.ms / 1000).toFixed(1)}s` +
+            (metrics.score === null ? "" : ` judge=${metrics.score}`),
         );
       }
     }
+    if (stub) {
+      const adaptive = results.filter((row) => row.arm === "adaptive");
+      if (adaptive.some((row) => row.consultations < 1)) {
+        throw new Error("adaptive arm reported no new-MoA consultation");
+      }
+      console.log(`stub mode: all provider traffic stayed on ${server.baseUrl}`);
+    }
   } finally {
     await host.stop().catch(() => {});
-    rmSync(dataDir, { recursive: true, force: true });
+    if (dataDir) rmSync(dataDir, { recursive: true, force: true });
+    if (server) await server.close().catch(() => {});
   }
   const arm = (name) => results.filter((item) => item.arm === name);
   const summary = (name) => {
@@ -537,9 +739,12 @@ async function main() {
     const row = summary(name);
     console.log(`  ${name.padEnd(8)} passed=${row.passed}/${arm(name).length} attempts=${row.attempts} tokens=${row.tokens} consults=${row.consults}`);
   }
+  if (results.some((row) => !row.ok)) process.exitCode = 1;
 }
 
-main().catch((error) => {
-  console.error(`eval failed: ${error.message}`);
-  process.exit(1);
-});
+if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
+  main().catch((error) => {
+    console.error(`eval failed: ${error.message}`);
+    process.exit(1);
+  });
+}

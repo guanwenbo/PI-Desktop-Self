@@ -22,7 +22,7 @@ import { randomUUID } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { DesktopAgentRuntime } from "../packages/agent-runtime/dist/runtime.js";
 import { ConsultationTracker } from "../packages/agent-runtime/dist/consult-session.js";
@@ -31,6 +31,9 @@ import { Host, resolveHostBinary } from "./e2e/host.mjs";
 
 const repo = join(dirname(fileURLToPath(import.meta.url)), "..");
 const ARGS = parseArgs(process.argv.slice(2));
+
+/** Replay judge pass line (score >= 0.8), reused by the eval scripts (T-29). */
+export const MOA_JUDGE_PASS_SCORE = 0.8;
 
 function parseArgs(argv) {
   const out = { dataDir: join(process.env.HOME ?? "", ".pi-desktop"), arm: "both" };
@@ -142,7 +145,7 @@ function collectDiff(workspace) {
   return diff;
 }
 
-async function score({ models, prompt, gold, candidate }) {
+export async function judgeScore({ models, prompt, gold, candidate }) {
   for (let attempt = 1; attempt <= 3; attempt += 1) {
     const text = await complete(
       models.judge.provider,
@@ -170,8 +173,8 @@ async function runArm({ host, arm, models, prompt, gold, outDir }) {
     const diff = collectDiff(ARGS.workspace);
     writeFileSync(join(outDir, `${arm}.diff`), diff);
     metrics.diffLines = diff.split("\n").filter((line) => /^[+-][^+-]/.test(line)).length;
-    metrics.score = await score({ models, prompt, gold, candidate: diff });
-    metrics.ok = (metrics.score ?? 0) >= 0.8;
+    metrics.score = await judgeScore({ models, prompt, gold, candidate: diff });
+    metrics.ok = (metrics.score ?? 0) >= MOA_JUDGE_PASS_SCORE;
   } finally {
     metrics.ms = Date.now() - started;
     await host.call("session.delete", { sessionId: session.session.id }).catch(() => {});
@@ -214,7 +217,11 @@ async function main() {
   console.log(`diffs written to ${outDir}`);
 }
 
-main().catch((error) => {
-  console.error(`eval failed: ${error.message}`);
-  process.exit(1);
-});
+export { main };
+
+if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
+  main().catch((error) => {
+    console.error(`eval failed: ${error.message}`);
+    process.exit(1);
+  });
+}
