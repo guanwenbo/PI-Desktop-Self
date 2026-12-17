@@ -380,7 +380,21 @@ async function defaultReadFile(path) {
 }
 
 function errorCode(error) {
-  return error?.code ?? error?.errorCode ?? error?.rpc?.data?.errorCode ?? null;
+  if (!error || typeof error !== "object") return null;
+  // Prefer the stable string code: host RPC wire errors carry a numeric
+  // `code` (e.g. 1007) plus the string code in `errorCode` /
+  // `rpc.data.errorCode`, so a bare numeric `code` must never shadow it.
+  const strings = [
+    error.errorCode,
+    error.rpc?.data?.errorCode,
+    error.rpc?.errorCode,
+    error.data?.errorCode,
+    error.code,
+  ];
+  for (const candidate of strings) {
+    if (typeof candidate === "string" && candidate.length > 0) return candidate;
+  }
+  return error.code ?? null;
 }
 
 async function createHostRpc(env) {

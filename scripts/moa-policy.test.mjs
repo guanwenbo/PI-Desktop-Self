@@ -283,6 +283,69 @@ test("publish surfaces REVISION_CONFLICT with exit code 1", async () => {
   assert.match(harness.stderr(), /REVISION_CONFLICT/);
 });
 
+// Host RPC wire errors carry a numeric JSON-RPC `code` alongside the stable
+// string code in `errorCode` / `data.errorCode` (CR1-08).
+function hostRpcError(message, code, errorCodeValue) {
+  return Object.assign(new Error(message), {
+    code,
+    errorCode: errorCodeValue,
+    rpc: { code, message, data: { errorCode: errorCodeValue } },
+  });
+}
+
+test("optimize treats a numeric host NOT_FOUND (code 1007) as a fresh install and publishes revision 1", async () => {
+  const harness = makeDeps({
+    trajectories: [{ name: "t1", content: "plain trajectory" }],
+    rpc: async (method, params) => {
+      if (method === "moa_policy_get") {
+        throw hostRpcError("moa_policy_get: no active policy revision", 1007, "NOT_FOUND");
+      }
+      if (method === "moa_policy_publish") {
+        assert.equal(params.expectedRevision, 0);
+        return { revision: 1, contentHash: "h", status: "active" };
+      }
+      throw new Error(`unexpected ${method}`);
+    },
+  });
+  const code = await runMoaPolicy(["optimize", "--trajectories", "fixtures"], harness.deps);
+  assert.equal(code, 0);
+  assert.equal(harness.calls.length, 2);
+  const output = JSON.parse(harness.stdout());
+  assert.equal(output.edit.baseRevision, 0);
+  assert.equal(output.published.revision, 1);
+});
+
+test("publish resolves expectedRevision 0 when moa_policy_get fails with a numeric host NOT_FOUND", async () => {
+  const harness = makeDeps({
+    rpc: async (method, params) => {
+      if (method === "moa_policy_get") {
+        throw hostRpcError("moa_policy_get: no active policy revision", 1007, "NOT_FOUND");
+      }
+      if (method === "moa_policy_publish") {
+        assert.equal(params.expectedRevision, 0);
+        return { revision: 1, contentHash: "h", status: "active" };
+      }
+      throw new Error(`unexpected ${method}`);
+    },
+  });
+  const code = await runMoaPolicy(["publish", "--content", "first policy"], harness.deps);
+  assert.equal(code, 0);
+  assert.deepEqual(harness.calls.map((call) => call.method), ["moa_policy_get", "moa_policy_publish"]);
+});
+
+test("a numeric host error that is not NOT_FOUND still fails the command and reports its string code", async () => {
+  const harness = makeDeps({
+    trajectories: [{ name: "t1", content: "plain trajectory" }],
+    rpc: async () => {
+      throw hostRpcError("moa_policy_get: database failure", 1000, "DB_ERROR");
+    },
+  });
+  const code = await runMoaPolicy(["optimize", "--trajectories", "fixtures"], harness.deps);
+  assert.equal(code, 1);
+  assert.match(harness.stderr(), /DB_ERROR/);
+  assert.doesNotMatch(harness.stderr(), /^moa-policy: 1000:/);
+});
+
 test("argument validation fails with exit code 1 and does not call RPC", async () => {
   const missingTrajectories = makeDeps();
   assert.equal(await runMoaPolicy(["optimize", "--dry-run"], missingTrajectories.deps), 1);
