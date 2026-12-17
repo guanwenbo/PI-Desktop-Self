@@ -17,8 +17,15 @@ mod history_mutations;
 pub use history_mutations::{
     activate_message_revision_canonical, delete_message, retract_pending_prompt, running_turn,
 };
+// `session.setMoaGroup`'s backend; the RPC entry point is registered by the
+// RPC layer (T-21), so until then only the unit tests reach it.
+#[allow(dead_code)]
+mod moa_group;
 mod model_system;
 mod usage;
+// Consumed by the `session.setMoaGroup` RPC registered in T-21.
+#[allow(unused_imports)]
+pub use moa_group::{set_moa_group, MoaGroupUpdate, SetMoaGroupError, SetMoaGroupInput};
 pub use usage::{record_usage, session_usage_cost};
 
 pub const MODES: [&str; 4] = ["plan", "goal", "agent", "strategy"];
@@ -170,6 +177,12 @@ pub struct SessionSummary {
     /// session. Filled in by the list and single-summary reads.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub worktree: Option<crate::session_worktrees::lifecycle::WorktreeSummary>,
+    /// The MoA model group this session overrides (REQ-20261217-pi-moa-mode).
+    /// `null` follows `settings.moa.defaultGroupId`; only `strategy` sessions
+    /// use it. Serialized even when null so the renderer reads "follow the
+    /// default" instead of having to distinguish absent from null.
+    #[serde(default)]
+    pub moa_group_id: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1402,7 +1415,7 @@ const SUMMARY_SELECT: &str =
     "SELECT s.id, s.title, s.last_seq, p.path, s.model_id, s.provider_id, s.mode,
             s.thinking_level, s.permission_mode, s.updated_at, s.created_at,
             EXISTS (SELECT 1 FROM task_runs r WHERE r.session_id = s.id) AS scheduled_run,
-            s.fast_mode
+            s.fast_mode, s.moa_group_id
      FROM sessions s LEFT JOIN projects p ON p.id = s.project_id
      WHERE s.deleted_at IS NULL";
 
@@ -1423,6 +1436,8 @@ pub(crate) fn summary_from_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<Sess
         // alias keeps this mapper independent of any one query's column order.
         scheduled_run: row.get("scheduled_run")?,
         fast_mode: row.get("fast_mode")?,
+        // Read by name as well: the search query builds its own column list.
+        moa_group_id: row.get("moa_group_id")?,
         worktree: None,
     })
 }
@@ -1611,6 +1626,8 @@ pub fn create_session_with_mode_snapshot(
         scheduled_run: false,
         // A new or forked session starts without a worktree (ADR 0329).
         worktree: None,
+        // A new session follows the global default model group.
+        moa_group_id: None,
     })
 }
 
@@ -2034,6 +2051,9 @@ pub fn fork_session_through(
         scheduled_run: false,
         // A new or forked session starts without a worktree (ADR 0329).
         worktree: None,
+        // A fork continues with the parent's model group so the child answers
+        // with the same models; a group deleted later falls back to the default.
+        moa_group_id: source.summary.moa_group_id.clone(),
     };
     let messages = records.into_iter().map(record_to_ui).collect();
     Ok(ForkSessionResult::Created(Box::new(SessionDetail {
@@ -5610,6 +5630,7 @@ mod tests {
             scheduled_run: false,
             fast_mode: false,
             worktree: None,
+            moa_group_id: None,
             created_at: "2025-01-01T00:00:00Z".into(),
             updated_at: "2025-01-02T00:00:00Z".into(),
         };
@@ -5664,6 +5685,7 @@ mod tests {
             scheduled_run: false,
             fast_mode: false,
             worktree: None,
+            moa_group_id: None,
             created_at: "2025-01-01T00:00:00Z".into(),
             updated_at: "2025-01-01T00:00:00Z".into(),
         };
@@ -6923,6 +6945,7 @@ mod tests {
             scheduled_run: false,
             fast_mode: false,
             worktree: None,
+            moa_group_id: None,
             created_at: "2025-01-01T00:00:00Z".into(),
             updated_at: "2025-01-01T00:00:00Z".into(),
         };

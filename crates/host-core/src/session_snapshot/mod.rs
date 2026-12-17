@@ -53,6 +53,10 @@ pub(crate) struct IndexEntry {
     pub message_count: i64,
     pub updated_at: String,
     pub device_id: String,
+    /// The session's MoA model-group override when it was published; absent for
+    /// snapshots and sessions written before the field existed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub moa_group_id: Option<String>,
 }
 
 /// The remote index of published snapshots.
@@ -111,6 +115,10 @@ pub(crate) struct SessionSnapshot {
     pub session_id: String,
     pub title: String,
     pub message_count: i64,
+    /// The publishing session's MoA model-group override; absent reads as
+    /// "follow the local default" (a group id is device-local configuration).
+    #[serde(default)]
+    pub moa_group_id: Option<String>,
     pub summary_source: SummarySource,
     pub summary: String,
     pub tail: Vec<SnapshotMessage>,
@@ -135,6 +143,10 @@ pub(crate) struct RemoteSnapshot {
     pub session_id: String,
     pub title: String,
     pub message_count: i64,
+    /// The publishing device's MoA model-group override; absent means the
+    /// snapshot was published without one, or by a build that predates it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub moa_group_id: Option<String>,
     pub updated_at: String,
     pub device_id: String,
     pub imported: bool,
@@ -186,7 +198,9 @@ pub(crate) async fn publish(
             continue;
         };
         let unchanged = index.sessions.get(&summary.id).is_some_and(|entry| {
-            entry.message_count == snapshot.message_count && entry.title == snapshot.title
+            entry.message_count == snapshot.message_count
+                && entry.title == snapshot.title
+                && entry.moa_group_id == snapshot.moa_group_id
         });
         if unchanged {
             outcome.unchanged.push(summary.id.clone());
@@ -212,6 +226,7 @@ pub(crate) async fn publish(
                 message_count: snapshot.message_count,
                 updated_at: config_sync::now_ts(),
                 device_id: access.device_id.clone(),
+                moa_group_id: snapshot.moa_group_id.clone(),
             },
         );
         outcome.published.push(summary.id.clone());
@@ -254,6 +269,7 @@ pub(crate) async fn list(
             session_id,
             title: entry.title,
             message_count: entry.message_count,
+            moa_group_id: entry.moa_group_id,
             updated_at: entry.updated_at,
             device_id: entry.device_id,
         })
@@ -400,6 +416,7 @@ pub(crate) fn build(
         session_id: summary.id.clone(),
         title: summary.title.clone(),
         message_count: total as i64,
+        moa_group_id: summary.moa_group_id.clone(),
         summary_source,
         summary: summary_text,
         tail,
