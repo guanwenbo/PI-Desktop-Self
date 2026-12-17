@@ -4,6 +4,7 @@ mod config_sync_rpc;
 mod file_batches;
 mod gen_ui;
 mod market_browse_rpc;
+mod moa_rpc;
 mod modes_rpc;
 mod plugin_reviews_rpc;
 mod remote_tools;
@@ -39,6 +40,9 @@ mod plugin_reviews_rpc_tests;
 mod review_rpc_tests;
 #[cfg(test)]
 mod visualization_tests;
+
+#[cfg(test)]
+mod moa_rpc_tests;
 
 use std::io::{self, BufRead, BufReader as StdBufReader, Read, Write};
 use std::path::{Path, PathBuf};
@@ -2018,6 +2022,11 @@ async fn handle_request(
         return modes_rpc::handle(state, &tx, method, params).await;
     }
 
+    if method.starts_with("moa_") || method == "session.setMoaGroup" {
+        let st = state.lock().await;
+        return moa_rpc::handle(&st.db, method, params);
+    }
+
     match method {
         "visualizations.readFragment" => gen_ui::read_fragment(state, params).await,
         "tools.remoteComplete" | "tools.workspaceExecute" | "tools.workspaceAbort" => {
@@ -2570,6 +2579,10 @@ async fn handle_request(
             Ok(settings)
         }
         "settings.set" => {
+            // `settings.moa` is only writable through `moa_config_update`;
+            // the generic settings path silently drops the key.
+            let mut params = params;
+            moa_rpc::strip_moa_setting_key(&mut params);
             validate_settings_value(&params)?;
             let mut st = state.lock().await;
             let stored = st
