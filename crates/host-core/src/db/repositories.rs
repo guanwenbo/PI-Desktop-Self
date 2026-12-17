@@ -151,6 +151,7 @@ impl Database {
                 tx.execute_batch(super::MODE_RUNS_SCHEMA)?;
                 super::mode_run_elapsed_migration::initialize(&tx)?;
                 super::completion_report_migration::initialize(&tx)?;
+                super::moa_experience_migration::initialize(&tx)?;
                 tx.pragma_update(None, "user_version", SCHEMA_VERSION)?;
                 tx.commit()?;
             }
@@ -228,6 +229,7 @@ impl Database {
             32 => {}
             33 => {}
             34 => {}
+            35 => {}
             legacy @ 1..=6 => {
                 let _ = conn.execute_batch("PRAGMA wal_checkpoint(TRUNCATE);");
                 drop(conn);
@@ -322,6 +324,10 @@ impl Database {
         let version: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
         if version == 34 {
             super::workspace_remote_migration::migrate_v34_to_v35(&conn, path)?;
+        }
+        let version: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
+        if version == 35 {
+            migrate_v35_to_v36(&conn, path)?;
         }
         let db = Self { conn, data_dir };
         db.boot_maintenance()?;

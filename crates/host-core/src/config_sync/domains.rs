@@ -16,7 +16,7 @@ pub(crate) use capture_impl::{
     capture, global_instruction_path_for_sync, remove_instruction_file, write_instruction_file,
 };
 #[cfg(test)]
-pub(crate) use capture_impl::{capture_instructions, capture_memory};
+pub(crate) use capture_impl::{capture_application, capture_instructions, capture_memory};
 
 pub const DOMAIN_APPLICATION: &str = "application";
 pub const DOMAIN_PROVIDERS: &str = "providers";
@@ -846,5 +846,47 @@ mod tests {
         write_instruction_file(&path, &content).unwrap();
 
         assert_eq!(std::fs::read_to_string(&path).unwrap(), content);
+    }
+
+    /// MoA settings are owned by host-core `moa_config_update` (revision
+    /// compared, provider references validated). Porting them as portable
+    /// application fields would let another device delete local model groups
+    /// or push unvalidated `providerId` references, so `moa` must stay out of
+    /// the portable set while the legacy `strategyReference` keeps syncing.
+    #[test]
+    fn moa_settings_are_not_portable_application_fields() {
+        assert!(!PORTABLE_APPLICATION_FIELDS.contains(&"moa"));
+        assert!(PORTABLE_APPLICATION_FIELDS.contains(&"strategyReference"));
+        let application = adapter_for(DOMAIN_APPLICATION).expect("application adapter");
+        assert!(!application.exportable_fields.contains(&"moa"));
+    }
+
+    #[test]
+    fn capturing_application_settings_skips_moa_and_keeps_strategy_reference() {
+        let data_dir = tempfile::tempdir().unwrap();
+        let state = AppState::open(data_dir.path()).unwrap();
+        state
+            .db
+            .set_setting(
+                "app",
+                &json!({
+                    "theme": "light",
+                    "strategyReference": {"providerId": "p-1", "modelId": "m-1"},
+                    "moa": {
+                        "revision": 3,
+                        "modelGroups": [{"id": "g-1", "routes": [], "enabled": true}],
+                    },
+                }),
+            )
+            .unwrap();
+
+        let entity = capture_application(&state).unwrap();
+
+        assert_eq!(entity.payload["theme"], "light");
+        assert_eq!(entity.payload["strategyReference"]["modelId"], "m-1");
+        assert!(
+            entity.payload.get("moa").is_none(),
+            "moa must never enter a config-sync bundle"
+        );
     }
 }
