@@ -204,6 +204,7 @@ function createRuntime(
     strategyReference: RuntimeProviderConfig;
     strategyReferenceThinkingLevel: import("@pi-desktop/shared").ThinkingLevel;
     strategyConsultLog: string;
+    moa: import("./runtime.js").RuntimeMoaConfig;
     onEvent: (envelope: unknown) => void;
   }> = {},
 ) {
@@ -216,6 +217,7 @@ function createRuntime(
     strategyReference: overrides.strategyReference,
     strategyReferenceThinkingLevel: overrides.strategyReferenceThinkingLevel,
     strategyConsultLog: overrides.strategyConsultLog,
+    moa: overrides.moa,
     turnId: overrides.turnId,
     provider: overrides.provider ?? provider,
     commandShell: overrides.commandShell ?? commandShell,
@@ -15968,5 +15970,276 @@ describe("strategy mode consultation", () => {
     } finally {
       await runtime.dispose();
     }
+  });
+});
+
+describe("strategy mode MoA integration (T-17)", () => {
+  const reference: RuntimeProviderConfig = {
+    id: "reference",
+    name: "Reference",
+    modelId: "reference-model",
+    apiKey: "key",
+    authKind: "none",
+    supportsReasoning: false,
+    supportedThinkingLevels: ["off"],
+  };
+
+  function moaRuntimeConfig(
+    overrides: Partial<import("./runtime.js").RuntimeMoaConfig> = {},
+  ): import("./runtime.js").RuntimeMoaConfig {
+    return {
+      group: {
+        id: "group-1",
+        name: "Test group",
+        routes: [
+          { id: "primary", providerId: provider.id, modelId: provider.modelId },
+          { id: "ref-a", providerId: "reference", modelId: "reference-model" },
+        ],
+      },
+      providers: {
+        primary: provider,
+        "ref-a": reference,
+      },
+      revision: 1,
+      ...overrides,
+    };
+  }
+
+  function moaOk(text: string) {
+    return {
+      status: "ok" as const,
+      text,
+      usage: { inputTokens: 10, outputTokens: 5, totalTokens: 15 },
+      usageUnknown: false,
+      attempts: 1,
+      latencyMs: 5,
+    };
+  }
+
+  function moaHost() {
+    const calls: Array<{ method: string; params: unknown }> = [];
+    const host = {
+      call: vi.fn(async (method: string, params?: unknown) => {
+        calls.push({ method, params });
+        if (method === "project.instructions.resolve") return { entries: [] };
+        if (method === "tools.execute") return { ok: true, content: "A" };
+        if (method === "moa_experience_record") return { inserted: true };
+        if (method === "moa_experience_finalize") return { finalized: true };
+        if (method === "moa_policy_get") return null;
+        return undefined;
+      }),
+    };
+    return { host, calls };
+  }
+
+  function scriptedModel(
+    runtime: DesktopAgentRuntime,
+    requests: AgentMessage[][],
+    options: { firstText?: string; finalText?: string } = {},
+  ) {
+    const firstText = options.firstText ?? "I want a second opinion [[second-opinion]]";
+    const finalText = options.finalText ?? "Done.";
+    (runtime as any).models = {
+      streamSimple: (_model: unknown, context: { messages: AgentMessage[] }) => {
+        requests.push([...context.messages]);
+        const first = requests.length === 1;
+        const message = assistantMessage({
+          content: first
+            ? [
+                { type: "text", text: firstText },
+                { type: "toolCall", id: "c1", name: "Read", arguments: { path: "a.txt" } },
+              ]
+            : [{ type: "text", text: finalText }],
+          stopReason: first ? "toolUse" : "stop",
+        }) as AssistantMessage;
+        const stream = createAssistantMessageEventStream();
+        queueMicrotask(() => {
+          stream.push({ type: "start", partial: message });
+          stream.push({ type: "done", reason: first ? "toolUse" : "stop", message });
+          stream.end(message);
+        });
+        return stream;
+      },
+    };
+  }
+
+  function stubMoaCalls(runtime: DesktopAgentRuntime, proposal = "Try approach A") {
+    const referenceCalls = vi.fn(async () => moaOk(proposal));
+    const decisionCalls = vi.fn(async () =>
+      moaOk(
+        JSON.stringify({
+          scores: [{ routeId: "ref-a", executionScore: 0.9, proposalScore: 0.9 }],
+        }),
+      ),
+    );
+    (runtime as any).callMoaReferenceFn = referenceCalls;
+    (runtime as any).callMoaDecisionFn = decisionCalls;
+    return { referenceCalls, decisionCalls };
+  }
+
+  async function flush(): Promise<void> {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
+
+  it("includes the moa config in firstMismatch", () => {
+    const base = {
+      mode: "strategy" as Mode,
+      provider,
+      thinkingLevel: "medium" as SessionThinkingLevel,
+      commandShell,
+    };
+    const plain = createRuntime({ mode: "strategy" });
+    expect(plain.firstMismatch({ ...base, moa: moaRuntimeConfig() })).toBe("moa");
+    const withMoa = createRuntime({ mode: "strategy", moa: moaRuntimeConfig() });
+    expect(withMoa.firstMismatch({ ...base, moa: moaRuntimeConfig() })).toBeNull();
+    expect(
+      withMoa.firstMismatch({ ...base, moa: moaRuntimeConfig({ revision: 2 }) }),
+    ).toBe("moa");
+  });
+
+  it("builds the MoA session at the strategy request boundary, counts rounds and injects request-only", async () => {
+    const { host, calls } = moaHost();
+    const runtime = createRuntime({
+      host,
+      mode: "strategy",
+      strategyReference: reference,
+      moa: moaRuntimeConfig(),
+    });
+    const requests: AgentMessage[][] = [];
+    scriptedModel(runtime, requests);
+    const { referenceCalls, decisionCalls } = stubMoaCalls(runtime);
+    try {
+      await runtime.prompt("go", "u-moa", "t-moa");
+      await flush();
+      const session = (runtime as any).moaSession;
+      expect(session).toBeDefined();
+      expect(session.enabled).toBe(true);
+      expect(session.currentRound).toBe(1);
+      // The legacy heuristic bridge is not built when MoA is configured.
+      expect((runtime as any).strategyConsult).toBeUndefined();
+      expect(referenceCalls).toHaveBeenCalledTimes(1);
+      expect(decisionCalls).toHaveBeenCalledTimes(1);
+      const injected = (messages: AgentMessage[]) =>
+        messages.some(
+          (message: any) =>
+            message.role === "user" &&
+            typeof message.content?.[0]?.text === "string" &&
+            message.content[0].text.includes("Try approach A") &&
+            message.content[0].text.includes("[MoA#1]"),
+        );
+      expect(injected(requests[0] ?? [])).toBe(false);
+      expect(injected(requests[1] ?? [])).toBe(true);
+      // Request-only: the injection never enters the transcript.
+      const transcript = JSON.stringify((runtime as any).agent.state.messages);
+      expect(transcript).not.toContain("Try approach A");
+      expect(transcript).not.toContain("Candidate approaches from MoA");
+      const recorded = calls.find((call) => call.method === "moa_experience_record");
+      expect(recorded?.params).toMatchObject({ injected: true, round: 1, triggerSource: "main_requested" });
+    } finally {
+      await runtime.dispose();
+    }
+  });
+
+  it("keeps Agent / Plan / Goal zero-difference even when moa is configured", async () => {
+    for (const mode of ["agent", "plan", "goal"] as const) {
+      const runOnce = async (withMoa: boolean) => {
+        const { host, calls } = moaHost();
+        const runtime = createRuntime({
+          host,
+          mode,
+          ...(withMoa ? { moa: moaRuntimeConfig() } : {}),
+        });
+        const requests: AgentMessage[][] = [];
+        scriptedModel(runtime, requests, { firstText: "checking [[second-opinion]]", finalText: "Done." });
+        stubMoaCalls(runtime);
+        try {
+          await runtime.prompt("go", "u-zero", "t-zero");
+          await flush();
+          expect((runtime as any).moaSession).toBeUndefined();
+          expect((runtime as any).strategyConsult).toBeUndefined();
+          expect(calls.some((call) => call.method.startsWith("moa_"))).toBe(false);
+          return requests;
+        } finally {
+          await runtime.dispose();
+        }
+      };
+      const plain = await runOnce(false);
+      const configured = await runOnce(true);
+      // Compare request payloads, ignoring per-run timestamps/operation ids.
+      const normalize = (messages: AgentMessage[][]) =>
+        messages.map((turn) =>
+          turn.map((message: any) => ({
+            role: message.role,
+            content: JSON.stringify(message.content ?? null),
+            details: message.details ?? null,
+            toolCallId: message.toolCallId ?? null,
+          })),
+        );
+      expect(normalize(configured)).toEqual(normalize(plain));
+    }
+  });
+
+  it("observes adoption from the assistant message after injection and finalizes on task end", async () => {
+    const { host, calls } = moaHost();
+    const runtime = createRuntime({ host, mode: "strategy", moa: moaRuntimeConfig() });
+    const requests: AgentMessage[][] = [];
+    scriptedModel(runtime, requests, {
+      firstText: "I want a second opinion [[second-opinion]]",
+      finalText: "Adopting [MoA#1] as the next step.",
+    });
+    stubMoaCalls(runtime);
+    try {
+      await runtime.prompt("go", "u-adopt", "t-adopt");
+      await flush();
+      const finalized = calls
+        .filter((call) => call.method === "moa_experience_finalize")
+        .map((call) => call.params as Record<string, unknown>);
+      expect(finalized.some((params) => params.adopted === true)).toBe(true);
+      expect(finalized.some((params) => params.outcome === "success")).toBe(true);
+    } finally {
+      await runtime.dispose();
+    }
+  });
+
+  it("destroys the bridge and finalizes on a mode switch away from strategy", async () => {
+    const { host } = moaHost();
+    const runtime = createRuntime({ host, mode: "strategy", moa: moaRuntimeConfig() });
+    const requests: AgentMessage[][] = [];
+    scriptedModel(runtime, requests);
+    stubMoaCalls(runtime);
+    await runtime.prompt("go", "u-switch", "t-switch");
+    const session = (runtime as any).moaSession;
+    const bridge = session.currentBridge;
+    expect(bridge).not.toBeNull();
+    const finalizeSpy = vi.spyOn(session, "finalizeTaskOutcome");
+    runtime.setMode("plan");
+    expect(bridge.disposed).toBe(true);
+    expect(session.enabled).toBe(false);
+    expect(session.currentBridge).toBeNull();
+    expect(finalizeSpy).toHaveBeenCalledWith("abandoned");
+    // Switching back to strategy rebuilds a fresh bridge.
+    runtime.setMode("strategy");
+    expect(session.enabled).toBe(true);
+    expect(session.currentBridge).not.toBeNull();
+    expect(session.currentBridge).not.toBe(bridge);
+    await runtime.dispose();
+  });
+
+  it("finalizes the task outcome and disposes the MoA session on runtime dispose", async () => {
+    const { host } = moaHost();
+    const runtime = createRuntime({ host, mode: "strategy", moa: moaRuntimeConfig() });
+    const requests: AgentMessage[][] = [];
+    scriptedModel(runtime, requests);
+    stubMoaCalls(runtime);
+    await runtime.prompt("go", "u-dispose", "t-dispose");
+    const session = (runtime as any).moaSession;
+    const bridge = session.currentBridge;
+    const finalizeSpy = vi.spyOn(session, "finalizeTaskOutcome");
+    await runtime.dispose();
+    expect(finalizeSpy).toHaveBeenCalledWith("abandoned");
+    expect(session.isDisposed).toBe(true);
+    expect(bridge.disposed).toBe(true);
+    expect(session.currentBridge).toBeNull();
   });
 });

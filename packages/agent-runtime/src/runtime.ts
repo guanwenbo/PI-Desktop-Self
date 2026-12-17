@@ -108,6 +108,13 @@ import type {
   Mode,
   ModeDefinition,
   ModeTurnContext,
+  MoaDecisionModel,
+  MoaInjection,
+  MoaModelGroup,
+  MoaPolicySnapshot,
+  MoaReferenceLimits,
+  MoaThresholds,
+  MoaVerifierConfig,
   MessageAttachment,
   SessionMessageOrigin,
   PlanExecution,
@@ -281,6 +288,7 @@ import {
   clampThinkingLevel,
   omitThinkingModel,
   requestThinkingLevel,
+  type ThinkingCapabilitySet,
 } from "./thinking-level.js";
 import {
   alignRetainedReasoningIdentity,
@@ -305,7 +313,29 @@ import {
   withOpenCodeSessionHeaders,
 } from "./opencode-session-headers.js";
 import { withFastModeOptions } from "./fast-mode.js";
-import { ConsultBridge, consultationMessage, sharedConsultTelemetry } from "./consult-runtime.js";
+import {
+  ConsultBridge,
+  callMoaDecision,
+  callMoaReference,
+  consultationMessage,
+  sharedConsultTelemetry,
+  type MoaCallOutcome,
+  type MoaCallOptions,
+  type MoaUsageEvent,
+} from "./consult-runtime.js";
+import { createMoaConsultSession, type MoaConsultSession } from "./consult-session.js";
+import type { MoaExperienceRpc, MoaTaskOutcome } from "./moa/experience.js";
+import {
+  resolveMoaDecisionModel,
+  resolveMoaGroup,
+  type MoaResolvedDecisionModel,
+  type MoaResolvedGroup,
+  type MoaResolvedRoute,
+  type MoaRouteCapabilityLookup,
+} from "./moa/model-group.js";
+import type { MoaDecisionCaller, MoaReferenceCaller } from "./moa/orchestrator.js";
+import { createMoaPolicyProvider } from "./moa/policy.js";
+import { MoaTelemetryWriter } from "./moa/telemetry.js";
 import { completeOneShot } from "./one-shot-complete.js";
 import { withSessionAffinityOptions } from "./session-affinity.js";
 import { withCompactionRequestHeaders } from "./compaction-request.js";
@@ -1146,6 +1176,77 @@ export type PluginToolDef = {
   planSafeActions?: readonly string[];
 };
 
+/**
+ * Resolved MoA configuration for one session (REQ-20261217-pi-moa-mode, T-17 /
+ * design 6.1.1). The launcher resolves the selected model group and every
+ * route's provider binding (credentials, endpoints, capabilities) and passes
+ * them through the sidecar launch params; the runtime never reads settings.
+ *
+ * Only the builtin `strategy` mode builds an MoA bridge from it. Agent / Plan /
+ * Goal runs ignore the field entirely and stay byte-identical.
+ */
+export type RuntimeMoaConfig = {
+  /** Selected model group; its first enabled route is the primary model. */
+  group: MoaModelGroup;
+  /** Resolved provider binding per route id (primary + reference routes). */
+  providers: Record<string, RuntimeProviderConfig>;
+  /** Decision model; absent means `{ mode: "follow-primary" }`. */
+  decisionModel?: MoaDecisionModel;
+  /** Provider binding for an explicit decision model. */
+  decisionProvider?: RuntimeProviderConfig;
+  thresholds?: MoaThresholds;
+  verifier?: MoaVerifierConfig;
+  referenceLimits?: MoaReferenceLimits;
+  /** Optimistic-lock revision of the persisted `settings.moa` blob. */
+  revision: number;
+};
+
+/** Telemetry writers are shared per log path so `eventSeq` stays monotonic. */
+const sharedMoaTelemetryWriters = new Map<string, MoaTelemetryWriter>();
+
+function sharedMoaTelemetryWriter(path: string): MoaTelemetryWriter {
+  let writer = sharedMoaTelemetryWriters.get(path);
+  if (!writer) {
+    writer = new MoaTelemetryWriter(path);
+    sharedMoaTelemetryWriters.set(path, writer);
+  }
+  return writer;
+}
+
+/** Outcome returned when a reference route has no resolved provider. */
+function moaUnavailableOutcome(): MoaCallOutcome {
+  return {
+    status: "failed",
+    errorCode: "MODEL_NOT_CONFIGURED",
+    errorMessage: "MoA route provider is not configured",
+    usageUnknown: true,
+    attempts: 0,
+    latencyMs: 0,
+  };
+}
+
+/**
+ * Request-only user message carrying the ranked MoA candidate block. It is
+ * appended to the next request's context copy and never persisted or added to
+ * the transcript.
+ */
+function moaInjectionMessage(injection: MoaInjection): {
+  role: "user";
+  content: { type: "text"; text: string }[];
+  timestamp: number;
+} {
+  return {
+    role: "user",
+    content: [
+      {
+        type: "text",
+        text: `Candidate approaches from MoA reference models (use or reject them; cite [MoA#n] when you adopt one):\n${injection.text.trim()}`,
+      },
+    ],
+    timestamp: Date.now(),
+  };
+}
+
 export type AgentRuntimeOptions = {
   host: RuntimeHost;
   sessionId: string;
@@ -1179,6 +1280,8 @@ export type AgentRuntimeOptions = {
   strategyReferenceThinkingLevel?: ThinkingLevel;
   /** JSONL path for strategy-mode consultation telemetry. */
   strategyConsultLog?: string;
+  /** Resolved MoA configuration for the `strategy` mode (T-17). */
+  moa?: RuntimeMoaConfig;
   /**
    * Whether the `Computer` tool is offered at all (ADR 0342). Resolved by
    * Electron main from settings, so a disabled feature is absent from the
@@ -1285,6 +1388,8 @@ export type RuntimeMatchConfig = {
   strategyReference?: RuntimeProviderConfig;
   strategyReferenceThinkingLevel?: ThinkingLevel;
   strategyConsultLog?: string;
+  /** Resolved MoA configuration for the `strategy` mode (T-17). */
+  moa?: RuntimeMoaConfig;
   computerUseEnabled?: boolean;
   pluginTools?: PluginToolDef[];
   pluginSkills?: PluginSkillDef[];
@@ -2154,6 +2259,18 @@ export class DesktopAgentRuntime {
   private strategyReferenceThinkingLevel: ThinkingLevel = "off";
   private strategyConsultLog?: string;
   private strategyConsult?: ConsultBridge;
+  private moaConfig?: RuntimeMoaConfig;
+  /** Built lazily at the first `strategy` request boundary; null otherwise. */
+  private moaSession?: MoaConsultSession;
+  /** Seams for the paid MoA calls; tests replace them at the edge. */
+  private callMoaReferenceFn: typeof callMoaReference = callMoaReference;
+  private callMoaDecisionFn: typeof callMoaDecision = callMoaDecision;
+  /** Current task goal and bounded recent activity for MoA prompts. */
+  private moaGoal = "";
+  private moaRecentActions: string[] = [];
+  private moaToolFeedback: string[] = [];
+  /** `[[second-opinion]]` seen before the session was built at a boundary. */
+  private moaPendingMarker = false;
   /** Seam for the paid one-shot reference call; tests replace it at the edge. */
   private completeReference: typeof completeOneShot = completeOneShot;
   private computerUseEnabled = false;
@@ -2277,6 +2394,7 @@ export class DesktopAgentRuntime {
     this.strategyReference = opts.strategyReference;
     this.strategyReferenceThinkingLevel = parseThinkingLevel(opts.strategyReferenceThinkingLevel);
     this.strategyConsultLog = opts.strategyConsultLog;
+    this.moaConfig = opts.moa;
     this.computerUseEnabled = opts.computerUseEnabled === true;
     this.host = opts.host;
     this.batchPlanner = new BatchPlanner(this.host, this.sessionId);
@@ -2650,8 +2768,17 @@ Do not invent objections or turn speculative risks into blockers. Stop when the 
     }
     // A mode transition ends the consultation scope: strategy advice must
     // never leak into a later Plan/Agent/Goal turn, and a new Strategy turn
-    // starts with a fresh tracker.
+    // starts with a fresh tracker. The MoA session finalizes its task outcome
+    // and destroys its bridge when leaving strategy.
     this.strategyConsult = undefined;
+    this.moaPendingMarker = false;
+    if (this.moaSession && !this.moaSession.isDisposed) {
+      try {
+        this.moaSession.setMode(mode);
+      } catch {
+        // Mode teardown must never fail the switch.
+      }
+    }
     this.activeDeferredToolNames.clear();
     this.rebuildToolCatalog();
     this.restoreDeferredToolsFromContext();
@@ -3016,6 +3143,7 @@ Do not invent objections or turn speculative risks into blockers. Stop when the 
       ["strategyReference", safeJson(this.strategyReference ?? null) === safeJson(config.strategyReference ?? null)],
       ["strategyReferenceThinkingLevel", this.strategyReferenceThinkingLevel === parseThinkingLevel(config.strategyReferenceThinkingLevel)],
       ["strategyConsultLog", (this.strategyConsultLog ?? "") === (config.strategyConsultLog ?? "")],
+      ["moa", safeJson(this.moaConfig ?? null) === safeJson(config.moa ?? null)],
       // Turning computer use on or off changes the tool list, so the runtime
       // is retired rather than left advertising a stale set.
       ["computerUseEnabled", this.computerUseEnabled === (config.computerUseEnabled === true)],
@@ -7967,6 +8095,11 @@ Do not invent objections or turn speculative risks into blockers. Stop when the 
    * Strategy mode only: ask the policy at the request boundary and append the
    * kept advice as a request-only user message. Every other mode returns the
    * update untouched, so Agent/Plan/Goal requests stay byte-identical.
+   *
+   * With a resolved MoA configuration the boundary runs the MoA session
+   * (round += 1, verifier / main-requested consultation, ranked candidates);
+   * the legacy heuristic bridge only remains for strategy sessions that were
+   * launched with a bare `strategyReference` and no `moa` config.
    */
   private async withStrategyAdvice(
     update: AgentLoopTurnUpdate,
@@ -7974,8 +8107,10 @@ Do not invent objections or turn speculative risks into blockers. Stop when the 
   ): Promise<AgentLoopTurnUpdate> {
     if (signal?.aborted) return update;
     if (this.mode !== "strategy") return update;
+    if (!update.context) return update;
+    if (this.moaConfig) return this.withMoaAdvice(update, signal);
     const bridge = this.strategyConsult;
-    if (!bridge || !update.context) return update;
+    if (!bridge) return update;
     const budget = this.contextBudget(update.context.messages);
     const spent = budget.hardLimit > 0 ? Math.min(1, budget.tokens / budget.hardLimit) : 0;
     const advice = await bridge.maybeConsult(spent, signal);
@@ -7985,6 +8120,234 @@ Do not invent objections or turn speculative risks into blockers. Stop when the 
     if (this.mode !== "strategy" || this.strategyConsult !== bridge) return update;
     const message = consultationMessage(advice) as unknown as AgentMessage;
     return { ...update, context: { ...update.context, messages: [...update.context.messages, message] } };
+  }
+
+  /**
+   * MoA request boundary (strategy mode only). Builds the session lazily on the
+   * first boundary, counts `round += 1`, and appends the ranked candidate block
+   * to the next request's context copy only (request-only, never persisted).
+   */
+  private async withMoaAdvice(
+    update: AgentLoopTurnUpdate,
+    signal?: AbortSignal,
+  ): Promise<AgentLoopTurnUpdate> {
+    const session = this.ensureMoaSession();
+    if (!session || !update.context) return update;
+    let outcome: Awaited<ReturnType<MoaConsultSession["prepareNextTurn"]>>;
+    try {
+      outcome = await session.prepareNextTurn({
+        goal: this.moaGoal,
+        recentActivity: this.moaRecentActivity(),
+        recentActions: [...this.moaRecentActions],
+        toolFeedback: [...this.moaToolFeedback],
+        ...(signal ? { signal } : {}),
+      });
+    } catch {
+      // MoA is advisory: a failing boundary never breaks the main loop.
+      return update;
+    }
+    if (!outcome.injection || signal?.aborted) return update;
+    // A slow consultation can outlive a mode switch or session teardown.
+    if (this.disposed || this.mode !== "strategy" || this.moaSession !== session) return update;
+    const message = moaInjectionMessage(outcome.injection) as unknown as AgentMessage;
+    return { ...update, context: { ...update.context, messages: [...update.context.messages, message] } };
+  }
+
+  /** Build (once) the strategy-mode MoA session; null when config is unusable. */
+  private ensureMoaSession(): MoaConsultSession | null {
+    if (this.disposed || this.mode !== "strategy" || !this.moaConfig) return null;
+    if (this.moaSession) {
+      if (this.moaSession.isDisposed) return null;
+      if (this.moaSession.mode !== "strategy") this.moaSession.setMode("strategy");
+      return this.moaSession;
+    }
+    this.moaSession = this.buildMoaSession() ?? undefined;
+    if (this.moaSession && this.moaPendingMarker) {
+      this.moaPendingMarker = false;
+      this.moaSession.requestConsultation();
+    }
+    return this.moaSession ?? null;
+  }
+
+  private buildMoaSession(): MoaConsultSession | null {
+    const config = this.moaConfig;
+    if (!config) return null;
+    const providers = config.providers ?? {};
+    const capabilityFor: MoaRouteCapabilityLookup = (route) =>
+      this.moaRouteCapabilities(route, providers);
+    const resolvedGroup = resolveMoaGroup(config.group, capabilityFor);
+    if (!resolvedGroup.ok) {
+      this.warnMoa(`moa model group is unusable (${resolvedGroup.error})`);
+      return null;
+    }
+    const group: MoaResolvedGroup = resolvedGroup.group;
+    const resolvedDecision = resolveMoaDecisionModel(config.decisionModel, group, capabilityFor);
+    if (!resolvedDecision.ok) {
+      this.warnMoa(`moa decision model is unusable (${resolvedDecision.error})`);
+      return null;
+    }
+    const decisionModel: MoaResolvedDecisionModel = resolvedDecision.decision;
+    const primaryProvider = this.moaProviderForRoute(group.primary, providers);
+    if (!primaryProvider) {
+      // Without a usable primary route the session runs as a plain Agent.
+      this.warnMoa("moa primary route has no provider binding");
+      return null;
+    }
+    const decisionProvider = this.moaDecisionProvider(decisionModel, providers, primaryProvider);
+    if (!decisionProvider) {
+      this.warnMoa("moa decision model has no provider binding");
+      return null;
+    }
+    const telemetry = this.strategyConsultLog
+      ? sharedMoaTelemetryWriter(this.strategyConsultLog)
+      : undefined;
+    const policy = createMoaPolicyProvider({
+      read: async ({ policyKey }) => {
+        const snapshot = await this.host.call<MoaPolicySnapshot | null>("moa_policy_get", {
+          policyKey,
+        });
+        return snapshot ?? null;
+      },
+      onWarn: (message) => this.warnMoa(message),
+    });
+    const experienceRpc: MoaExperienceRpc = {
+      record: (input) => this.host.call("moa_experience_record", input),
+      finalize: (input) => this.host.call("moa_experience_finalize", input),
+    };
+    const callReference: MoaReferenceCaller = (route, input, options) => {
+      const provider = this.moaProviderForRoute(route, providers);
+      if (!provider) return Promise.resolve(moaUnavailableOutcome());
+      return this.callMoaReferenceFn(
+        { provider, thinkingLevel: route.thinkingLevel },
+        input,
+        this.moaCallOptions(options),
+      );
+    };
+    const callDecision: MoaDecisionCaller = (decision, input, options) =>
+      this.callMoaDecisionFn(
+        {
+          provider: this.moaDecisionProvider(decision, providers, decisionProvider),
+          thinkingLevel: decision.thinkingLevel,
+        },
+        input,
+        this.moaCallOptions(options),
+      );
+    return createMoaConsultSession({
+      mode: this.mode,
+      sessionId: this.sessionId,
+      group,
+      decisionModel,
+      callReference,
+      callDecision,
+      ...(telemetry ? { telemetry } : {}),
+      policy,
+      experienceRpc,
+      ...(config.thresholds ? { thresholds: config.thresholds } : {}),
+      ...(config.referenceLimits ? { limits: config.referenceLimits } : {}),
+      ...(config.verifier?.interval !== undefined
+        ? { verifierInterval: config.verifier.interval }
+        : {}),
+      onWarn: (message) => this.warnMoa(message),
+    });
+  }
+
+  private moaRouteCapabilities(
+    route: { id?: string; providerId: string; modelId: string },
+    providers: Record<string, RuntimeProviderConfig>,
+  ): ThinkingCapabilitySet | undefined {
+    const direct = route.id !== undefined ? providers[route.id] : undefined;
+    const provider =
+      direct ??
+      Object.values(providers).find(
+        (candidate) =>
+          candidate.id === route.providerId && candidate.modelId === route.modelId,
+      );
+    if (!provider) return undefined;
+    return {
+      supportsReasoning: provider.supportsReasoning === true,
+      supportedThinkingLevels: provider.supportedThinkingLevels ?? ["off"],
+    };
+  }
+
+  private moaProviderForRoute(
+    route: Pick<MoaResolvedRoute, "id" | "providerId" | "modelId">,
+    providers: Record<string, RuntimeProviderConfig>,
+  ): RuntimeProviderConfig | undefined {
+    const direct = providers[route.id];
+    if (direct) return direct;
+    return Object.values(providers).find(
+      (candidate) => candidate.id === route.providerId && candidate.modelId === route.modelId,
+    );
+  }
+
+  private moaDecisionProvider(
+    decision: MoaResolvedDecisionModel,
+    providers: Record<string, RuntimeProviderConfig>,
+    primaryProvider: RuntimeProviderConfig,
+  ): RuntimeProviderConfig {
+    const explicit = this.moaConfig?.decisionProvider;
+    if (
+      explicit &&
+      explicit.id === decision.providerId &&
+      explicit.modelId === decision.modelId
+    ) {
+      return explicit;
+    }
+    const fromRoutes = Object.values(providers).find(
+      (candidate) =>
+        candidate.id === decision.providerId && candidate.modelId === decision.modelId,
+    );
+    return fromRoutes ?? primaryProvider;
+  }
+
+  private moaCallOptions(options: MoaCallOptions): MoaCallOptions {
+    const previous = options.onUsage;
+    return {
+      ...options,
+      sessionId: options.sessionId ?? this.sessionId,
+      onUsage: (event) => {
+        previous?.(event);
+        this.emitMoaUsage(event);
+      },
+    };
+  }
+
+  private emitMoaUsage(event: MoaUsageEvent): void {
+    const usageTurnId = this.turnId;
+    // `source` tags MoA spend (`moa.reference` / `moa.decision`) while the
+    // standard usage shape keeps the session ledger counting it (AC-09).
+    this.emit(
+      { type: "usage", usage: event.usage, source: event.source } as unknown as AgentEventEnvelope["event"],
+      usageTurnId,
+    );
+  }
+
+  private moaRecentActivity(): string {
+    const lines = [
+      ...this.moaRecentActions.slice(-10).map((action) => `- action: ${action}`),
+      ...this.moaToolFeedback.slice(-5).map((feedback) => `- feedback: ${feedback}`),
+    ];
+    const text = lines.join("\n");
+    return text.length > 4000 ? `${text.slice(0, 4000)}…` : text;
+  }
+
+  private warnMoa(message: string): void {
+    // MoA is advisory; surface problems as diagnostics, never as turn errors.
+    console.warn(`[moa] ${message}`);
+  }
+
+  /**
+   * Task terminal state / mode switch / dispose: converge pending MoA
+   * consultations and run the missed scan. Never throws into the runtime.
+   */
+  private finalizeMoaTask(outcome: MoaTaskOutcome): void {
+    const session = this.moaSession;
+    if (!session || session.isDisposed) return;
+    try {
+      session.finalizeTaskOutcome(outcome);
+    } catch {
+      // Experience reporting must never fail a turn.
+    }
   }
 
   private async requestStrategyReference(
@@ -9355,6 +9718,23 @@ Do not invent objections or turn speculative risks into blockers. Stop when the 
           const nextThinking = content.hasThinking
             ? content.thinking
             : this.currentAssistant.thinking ?? "";
+          // Assistant message completed: MoA consumes a `[[second-opinion]]`
+          // marker for the next request boundary and judges adoption for any
+          // injected consultation exactly once. Failed/aborted replies never
+          // count as adoption or spend the marker.
+          if (!failed && !aborted) {
+            if (this.moaSession && !this.moaSession.isDisposed) {
+              try {
+                this.moaSession.observeAssistantMessage(nextText);
+              } catch {
+                // Observation must never break the main loop.
+              }
+            } else if (this.mode === "strategy" && this.moaConfig && SECOND_OPINION_MARKER.test(nextText)) {
+              // The bridge is built lazily at the next request boundary; hold
+              // the explicit request until then.
+              this.moaPendingMarker = true;
+            }
+          }
           // `nextText` may include text retained in a reused assistant bubble
           // from an earlier recovery attempt. Recovery classification must
           // inspect only the response that just ended, or a silent retry after
@@ -9692,6 +10072,23 @@ Do not invent objections or turn speculative risks into blockers. Stop when the 
             event.isError === true ? strategyFailureSummary(event.result) : undefined,
             activeTool ? strategyActionKey(activeTool.toolName, activeTool.args) : undefined,
           );
+          if (this.mode === "strategy" && this.moaConfig) {
+            // Bounded recent-activity digest for the MoA verifier and reference
+            // prompts. Never persisted and never part of the transcript.
+            const action = activeTool
+              ? strategyActionKey(activeTool.toolName, activeTool.args)
+              : event.toolName;
+            this.moaRecentActions.push(
+              action.length > 200 ? `${action.slice(0, 200)}…` : action,
+            );
+            if (this.moaRecentActions.length > 20) this.moaRecentActions.shift();
+            const summary = strategyFailureSummary(event.result) ?? "";
+            const feedback = `${event.isError === true ? "error" : "ok"}: ${summary}`;
+            this.moaToolFeedback.push(
+              feedback.length > 300 ? `${feedback.slice(0, 300)}…` : feedback,
+            );
+            if (this.moaToolFeedback.length > 10) this.moaToolFeedback.shift();
+          }
           const endedAt = Date.now();
           if (
             this.activeToolCalls.size === 0 &&
@@ -10044,8 +10441,16 @@ Do not invent objections or turn speculative risks into blockers. Stop when the 
     this.assertNotRunning();
     const turnId = durableTurnId?.trim() || randomUUID();
     return this.trackTurnOperation(turnId, async () => {
-      try { return await this.promptTurn(input, userMessageId, turnId); }
-      finally {
+      try {
+        const result = await this.promptTurn(input, userMessageId, turnId);
+        this.finalizeMoaTask(
+          this.runCancelled ? "abandoned" : this.turnHadError ? "failure" : "success",
+        );
+        return result;
+      } catch (error) {
+        this.finalizeMoaTask(this.runCancelled ? "abandoned" : "failure");
+        throw error;
+      } finally {
         // The run claim belongs to this turn only.
         this.modeState.endTurn();
         await this.batchPlanner.drain();
@@ -10066,7 +10471,7 @@ Do not invent objections or turn speculative risks into blockers. Stop when the 
     const nextTurnId = durableTurnId;
     this.turnId = nextTurnId;
     this.strategyConsult =
-      this.mode === "strategy" && this.strategyReference
+      this.mode === "strategy" && this.strategyReference && !this.moaConfig
         ? new ConsultBridge({
             sessionId: this.sessionId,
             turnId: nextTurnId,
@@ -10074,6 +10479,13 @@ Do not invent objections or turn speculative risks into blockers. Stop when the 
             requestReference: (prompt, signal) => this.requestStrategyReference(prompt, signal),
           })
         : undefined;
+    // MoA task scope: the goal and bounded recent activity feed the verifier
+    // and reference prompts. Only strategy sessions with MoA configured track it.
+    if (this.mode === "strategy" && this.moaConfig) {
+      this.moaGoal = typeof modelInput === "string" ? modelInput : promptText(modelInput);
+      this.moaRecentActions = [];
+      this.moaToolFeedback = [];
+    }
     this.acceptingSteering = true;
     this.gracefulStopRequested = false;
     this.runCancelled = false;
@@ -10364,6 +10776,13 @@ Do not invent objections or turn speculative risks into blockers. Stop when the 
     this.acceptingSteering = false;
     this.gracefulStopRequested = false;
     this.runCancelled = true;
+    // Stop cancels in-flight MoA reference/decision calls and drops any
+    // pending injection; round/seq stay monotonic for the session.
+    try {
+      this.moaSession?.stop();
+    } catch {
+      // Stop must never fail the turn.
+    }
     this.steeringWaitAbort?.abort();
     this.extensionRunner?.cancelPending();
     this.resolvePendingAskTools();
@@ -10529,6 +10948,16 @@ Do not invent objections or turn speculative risks into blockers. Stop when the 
     this.agent.abort();
     this.providerRetryAbort?.abort();
     this.cleanupActiveToolProgress();
+    // Session teardown: converge pending MoA consultations (abandoned) and
+    // destroy the bridge before any provider resources are released.
+    this.moaPendingMarker = false;
+    if (this.moaSession && !this.moaSession.isDisposed) {
+      try {
+        this.moaSession.dispose("abandoned");
+      } catch {
+        // Teardown must never throw into dispose.
+      }
+    }
     if (this.compactionInProgress) this.compactionAborted = true;
     this.compactionAbort?.abort();
     await closingExtensions;
@@ -10536,6 +10965,7 @@ Do not invent objections or turn speculative risks into blockers. Stop when the 
     // accepted lines on shutdown without ever delaying disposal on failure.
     if (this.strategyConsultLog) {
       await sharedConsultTelemetry(this.strategyConsultLog).flush?.();
+      await sharedMoaTelemetryWriters.get(this.strategyConsultLog)?.flush();
     }
     // Release pi-ai's per-session provider state (Anthropic message-thread continuation, strict-tool
     // downgrades) once nothing can send for it; an idle release keeps it for the rebuilt runtime (#2798).
