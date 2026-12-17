@@ -18,7 +18,7 @@ import type {
   MoaPolicyRollbackInput,
   MoaPolicySnapshot,
   MoaSessionGroupUpdateResult,
-} from "@pi-desktop/shared";
+} from "@pi-desktop/shared/types/moa";
 
 const LOCALE_ARGUMENT_PREFIX = "--pi-desktop-locale=";
 
