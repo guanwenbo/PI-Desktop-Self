@@ -11,6 +11,7 @@ import type { SpeechSettings } from "./speech.js";
 import type { ThinkingLevel } from "./models.js";
 import type { UpdatePreference } from "./platform.js";
 import type { LiveVoiceSettings } from "./live-voice.js";
+import type { MoaConfig } from "./moa.js";
 
 export type ThemePreference = "system" | "light" | "dark" | `plugin:${string}`;
 
@@ -65,15 +66,25 @@ export type AppSettings = {
   defaultProviderId?: string;
   defaultModelId?: string;
   /**
-   * Strategy-mode reference model (ADR 0350). `thinkingLevel` is the
-   * canonical reasoning effort for the consultation call; absent means `off`.
-   * Absent `strategyReference` means the strategy mode runs as plain Agent.
+   * @deprecated Strategy mode is now MoA (REQ-20261217-pi-moa-mode). This field
+   * is a migration input only: `resolveMoaConfig` turns it into a single-reference
+   * model group once, and it no longer drives the runtime consultation trigger.
+   * New writes use `moa`.
    */
   strategyReference?: {
     providerId: string;
     modelId: string;
     thinkingLevel?: ThinkingLevel;
   } | null;
+  /**
+   * MoA model groups, decision model and thresholds for strategy-mode sessions.
+   *
+   * Absent means no MoA: a strategy session runs as plain Agent, and the legacy
+   * `strategyReference` (if set) is migrated on first write. Only the
+   * `moa_config_update` RPC may write this blob — the generic settings write
+   * path strips the key — and `moa.revision` is its optimistic-lock counter.
+   */
+  moa?: MoaConfig;
   /** Per-install update behavior; absent uses the package's safe default. */
   updatePreference?: UpdatePreference;
   /** Last manually announced release; kept local to avoid repeating notices. */
