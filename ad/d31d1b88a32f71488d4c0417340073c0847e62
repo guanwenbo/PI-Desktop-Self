@@ -1,0 +1,18 @@
+crates/host-core/src/moa_config.rs
+  h_b98c004121ae66 84-86,283,294-296
+crates/host-core/src/sessions.rs
+  h_b98c004121ae66 7336
+crates/host-core/src/sessions/moa_group.rs
+  h_b98c004121ae66 238-252,437-439,448-450,467-470
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "add31d1b88a32f71488d4c0417340073c0847e62",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
