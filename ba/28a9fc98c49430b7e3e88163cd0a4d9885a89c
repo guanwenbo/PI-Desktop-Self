@@ -1,0 +1,16 @@
+packages/host-runtime/src/agent-sidecar-moa.test.ts
+  h_b98c004121ae66 109-166
+packages/host-runtime/src/agent-sidecar.ts
+  h_b98c004121ae66 91-96
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "ba28a9fc98c49430b7e3e88163cd0a4d9885a89c",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
