@@ -362,3 +362,23 @@ test("MoaPanelView shows the error state with retry and rollback failure alert",
   assert.match(rollbackFailed, /role="alert"/);
   assert.match(rollbackFailed, /Couldn&#x27;t roll back the consultation policy\./);
 });
+
+test("MoaPanel rollback claims its own sequence and clears rollingBack on a stale early return (CR1-12)", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(
+    fileURLToPath(new URL("../src/components/settings/MoaPanel.tsx", import.meta.url)),
+    "utf8",
+  );
+  const rollbackBody = source.slice(
+    source.indexOf("const rollback = async"),
+    source.indexOf("return (\n    <MoaPanelView"),
+  );
+  assert.notEqual(rollbackBody, "", "rollback handler should be present");
+  // The rollback claims a new seq (++requestSeq) so a concurrent reload can
+  // invalidate it, and the stale early return clears the in-flight flag.
+  assert.match(rollbackBody, /const seq = \+\+requestSeq\.current;/);
+  assert.match(
+    rollbackBody,
+    /if \(requestSeq\.current !== seq\) \{\s*setRollingBack\(false\);\s*return;\s*\}/,
+  );
+});

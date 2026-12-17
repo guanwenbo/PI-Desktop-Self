@@ -74,14 +74,21 @@ export function MoaPanel({ client, confirm }: MoaPanelProps = {}) {
     const ask = confirm ?? ((message: string) => window.confirm(message));
     setRollingBack(true);
     setRollbackErrorKey(null);
-    const seq = requestSeq.current;
+    // Claim a fresh sequence number: a reload() that lands while the rollback
+    // is in flight bumps `requestSeq`, so this call's stale landing takes the
+    // early return below and still clears `rollingBack` instead of leaving the
+    // button disabled forever.
+    const seq = ++requestSeq.current;
     const result = await confirmAndRollbackMoaPolicy(
       moaClient,
       policy,
       MOA_PANEL_POLICY_KEY,
       (target) => ask(t("moa.panel.rollbackConfirm", { revision: target })),
     );
-    if (requestSeq.current !== seq) return;
+    if (requestSeq.current !== seq) {
+      setRollingBack(false);
+      return;
+    }
     setRollingBack(false);
     if (result.status === "cancelled") return;
     if (result.status === "failed") {
