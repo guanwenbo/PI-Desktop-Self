@@ -44,6 +44,7 @@ Principles:
 | `agent` | Conversation, queued-send stop/abort, status, and interactive asktool resolution |
 | `plan` | Plan proposal listing, resolution, and change events |
 | `session` | Session CRUD / history / title metadata and summarization |
+| `moa` | Strategy-mode MoA config, experience and consultation-policy read/write (local-only) |
 | `session collaboration` | Read-only bounded collaboration status for sidebar projections; mutation stays in the reviewed plugin gateway |
 | `settings` | Config read/write |
 | `secrets` | Secret write/delete/exists (never return plaintext to UI logs) |
@@ -993,6 +994,8 @@ type SessionSummary = {
  supportedThinkingLevels?: ThinkingLevel[];
  updatedAt: string;
  createdAt: string;
+ /** MoA model-group override (`null` follows settings.moa.defaultGroupId). */
+ moaGroupId?: string | null;
  /** Isolated sessions only (ADR 0329); never carries a filesystem path. */
  worktree?: {
   branch: string;
@@ -1299,6 +1302,29 @@ plus `subagentUsage` into `session.endTurn.usage`.
 ISO week year (`%G-W%V`). The result fills empty buckets in range. This channel
 is not a Settings page; the user-facing dashboard is plugin `pi.token-insights`
 (D335 / ADR 0173).
+
+## 7a. MoA API (strategy mode, ADR 0351)
+
+Electron main forwards these invoke channels to host-core RPCs; preload exposes
+them as typed methods and never returns credentials:
+
+| Channel | Preload | Host RPC |
+| --- | --- | --- |
+| `pi-desktop/moa/getConfig` | `moa.getConfig()` | `moa_config_get` (transport failures map to `MOA_RPC_FAILED`) |
+| `pi-desktop/moa/updateConfig` | `moa.updateConfig(config, revision)` | `moa_config_update` (`VALIDATION_FAILED`, `CONFLICT`, `PERSIST_FAILED`) |
+| `pi-desktop/moa/experienceSummary` | `moa.experienceSummary(query?)` | `moa_experience_summary` |
+| `pi-desktop/moa/experienceList` | `moa.experienceList({ limit(1..200), cursor?, sessionId? })` | `moa_experience_list` |
+| `pi-desktop/moa/policyGet` | `moa.policyGet(policyKey)` | `moa_policy_get` |
+| `pi-desktop/moa/policyPublish` | `moa.policyPublish({ policyKey, content, expectedRevision, source })` | `moa_policy_publish` |
+| `pi-desktop/moa/policyRollback` | `moa.policyRollback({ policyKey, targetRevision })` | `moa_policy_rollback` |
+| `pi-desktop/session/setMoaGroup` | `session.setMoaGroup(sessionId, groupId \| null, setAsGlobalDefault?)` | `session.setMoaGroup` |
+
+`session/setMoaGroup` is local-only and refused on remote sessions; Main only
+validates shapes and forwards, returning structured MoA error codes (the
+`PARTIAL_FAILURE` payload keeps the applied session override). `settings` saves
+never carry `settings.moa`; the renderer refreshes its settings snapshot with
+the returned config/revision after `updateConfig`. See
+[06-host-rpc-protocol](06-host-rpc-protocol.md) for parameter details.
 
 ## 8. Settings / Secrets API
 

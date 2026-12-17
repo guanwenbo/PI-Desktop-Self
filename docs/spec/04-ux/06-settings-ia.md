@@ -539,9 +539,9 @@ a usage tab.
 
 ### Model configuration (`agent` tab)
 - The model configuration page groups its sections in this order: **AI
-  services** (including model-catalog status and refresh), **Jev**, then the
-  image-generation model selector. The sections use one consistent vertical
-  spacing rhythm.
+  services** (including model-catalog status and refresh), **Jev**,
+  **Mixture of Agents** (strategy mode), then the image-generation model
+  selector. The sections use one consistent vertical spacing rhythm.
 - **Defaults** card: a compact settings row shows the provider name and exact
   model ID beneath the Default model label. A quiet Change action opens the
   picker without duplicating the current value. The picker groups model-level
@@ -549,6 +549,35 @@ a usage tab.
   list bounded. Account labels are not appended to model IDs. Global operating
   mode and command shell are owned by Behavior, and Enter-to-send by
   Conversation.
+- **Mixture of Agents** card (strategy mode, ADR 0351), between Jev and the
+  legacy Strategy reference row:
+  - edits `settings.moa` only through `moa.getConfig()` /
+    `moa.updateConfig(config, revision)`; a stale revision shows the reload
+    hint and keeps the draft instead of re-saving blindly
+  - lists model groups (name, optional description, enabled/draft toggle,
+    delete with fallback warning) and each group's routes (route name, AI
+    service + model, thinking level clamped to that model's ladder); the first
+    enabled route is the primary and every other enabled route is a reference,
+    with visible primary/reference badges. Route names must be unique per group
+    and every route needs a model
+  - selects the default model group (`None` means strategy sessions run like a
+    normal agent), the decision model (`Use the primary model` or an explicit
+    service + model + thinking level), candidate thresholds (execution score
+    floor, proposal score floor, inclusive; keep reference proposals in
+    telemetry), and the periodic check interval in request rounds
+  - shows a legacy migration notice when `settings.strategyReference` exists,
+    with an undo hint (delete the migrated group and set the strategy reference
+    again)
+  - opens the MoA insights panel from the card: consultations, success rate,
+    average cost, P95 latency, timing classes (too early / too late / missed /
+    repeated / right moment), active consultation-policy version with content
+    hash and publish time (or “built-in policy” when none is published), and a
+    confirmed rollback to the previous version; load and rollback errors are
+    localized with retry/error states and the empty state explains that no
+    consultation has been recorded yet
+  - legacy `settings.strategyReference` control (model + thinking level)
+    remains visible below the MoA card for compatibility and editing the
+    migration input
 - **Vendor accounts** card (D237/D240), between Defaults and Providers:
   - the card lists accounts, not vendors: one row per local OAuth provider row,
     including multiple rows for the same vendor. Its list surface uses the same

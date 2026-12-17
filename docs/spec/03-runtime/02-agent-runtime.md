@@ -894,6 +894,90 @@ contract names, keep working while a criterion is unmet and an untried approach
 remains, stop early only when a boundary blocks it, and close with a
 criterion-by-criterion report of what was met and the evidence observed.
 
+### 5b.1 Strategy mode MoA orchestration (ADR 0351)
+
+`strategy` remains an Agent-level builtin mode; its inside is a Mixture of Agents
+loop driven by `settings.moa` (`MoaConfig`). Only `strategy` builds MoA state;
+Agent, Plan and Goal runs keep their existing requests byte-for-byte.
+
+- **Model groups.** `modelGroups[]` hold routes (`id`, `providerId`, `modelId`,
+  `thinkingLevel`, `enabled`). Routes are filtered by `enabled`; the first
+  remaining route is the primary/aggregator that runs the task, the rest are
+  reference routes. Route ids are unique inside a group, thinking levels are
+  clamped onto each model's ladder, and `decisionModel` is `follow-primary` by
+  default or `explicit` with a validated provider/model. Thresholds default to
+  `executionScoreThreshold = 0.5` and `proposalScoreThreshold = 0.7` (inclusive
+  `>=`); `verifier.interval` defaults to 10 request-boundary rounds.
+- **Configuration boundary.** `settings.moa` is validated and written through
+  host-core `moa_config_update`, which compares the caller's `expectedRevision`
+  against `settings.moa.revision` inside one transaction (`CONFLICT` on
+  mismatch, revision incremented on success). The generic `settings.set` path
+  strips the `moa` key silently; the only other writer is the
+  `setAsGlobalDefault` half of `session.setMoaGroup`, which updates only
+  `defaultGroupId` and bumps the revision. `settings.strategyReference`
+  is deprecated as a migration input: when no groups exist, `resolveMoaConfig`
+  synthesizes the `legacy-strategy-reference` group in memory at launch
+  resolution (primary = session main model, reference = legacy
+  `strategyReference`, decision = follow-primary) without rewriting settings;
+  an optional `legacyMigration` marker is shown by the settings page. With
+  neither configured, a strategy session runs as a plain Agent. See
+  [06-host-rpc-protocol](06-host-rpc-protocol.md) and [04-ux/06-settings-ia](../04-ux/06-settings-ia.md).
+- **Launch assembly.** Both desktop session launch and the headless launch
+  resolver select the session override (`sessions.moa_group_id` / `moaGroupId`)
+  → global default (`settings.moa.defaultGroupId`) → legacy migration, resolve
+  each route's provider, credential, endpoint and capabilities, and send the
+  result only in the internal sidecar launch parameter `moa` (never to the
+  renderer). Routes that cannot be resolved are dropped with a WARN; an
+  unusable primary disables MoA for that session. The launch also rewrites the
+  sidecar vendor-auth binding set to include every resolved MoA route and an
+  explicit decision provider. `RuntimeOptions.moa` / `RuntimeMatchConfig.moa`
+  participate in `firstMismatch`, so changing the resolved config recreates the
+  runtime.
+- **Triggers.** At each request boundary (`prepareNextTurn`), the runtime
+  increments a 1-based `round` counter. A consultation starts when the primary
+  model emitted the `[[second-opinion]]` marker (regex-detected on a completed
+  non-failed assistant reply, consumed once at the next boundary;
+  `trigger_source = main_requested`, reason `uncertainty`) or when
+  `round % interval === 0` and the decision model's periodic verifier reports
+  `off_track` or `no_progress` (`trigger_source = verifier`). The verifier input
+  is the task goal plus bounded recent actions and tool feedback. One
+  consultation is in flight per session; a concurrent boundary merges into it
+  (no second set of paid calls). `consultationId` is
+  `<sessionId>:<round>:<seq>:<triggerSource>` with a session-scoped monotonic
+  `seq`.
+- **Candidates, scoring and injection.** Reference routes run concurrently
+  (total timeout 600 s, first-output 300 s, idle watchdog 60 s, max output
+  64 000 tokens by default; `referenceLimits` overrides them). Transient
+  errors retry at most 3 attempts (first try included) with exponential backoff
+  and jitter; non-transient errors are terminal. Failed/timed-out/empty
+  candidates are not scored. The decision model receives the goal, recent
+  activity and scoreable candidates, and returns `executionScore` /
+  `proposalScore` in [0,1]; kept candidates pass both inclusive thresholds,
+  rank by composite score (cap 3), and are injected as a request-only user
+  message with `[MoA#1]…[MoA#k]` markers. The injection never enters the
+  transcript, and a mode switch or Stop invalidates it. A completed assistant
+  reply that cites any injected marker records `adopted = true`; the first
+  reply after injection with no citation records `false` (citation is an
+  observable proxy, not proof of adoption).
+- **Degradation and cancellation.** All routes failing, scoring failing, abort
+  or budget exhaustion skips the consultation (`failed_all_routes`,
+  `decision_failed`, `aborted`, `budget`) and never falls back to the legacy
+  heuristic. The legacy `consult.ts` bridge remains only for a strategy
+  session launched with a bare `strategyReference` and no resolved MoA config.
+  Stop aborts in-flight verifier/reference/decision calls, drops pending
+  markers and late results; mode switch and session teardown finalize the task
+  outcome and destroy the bridge so no MoA state leaks to other modes.
+- **Usage.** Every reference/decision call emits the standard `usage` event
+  tagged `source: "moa.reference" | "moa.decision"`, so session usage
+  accounting includes MoA spend; missing provider usage is marked
+  `usageUnknown` instead of zero.
+- **Experience.** A consultation's first stage calls
+  `moa_experience_record`; adoption observations and task/teardown scans call
+  `moa_experience_finalize` (terminal fields only, including synthetic
+  `missed_scan` rows). Telemetry JSONL and the host-core tables are described
+  in [04-data-storage](04-data-storage.md) and
+  [09-logging-and-observability](09-logging-and-observability.md).
+
 ## 5c. Thinking capability and stream contract
 
 - Canonical levels are `off`, `minimal`, `low`, `medium`, `high`, `xhigh`,

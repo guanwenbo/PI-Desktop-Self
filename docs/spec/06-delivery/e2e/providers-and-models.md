@@ -2334,6 +2334,47 @@ conversation content or credentials. A skipped test remains NOT RUN, not PASS.
 - Coverage: recent-models.test.mjs, recent-model-flow.test.mjs,
   default-model-picker.test.mjs, and scripts/e2e-composer-model-selection.mjs.
 
+## E2E-MOA-strategy-mode-orchestration: Strategy mode runs the MoA loop
+
+- **Setup:** An isolated profile with a local loopback stub provider (no paid
+  calls) and a `strategy` session. In Settings → Models configure one model
+  group with a primary route and two reference routes (distinct route names,
+  thinking levels), a default group, a decision model, candidate thresholds and
+  a verifier interval.
+- **Steps:** Save and reopen the MoA card and the insights panel; restart the
+  app. Start the strategy session, emit `[[second-opinion]]` in a completed
+  assistant reply and continue the turn with a tool call; verify the periodic
+  check fires at an interval round; have the primary reply cite `[MoA#1]`; end
+  the task. Inspect the transcript, `<dataDir>/logs/moa-telemetry.jsonl`, the
+  insights panel and `node scripts/moa-report.mjs`. Then exercise a session
+  group override with “Set as global default”, a deleted/disabled group, a
+  partial reference failure, an all-routes/decision failure, Stop, a mode
+  switch to Agent, and a v35→v36 database upgrade.
+- **Expected:** Candidates run concurrently and only score above threshold
+  (inclusive) are ranked (cap 3) and injected as a request-only message with
+  `[MoA#1]…[MoA#k]`; the injection never enters the transcript. Adoption is
+  recorded from the marker citation; usage events tagged `moa.reference` /
+  `moa.decision` count in session usage. Failures retry transient errors at
+  most 3 attempts, then skip the consultation with a skipped reason and never
+  fall back to the legacy heuristic. Stop/teardown aborts in flight and drops
+  the injection; leaving strategy leaves no MoA state. The override wins over
+  the default, “set as global default” persists the default (or returns
+  `PARTIAL_FAILURE` keeping the session override), a missing or disabled group
+  falls back to the default and an unusable primary disables MoA for that
+  session, and a legacy `strategyReference` migrates into the
+  `legacy-strategy-reference` group. Schema 36 creates the two tables and
+  `sessions.moa_group_id` after a v35 backup and refuses to open on an older
+  build. Insights and the report show consultations, success rate, cost, P95
+  latency, timing classes and the active policy revision.
+- **Automation:** `scripts/moa-e2e-smoke.mjs`, `apps/desktop/test/moa-*.test.mjs`,
+  `packages/agent-runtime/src/moa/*.test.ts`, host-core migration/RPC tests,
+  `scripts/moa-eval.test.mjs`.
+- **Specs:** [02-agent-runtime](../../03-runtime/02-agent-runtime.md),
+  [01-ipc-protocol](../../03-runtime/01-ipc-protocol.md),
+  [06-host-rpc-protocol](../../03-runtime/06-host-rpc-protocol.md),
+  [04-data-storage](../../03-runtime/04-data-storage.md),
+  [06-settings-ia](../../04-ux/06-settings-ia.md), ADR 0351.
+
 ## E2E-FAST-MODE: `/fast` asks for the priority tier only on an allowed model
 
 - **Preconditions**: A ChatGPT subscription (Codex) account and a Responses

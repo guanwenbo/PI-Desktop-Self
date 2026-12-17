@@ -904,7 +904,7 @@ an orphan snapshot. Legacy callers without a snapshot keep their existing behavi
 - `contract` Bash may mutate workspace or scratch state when the user selected Auto;
   the UI must make that tradeoff visible.
 - `Computer` and scheduled-task tools are available only in the builtin Agent
-  mode and its Agent-level superset `strategy` (ADR 0350), never in a
+  mode and its Agent-level superset `strategy` (ADR 0351), never in a
   user-defined mode.
 - Builtin Goal retains the session permission on its first and subsequent
   claimed turns, including Host continuation; `auto` is not downgraded.

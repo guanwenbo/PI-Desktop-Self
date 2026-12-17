@@ -1,4 +1,4 @@
-# 04. Data Storage (Schema v34)
+# 04. Data Storage (Schema v36)
 
 ### Project path aliases (#2148)
 
@@ -769,6 +769,11 @@ CREATE INDEX idx_session_import_origins_plugin
   request without rewriting the stored preference. Schema v19 adds `omit`
   (ADR 0295): send no thinking override. Existing rows keep their stored
   canonical values.
+- `moa_group_id` (schema v36) is a nullable per-session MoA model-group
+  override for `strategy` sessions; `NULL` follows
+  `settings.moa.defaultGroupId`. New sessions start `NULL`, forks copy the
+  parent's value, and a removed/disabled group falls back to the default at
+  launch. The column holds a device-local configuration id, not a foreign key.
 
 - `project_id` normalizes v1's free-text `project_path` (grouping, badges,
   hover-`+` new-session-in-project all become indexed lookups).
@@ -2347,3 +2352,43 @@ upgrade chain first. Reopening schema 33 does not repeat the repair or replace
 the backup. Mode snapshots, permissions, and staged-run contracts are unchanged.
 Older Host binaries reject schema 33; retain the compatible backup rather than
 deleting application data or manually lowering the version marker.
+
+### MoA experience and consultation policy (schema 36)
+
+The backed-up transactional v35-to-v36 migration (`db/moa_experience_migration.rs`)
+is additive: it creates `moa_experience` and `moa_policy_revision` with their
+indexes (`IF NOT EXISTS`) and adds the nullable `sessions.moa_group_id` column
+when absent. Existing rows are never rewritten, and replaying the step is
+idempotent. A verified `pi.sqlite.v35.bak` backup precedes the transaction; a
+failed step rolls back without partial writes.
+
+`moa_experience` stores one fact per consultation keyed by unique
+`consultation_id` (`<sessionId>:<round>:<seq>:<triggerSource>`, with
+`consultation_seq` distinguishing multiple consultations in one round) and the
+trigger/candidate/token/cost/outcome/timing fields, plus `finalized_at` for the
+terminal upsert. Raw telemetry stays in `<dataDir>/logs/moa-telemetry.jsonl`,
+never in SQLite; no prompt text is stored. The row is written in two stages:
+`moa_experience_record` inserts the first stage with `INSERT OR IGNORE`
+(`adopted = NULL`, `outcome = 'pending'`, `timing_class = NULL`) and
+`moa_experience_finalize` upserts only the supplied terminal fields (it never
+overwrites an already observed `adopted`, and without a first-stage row it
+inserts the synthetic `missed_scan` record). Timing classes are `too_early`,
+`too_late`, `missed`, `duplicate`, `normal`; task end assigns them and inserts
+a synthetic `missed` row when a failed/abandoned task never injected and went
+at least the verifier interval without consulting.
+
+`moa_policy_revision` stores immutable revisions per `policy_key`
+(`consult-reference-models`): `revision`, `content_hash`, `content`, `status`
+(`draft | active | archived`), `source` (`manual | import_approved |
+optimizer`), `published_at`, `created_at`. A partial unique index
+`ux_moa_policy_active` allows one `active` row per key; publish and rollback
+switch the active pointer in one transaction (no `rolled_back` status exists),
+rollback verifies the stored content hash (`HASH_MISMATCH`), and content is
+bounded to 256 KiB. Policy publish/rollback audit events are written by the
+host side.
+
+Schema 36 is **not downgradable**: older builds reject a newer `user_version`
+(`database schema version 36 is newer than supported 35`) and cannot open the
+same data directory. Rollback requires restoring the retained
+`pi.sqlite.v35.bak` backup (or the pre-upgrade data directory); upgrade copy
+and logs state this rather than implying an in-place downgrade.

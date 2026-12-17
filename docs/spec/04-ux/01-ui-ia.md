@@ -563,6 +563,15 @@ shared capability contract:
   remains Agent. The UI is not required to present that interrupted terminal
   snapshot after restart.
 
+- Strategy-mode MoA group picker → the Composer-right toolbar shows a compact
+  model-group selector for an active local session (hidden for remote/blocked
+  controls). It lists usable groups from `moa.getConfig()`, offers “Follow the
+  default group” (with the current default name), and a “Set as global
+  default” action. A stored override that was removed or disabled shows a
+  fallback notice; when no usable group exists it says the strategy session
+  runs like a normal agent. A failed save keeps the previous effective label
+  and shows a localized error toast.
+
 ## 8. i18n
 
 English is the source locale. Shipped translations (zh-CN, zh-TW, Turkish, German, Spanish, French, and

@@ -29,6 +29,14 @@ The same module exposes an adapter registry declaring schema version,
 portable/secret fields, local overlays, identity and references, merge
 granularity, activation, and recovery policy for every supported domain.
 
+`settings.moa` is deliberately excluded from the portable application fields
+(ADR 0351): host-core owns it through `moa_config_update` with a revision CAS
+and provider-reference validation, which the generic settings adapter cannot
+enforce, so syncing it could delete local model groups or import dangling
+`providerId` references. The legacy `settings.strategyReference` remains a
+portable application field so old builds still see it; it is migration input
+only. A future MoA sync domain would need revision-aware merge semantics.
+
 ## 2. Portable domains
 
 The current adapter set covers application preferences, user-owned providers,
@@ -356,3 +364,14 @@ so a later run never re-guesses and never trusts an ignored precondition.
 Configuring adopts the proven mode before it performs any write of its own, so
 the vault header it publishes already travels the path this bucket accepts: the
 transport that discovered the mode is never reused for writing.
+
+## Session snapshot MoA field
+
+Session snapshots (the `sessions/<vaultId>/…` objects) carry an optional
+`moaGroupId` copied from the source session's `sessions.moa_group_id`. It is
+additive: legacy snapshots without the field deserialize to `NULL`, meaning the
+receiving session follows the local default model group. Because a model-group
+id refers to device-local `settings.moa` (which is not synced), a published id
+may not exist on the receiving device; launch resolution then falls back to the
+local default and ultimately to a plain Agent. Publishing treats a changed
+`moaGroupId` as a snapshot change alongside message count and title.

@@ -1,5 +1,29 @@
 # 04. E2E Test Plan
 
+### E2E-MOA-strategy-mode-orchestration
+
+Configure a MoA model group (primary + two reference routes), a decision
+model, thresholds and a verifier interval in Settings → Models; save, reopen,
+and restart. Then in a `strategy` session trigger a consultation with the
+`[[second-opinion]]` marker and with the periodic check at the interval round,
+confirm concurrent candidates, inclusive threshold filtering/ranking, and the
+request-only `[MoA#n]` injection (absent from the transcript). Have the primary
+reply cite `[MoA#1]`, then end the task and check the MoA insights panel and
+`node scripts/moa-report.mjs` show the consultation, adoption, cost and timing
+class. Also cover: legacy `strategyReference` auto-migration, a session
+override plus “Set as global default”, a removed/disabled group falling back
+to the default, partial route failure, all-routes/decision failure skipping
+without legacy fallback, Stop/teardown aborting without injection, mode switch
+to Agent leaving no MoA state, usage events tagged `moa.reference` /
+`moa.decision` counted in session usage, and a schema v35 database upgrading
+to v36 with backup and refusing to open on an older build. A loopback stub
+provider suffices; no paid API call is required.
+
+Coverage: `scripts/moa-e2e-smoke.mjs`, `apps/desktop/test/moa-*.test.mjs`,
+`packages/agent-runtime/src/moa/*.test.ts`, host-core migration/RPC tests,
+`scripts/moa-eval.test.mjs`, `scripts/moa-report.test.mjs`,
+`scripts/moa-policy.test.mjs`.
+
 ### E2E-FILE-INDEX-git-deadline
 
 Drive `getWorkspaceFileIndex` and `searchWorkspaceFiles` against real fixture
