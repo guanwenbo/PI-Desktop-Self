@@ -1,0 +1,18 @@
+apps/desktop/electron/main/runtime/session-launch.ts
+  h_b98c004121ae66 11,57,821-845,847-849,851,855-865,942-945
+apps/desktop/electron/main/runtime/session-moa.ts
+  h_b98c004121ae66 1-400
+apps/desktop/test/moa-session-launch.test.mjs
+  h_b98c004121ae66 1-417
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "61b44d4d9ddacba05dd90f2c3875222114165ad0",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
