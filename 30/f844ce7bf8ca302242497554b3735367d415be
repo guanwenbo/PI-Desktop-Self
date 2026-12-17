@@ -1,0 +1,16 @@
+packages/agent-runtime/src/moa/orchestrator.test.ts
+  h_b98c004121ae66 1-923
+packages/agent-runtime/src/moa/orchestrator.ts
+  h_b98c004121ae66 1-955
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "30f844ce7bf8ca302242497554b3735367d415be",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
