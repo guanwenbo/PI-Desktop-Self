@@ -1,0 +1,30 @@
+apps/desktop/electron/main/ipc/moa.ts
+  h_b98c004121ae66 1-238
+apps/desktop/electron/main/ipc/register.ts
+  h_b98c004121ae66 31,331
+apps/desktop/electron/preload/index.ts
+  h_b98c004121ae66 6-21,36-61,85-109
+apps/desktop/src/lib/api.ts
+  h_b98c004121ae66 172-183,376-396,525-537,805-817,974-1006
+apps/desktop/src/lib/remote-ipc-safety.ts
+  h_b98c004121ae66 15
+apps/desktop/src/stores/app-store.ts
+  h_b98c004121ae66 12,502-517
+apps/desktop/test/moa-ipc.test.mjs
+  h_b98c004121ae66 1-369
+packages/shared/src/protocol.ts
+  h_b98c004121ae66 200-209
+packages/shared/src/types/moa.ts
+  h_b98c004121ae66 673-693
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "ab662be7a7195daf20c895621fb485e78d14efdb",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
