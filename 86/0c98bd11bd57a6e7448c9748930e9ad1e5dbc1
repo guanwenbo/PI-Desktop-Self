@@ -1,0 +1,22 @@
+packages/agent-runtime/src/moa/orchestrator.test.ts
+  h_b98c004121ae66 485-533
+packages/agent-runtime/src/moa/orchestrator.ts
+  h_b98c004121ae66 470-473,525-527
+packages/agent-runtime/src/moa/telemetry.test.ts
+  h_b98c004121ae66 513-540
+packages/agent-runtime/src/moa/telemetry.ts
+  h_b98c004121ae66 73,155-156
+packages/shared/src/types/moa.ts
+  h_b98c004121ae66 519-524
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "860c98bd11bd57a6e7448c9748930e9ad1e5dbc1",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
