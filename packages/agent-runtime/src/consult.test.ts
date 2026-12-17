@@ -1,12 +1,16 @@
 import { describe, expect, it } from "vitest";
 
+import type { MoaCallOutcome } from "./consult-runtime.js";
 import {
   CONSULT_LIMITS,
+  buildMoaBridge,
   decideConsultation,
+  isMoaModeEnabled,
   shortlistConsultations,
   type ConsultCandidate,
   type ConsultState,
 } from "./consult.js";
+import type { MoaResolvedGroup } from "./moa/model-group.js";
 
 function healthy(): ConsultState {
   return { iteration: 5, lastProgress: 5, failures: 0, consultations: 0, spent: 0 };
@@ -103,5 +107,101 @@ describe("consultation shortlist", () => {
   it("is deterministic for equal scores", () => {
     const candidates = [candidate("b", 0.7), candidate("a", 0.7)];
     expect(shortlistConsultations(candidates).map((item) => item.source)).toEqual(["a", "b"]);
+  });
+});
+
+describe("MoA bridge entry (buildMoaBridge)", () => {
+  const group: MoaResolvedGroup = {
+    id: "group-1",
+    name: "Test group",
+    primary: {
+      id: "primary",
+      providerId: "p-main",
+      modelId: "m-main",
+      role: "primary",
+      thinkingLevel: "off",
+    },
+    references: [
+      { id: "ref-a", providerId: "p-a", modelId: "m-a", role: "reference", thinkingLevel: "off" },
+    ],
+  };
+  const decisionModel = {
+    mode: "follow-primary" as const,
+    providerId: "p-main",
+    modelId: "m-main",
+    thinkingLevel: "off" as const,
+  };
+  const ok = (text: string): MoaCallOutcome => ({
+    status: "ok",
+    text,
+    usage: { inputTokens: 10, outputTokens: 5, totalTokens: 15 },
+    usageUnknown: false,
+    attempts: 1,
+    latencyMs: 10,
+  });
+  const scores = JSON.stringify({
+    scores: [{ routeId: "ref-a", executionScore: 0.9, proposalScore: 0.9 }],
+  });
+
+  function deps(mode: string) {
+    const referenceCalls: string[] = [];
+    return {
+      referenceCalls,
+      deps: {
+        mode,
+        sessionId: "s1",
+        group,
+        decisionModel,
+        callReference: async (route: (typeof group.references)[number]) => {
+          referenceCalls.push(route.id);
+          return ok(`proposal from ${route.id}`);
+        },
+        callDecision: async () => ok(scores),
+        now: () => 1_000,
+      },
+    };
+  }
+
+  it("only builds a bridge for strategy mode", () => {
+    expect(isMoaModeEnabled("strategy")).toBe(true);
+    expect(isMoaModeEnabled("agent")).toBe(false);
+    expect(isMoaModeEnabled("plan")).toBe(false);
+    for (const mode of ["agent", "plan", "goal", ""]) {
+      expect(buildMoaBridge(deps(mode).deps)).toBeNull();
+    }
+    const bridge = buildMoaBridge(deps("strategy").deps);
+    expect(bridge).not.toBeNull();
+    expect(bridge!.sessionId).toBe("s1");
+    expect(bridge!.interval).toBe(10);
+    expect(bridge!.currentSeq).toBe(0);
+    expect(bridge!.isInFlight).toBe(false);
+  });
+
+  it("consults only from explicit triggers (legacy thresholds are not the trigger)", async () => {
+    const { deps: base, referenceCalls } = deps("strategy");
+    const bridge = buildMoaBridge(base)!;
+    // The bridge exposes no legacy threshold state: nothing runs until an
+    // explicit main_requested / verifier trigger calls consult().
+    expect(referenceCalls).toEqual([]);
+    const first = await bridge.consult({
+      round: 1,
+      trigger: { source: "main_requested", reason: "uncertainty" },
+      goal: "Fix the test",
+      recentActivity: "ran tests",
+    });
+    expect(first.consultationId).toBe("s1:1:1:main_requested");
+    expect(first.status).toBe("injected");
+    expect(first.injected).toBe(true);
+    expect(first.injection?.entries[0]?.marker).toBe("[MoA#1]");
+    expect(referenceCalls).toEqual(["ref-a"]);
+
+    const second = await bridge.consult({
+      round: 2,
+      trigger: { source: "verifier", reason: "no_progress" },
+      goal: "Fix the test",
+      recentActivity: "ran tests",
+    });
+    expect(second.consultationId).toBe("s1:2:2:verifier");
+    expect(bridge.currentSeq).toBe(2);
   });
 });
