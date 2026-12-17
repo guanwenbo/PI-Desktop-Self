@@ -1,0 +1,14 @@
+crates/host-core/src/moa_policy.rs
+  h_b98c004121ae66 216-220,714-763
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "19051870a0ac223e5f37dca86a020ffc579c6c8c",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
