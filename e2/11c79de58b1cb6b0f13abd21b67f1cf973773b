@@ -1,0 +1,14 @@
+crates/host-core/src/sessions.rs
+  h_b98c004121ae66 2014,2017-2018,7332-7397
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "e211c79de58b1cb6b0f13abd21b67f1cf973773b",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
