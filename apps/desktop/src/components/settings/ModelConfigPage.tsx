@@ -51,6 +51,7 @@ import { ImportToggleButton } from "../../features/settings/import-workbench";
 import { JevSettingsCard } from "./JevSettingsCard";
 import { JEV_SERVICE } from "./service-catalog";
 import { isPluginCatalogSetupForProvider } from "./provider-setup-mode";
+import { MoaSettingsSection } from "./MoaSettingsSection";
 
 type CatalogStatus = {
   loaded: boolean;
@@ -135,6 +136,7 @@ export function ModelConfigPage() {
   const [refreshingCatalog, setRefreshingCatalog] = useState(false);
   const [catalogStatus, setCatalogStatus] = useState<CatalogStatus | null>(null);
   const [importOpen, setImportOpen] = useState(false);
+  const [moaPanelOpen, setMoaPanelOpen] = useState(false);
   const {
     vendors,
     accountFor,
@@ -704,6 +706,33 @@ export function ModelConfigPage() {
         }}
         statusRevision={jevStatusRevision}
       />
+
+      <MoaSettingsSection
+        modelOptions={strategyReferenceOptions}
+        thinkingLevelsFor={strategyReferenceThinkingLevelsFor}
+        hasLegacyStrategyReference={!!settings.strategyReference}
+        onOpenPanel={() => setMoaPanelOpen((open) => !open)}
+      />
+      {moaPanelOpen ? (
+        <section
+          className="settings-card-block"
+          id="moa-panel-slot"
+          aria-label={t("moa.panel.title")}
+        >
+          <div className="settings-panel model-default-panel">
+            <div className="settings-row model-default-row">
+              <div className="settings-row-copy model-default-copy">
+                <div className="settings-row-title model-default-label">
+                  {t("moa.panel.title")}
+                </div>
+                <div className="settings-row-detail model-default-value">
+                  {t("moa.panel.desc")}
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      ) : null}
 
       {strategyReferenceOptions.length > 0 || strategyReferenceValue !== "" ? (
         <section className="settings-card-block">
