@@ -3,7 +3,9 @@
 //! `sessions.moa_group_id` stores an optional model-group id; `NULL` means the
 //! session follows `settings.moa.defaultGroupId` (design 5.2 / 6.3). Making a
 //! group the global default is a second write: the session row commits first,
-//! then `settings.moa.defaultGroupId`. The two writes are not atomic, so a
+//! then `settings.moa.defaultGroupId` through the same single-transaction
+//! read-compare-write as `moa_config_update` (`crate::moa_config::write_moa`,
+//! revision incremented). The two writes are not atomic with each other, so a
 //! failed second step leaves the session override effective and reports
 //! `PARTIAL_FAILURE` carrying what did take effect.
 
@@ -226,40 +228,41 @@ fn default_group(db: &Database) -> Result<Option<String>> {
 
 /// Second half of the double write: `settings.moa.defaultGroupId`.
 ///
-/// Rewrites the application settings document and bumps `settings.moa.revision`
-/// the way `moa_config_update` does, so a settings page holding an older
-/// revision gets `CONFLICT` instead of silently discarding this write.
-///
-/// TODO(REQ-20261217-pi-moa-mode T-21): call `moa_config_update` instead once
-/// the RPC layer owns the only MoA write path.
+/// Runs the same single `IMMEDIATE` read-compare-write transaction as
+/// `moa_config_update` (`crate::moa_config::write_moa`): the stored
+/// `settings.moa` is read inside the transaction, only `defaultGroupId` is
+/// changed, `revision` advances by one, and the document is written back
+/// before commit. A concurrent model-group edit is therefore never lost, and
+/// a settings page holding an older revision gets `CONFLICT` on its next save.
 fn write_default_group_id(db: &Database, group_id: &str) -> Result<()> {
-    let mut document = db
-        .get_setting(APP_SETTINGS_KEY)?
-        .unwrap_or_else(|| json!({}));
-    {
-        let object = document
-            .as_object_mut()
-            .ok_or_else(|| anyhow!("settings document is not an object"))?;
-        let moa = object
-            .entry("moa")
-            .or_insert_with(|| json!({ "modelGroups": [], "revision": 0 }));
-        let moa = moa
-            .as_object_mut()
-            .ok_or_else(|| anyhow!("settings.moa is not an object"))?;
-        moa.insert(
-            "defaultGroupId".to_string(),
-            Value::String(group_id.to_string()),
-        );
-        let revision = moa.get("revision").and_then(Value::as_i64).unwrap_or(0);
-        moa.insert("revision".to_string(), json!(revision.saturating_add(1)));
-    }
-    db.set_setting(APP_SETTINGS_KEY, &document)
+    crate::moa_config::write_moa(
+        db,
+        crate::moa_config::RevisionCheck::Current,
+        |current| {
+            let mut moa = match current {
+                Some(value) if value.is_object() => value.clone(),
+                Some(_) => return Err("settings.moa is not an object".to_string()),
+                None => json!({ "modelGroups": [], "revision": 0 }),
+            };
+            let object = moa
+                .as_object_mut()
+                .ok_or_else(|| "settings.moa is not an object".to_string())?;
+            object.insert(
+                "defaultGroupId".to_string(),
+                Value::String(group_id.to_string()),
+            );
+            Ok(moa)
+        },
+    )
+    .map(|_| ())
+    .map_err(|error| anyhow!("{error}"))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::sessions;
+    use rusqlite::TransactionBehavior;
 
     fn test_db() -> (tempfile::TempDir, Database) {
         let dir = tempfile::tempdir().unwrap();
@@ -418,6 +421,52 @@ mod tests {
         let again = set_moa_group(&db, request()).unwrap();
         assert_eq!(again.default_group_id.as_deref(), Some("group-b"));
         assert_eq!(settings_moa(&db)["revision"], revision);
+    }
+
+    #[test]
+    fn the_default_write_shares_one_immediate_transaction_with_concurrent_settings_writers() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("concurrent.sqlite");
+        let db = Database::open(&path).unwrap();
+        seed(&db);
+        let session = sessions::create_session(&db, None, None, None, None, None).unwrap();
+        // Pin the session override first so the retry skips the session row and
+        // goes straight to the global-default write.
+        set_moa_group(&db, input(&session.id, Some("group-b"), false)).unwrap();
+
+        // Another connection holds the settings write lock and adds a group,
+        // bumping revision 4 -> 10. The default write must wait for it and
+        // build on its document instead of overwriting it with a stale read.
+        let writer = Database::open(&path).unwrap();
+        let tx = rusqlite::Transaction::new_unchecked(writer.conn(), TransactionBehavior::Immediate)
+            .unwrap();
+        let mut document = writer.get_setting(APP_SETTINGS_KEY).unwrap().unwrap();
+        document["moa"]["revision"] = json!(10);
+        document["moa"]["modelGroups"]
+            .as_array_mut()
+            .unwrap()
+            .push(json!({ "id": "group-c", "name": "C", "routes": [] }));
+        writer.set_setting(APP_SETTINGS_KEY, &document).unwrap();
+
+        let handle = std::thread::spawn(move || set_moa_group(&db, input(&session.id, Some("group-b"), true)));
+        std::thread::sleep(std::time::Duration::from_millis(150));
+        tx.commit().unwrap();
+        let update = handle.join().unwrap().unwrap();
+
+        assert_eq!(update.default_group_id.as_deref(), Some("group-b"));
+        let document = writer.get_setting(APP_SETTINGS_KEY).unwrap().unwrap();
+        let moa = &document["moa"];
+        assert_eq!(moa["defaultGroupId"], json!("group-b"));
+        // Revision advanced from the concurrent writer's 10, not from a stale 4.
+        assert_eq!(moa["revision"], json!(11));
+        let ids: Vec<&str> = moa["modelGroups"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|group| group.get("id").and_then(Value::as_str))
+            .collect();
+        assert!(ids.contains(&"group-c"), "concurrent modelGroups edit must survive: {ids:?}");
+        assert_eq!(document["theme"], json!("dark"));
     }
 
     #[test]

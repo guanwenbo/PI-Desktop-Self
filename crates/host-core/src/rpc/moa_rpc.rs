@@ -12,11 +12,11 @@
 
 use std::collections::HashSet;
 
-use rusqlite::{Transaction, TransactionBehavior};
 use serde_json::{json, Value};
 
 use super::{rpc_err, JsonRpcError};
 use crate::db::Database;
+use crate::moa_config::{self, RevisionCheck};
 use crate::moa_experience;
 use crate::moa_policy;
 use crate::sessions::{self, SetMoaGroupError, SetMoaGroupInput};
@@ -92,13 +92,6 @@ pub(super) fn handle(db: &Database, method: &str, params: Value) -> Result<Value
 // settings.moa config
 // ---------------------------------------------------------------------------
 
-fn stored_revision(moa: &Value) -> i64 {
-    moa.get("revision")
-        .and_then(Value::as_i64)
-        .filter(|revision| *revision >= 0)
-        .unwrap_or(0)
-}
-
 /// `moa_config_get`: `{ config | null, revision }`.
 fn config_get(db: &Database) -> Result<Value, JsonRpcError> {
     let stored = db.get_setting(APP_SETTINGS_KEY).map_err(db_error)?;
@@ -109,7 +102,7 @@ fn config_get(db: &Database) -> Result<Value, JsonRpcError> {
     match moa {
         Some(moa) => Ok(json!({
             "config": moa,
-            "revision": stored_revision(moa),
+            "revision": moa_config::stored_revision(moa),
         })),
         None => Ok(json!({ "config": null, "revision": 0 })),
     }
@@ -125,44 +118,31 @@ fn config_update(db: &Database, params: Value) -> Result<Value, JsonRpcError> {
         .and_then(Value::as_i64)
         .filter(|revision| *revision >= 0)
         .ok_or_else(|| validation_failed("expectedRevision must be an integer >= 0"))?;
-    let mut config = object
+    let config = object
         .get("config")
         .filter(|config| !config.is_null())
         .cloned()
         .ok_or_else(|| validation_failed("config is required"))?;
     validate_moa_config(&config).map_err(validation_failed)?;
 
-    let tx = Transaction::new_unchecked(db.conn(), TransactionBehavior::Immediate)
-        .map_err(|error| moa_error("PERSIST_FAILED", error.to_string()))?;
-    let stored = db
-        .get_setting(APP_SETTINGS_KEY)
-        .map_err(|error| moa_error("PERSIST_FAILED", error.to_string()))?;
-    let mut document = stored.unwrap_or_else(|| json!({}));
-    if !document.is_object() {
-        return Err(moa_error(
-            "PERSIST_FAILED",
-            "settings document is not an object",
-        ));
-    }
-    let current_revision = document.get("moa").map(stored_revision).unwrap_or_default();
-    if current_revision != expected_revision {
-        return Err(moa_error(
+    let next = moa_config::write_moa(db, RevisionCheck::Expect(expected_revision), |_| {
+        Ok(config.clone())
+    })
+    .map_err(map_moa_config_error)?;
+    let next_revision = moa_config::stored_revision(&next);
+    Ok(json!({ "config": next, "revision": next_revision }))
+}
+
+/// Map a `settings.moa` write failure to its wire error. `CONFLICT` keeps the
+/// optimistic-lock message; everything else is a persist failure.
+fn map_moa_config_error(error: moa_config::MoaConfigError) -> JsonRpcError {
+    match error {
+        moa_config::MoaConfigError::Conflict { expected, actual } => moa_error(
             "CONFLICT",
-            format!("revision conflict: expected {expected_revision}, stored {current_revision}"),
-        ));
+            format!("revision conflict: expected {expected}, stored {actual}"),
+        ),
+        other => moa_error("PERSIST_FAILED", other.to_string()),
     }
-    let next_revision = current_revision.saturating_add(1);
-    if let Some(config_object) = config.as_object_mut() {
-        config_object.insert("revision".to_string(), json!(next_revision));
-    }
-    if let Some(settings) = document.as_object_mut() {
-        settings.insert("moa".to_string(), config.clone());
-    }
-    db.set_setting(APP_SETTINGS_KEY, &document)
-        .map_err(|error| moa_error("PERSIST_FAILED", error.to_string()))?;
-    tx.commit()
-        .map_err(|error| moa_error("PERSIST_FAILED", error.to_string()))?;
-    Ok(json!({ "config": config, "revision": next_revision }))
 }
 
 fn non_empty_string(value: Option<&Value>) -> Option<&str> {
