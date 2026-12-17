@@ -869,10 +869,10 @@ describe("MoaOrchestrator: abort and late results", () => {
     ]);
   });
 
-  it("dispose aborts the in-flight consultation and refuses later ones", async () => {
+  it("dispose aborts the in-flight consultation and refuses later ones without seq or telemetry", async () => {
     const refA = deferred<MoaCallOutcome>();
     const refB = deferred<MoaCallOutcome>();
-    const { orchestrator } = setup({
+    const { orchestrator, telemetry } = setup({
       callReference: (route) => (route.id === "ref-a" ? refA.promise : refB.promise),
     });
 
@@ -881,12 +881,20 @@ describe("MoaOrchestrator: abort and late results", () => {
     const result = await pending;
     expect(result.status).toBe("aborted");
     expect(result.skipReason).toBe("aborted");
+    expect(orchestrator.currentSeq).toBe(1);
+    const eventsBefore = telemetry.events.length;
+    const seqBefore = orchestrator.currentSeq;
 
     const after = await orchestrator.consult(baseRequest({ round: 2 }));
     expect(after.status).toBe("aborted");
     expect(after.skipReason).toBe("aborted");
-    expect(after.seq).toBe(2);
     expect(after.injected).toBe(false);
+    expect(after.injection).toBeNull();
+    // No seq allocated and no telemetry written after dispose.
+    expect(after.seq).toBe(seqBefore);
+    expect(orchestrator.currentSeq).toBe(seqBefore);
+    expect(telemetry.events.length).toBe(eventsBefore);
+    expect(orchestrator.isInFlight).toBe(false);
   });
 });
 

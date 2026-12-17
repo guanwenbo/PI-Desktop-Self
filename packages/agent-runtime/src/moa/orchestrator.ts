@@ -439,6 +439,35 @@ export class MoaOrchestrator {
    * Never rejects: failures degrade to a `skipped`/`aborted` result.
    */
   consult(request: MoaConsultRequest): Promise<MoaConsultationResult> {
+    // Teardown: a disposed orchestrator refuses new consultations outright.
+    // Nothing is allocated or recorded — no seq, no slot, no telemetry.
+    if (this.disposed) {
+      const at = this.now();
+      const seq = this.seqCounter;
+      return Promise.resolve({
+        consultationId: `${this.sessionId}:${request.round}:${seq}:${request.trigger.source}`,
+        sessionId: this.sessionId,
+        round: request.round,
+        seq,
+        trigger: request.trigger,
+        status: "aborted",
+        injected: false,
+        skipReason: "aborted",
+        injection: null,
+        keptRouteIds: [],
+        keptMarkers: [],
+        candidates: [],
+        scored: [],
+        kept: [],
+        tokensReference: 0,
+        tokensDecision: 0,
+        usageUnknown: false,
+        latencyMs: 0,
+        startedAt: at,
+        endedAt: at,
+        policyRevision: null,
+      });
+    }
     const active = this.active;
     if (active) {
       this.mergedTriggers += 1;
