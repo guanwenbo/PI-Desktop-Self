@@ -3,6 +3,22 @@ import { IPC, IPC_WHITELIST } from "@pi-desktop/shared/protocol";
 // Narrow subpath, not the package barrel: the preload is a single bundled file
 // for a sandboxed renderer, so it must not pull the whole shared surface in.
 import { decodeStartupAnimationArgument } from "@pi-desktop/shared/startup-animation";
+// Type-only MoA contract import: erased at build time, so the preload bundle
+// still pulls no runtime code from the shared barrel.
+import type {
+  MoaConfig,
+  MoaConfigGetResult,
+  MoaConfigUpdateResult,
+  MoaExperienceListQuery,
+  MoaExperienceListResult,
+  MoaExperienceQuery,
+  MoaExperienceSummary,
+  MoaPolicyPublishInput,
+  MoaPolicyRevisionResult,
+  MoaPolicyRollbackInput,
+  MoaPolicySnapshot,
+  MoaSessionGroupUpdateResult,
+} from "@pi-desktop/shared";
 
 const LOCALE_ARGUMENT_PREFIX = "--pi-desktop-locale=";
 
@@ -16,6 +32,32 @@ function assertChannel(channel: string) {
   if (!IPC_WHITELIST.has(channel)) {
     throw new Error(`IPC channel not allowed: ${channel}`);
   }
+}
+type InvokeEnvelope<T> =
+  | { ok: true; data: T }
+  | { ok: false; error?: { code?: string; message?: string; details?: unknown } };
+
+/**
+ * Typed forwarding for the MoA channels: unwraps Main's `Result` envelope so
+ * callers receive the RPC payload or an Error carrying `code` (the MoA error
+ * code) and `details`. Only ids and config values cross this bridge; no
+ * credentials are exposed.
+ */
+async function invokeTyped<T>(channel: string, ...args: unknown[]): Promise<T> {
+  assertChannel(channel);
+  const result = (await ipcRenderer.invoke(channel, ...args)) as InvokeEnvelope<T>;
+  if (result && typeof result === "object" && result.ok === true) return result.data;
+  const failure =
+    result && typeof result === "object" && result.ok === false ? result.error : undefined;
+  const error = new Error(
+    typeof failure?.message === "string" && failure.message ? failure.message : "MoA IPC failed",
+  ) as Error & { code?: string; errorCode?: string; details?: unknown };
+  if (typeof failure?.code === "string") {
+    error.code = failure.code;
+    error.errorCode = failure.code;
+  }
+  if (failure?.details !== undefined) error.details = failure.details;
+  throw error;
 }
 
 const api = {
@@ -39,6 +81,31 @@ const api = {
     };
     ipcRenderer.on(IPC.event.liveVoicePort, listener);
     return () => ipcRenderer.removeListener(IPC.event.liveVoicePort, listener);
+  },
+  /** MoA config, experience and policy forwarders (design 6.3). */
+  moa: {
+    getConfig: () => invokeTyped<MoaConfigGetResult>(IPC.invoke.moaConfigGet),
+    updateConfig: (config: MoaConfig, revision: number) =>
+      invokeTyped<MoaConfigUpdateResult>(IPC.invoke.moaConfigUpdate, config, revision),
+    experienceSummary: (query?: MoaExperienceQuery) =>
+      invokeTyped<MoaExperienceSummary>(IPC.invoke.moaExperienceSummary, query ?? {}),
+    experienceList: (query?: MoaExperienceListQuery) =>
+      invokeTyped<MoaExperienceListResult>(IPC.invoke.moaExperienceList, query ?? {}),
+    policyGet: (policyKey: string) =>
+      invokeTyped<MoaPolicySnapshot>(IPC.invoke.moaPolicyGet, policyKey),
+    policyPublish: (input: MoaPolicyPublishInput) =>
+      invokeTyped<MoaPolicyRevisionResult>(IPC.invoke.moaPolicyPublish, input),
+    policyRollback: (input: MoaPolicyRollbackInput) =>
+      invokeTyped<MoaPolicyRevisionResult>(IPC.invoke.moaPolicyRollback, input),
+  },
+  session: {
+    setMoaGroup: (sessionId: string, groupId: string | null, setAsGlobalDefault = false) =>
+      invokeTyped<MoaSessionGroupUpdateResult>(
+        IPC.invoke.sessionSetMoaGroup,
+        sessionId,
+        groupId,
+        setAsGlobalDefault,
+      ),
   },
   channels: IPC,
   // Synchronous platform info so the renderer can style window chrome

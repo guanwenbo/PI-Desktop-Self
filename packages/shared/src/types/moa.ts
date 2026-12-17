@@ -670,3 +670,24 @@ export type MoaSessionGroupUpdateResult = {
   groupId: string | null;
   defaultGroupId?: string | null;
 };
+
+/** `moa_policy_publish` input (design 6.3). */
+export type MoaPolicyPublishInput = {
+  policyKey: string;
+  content: string;
+  expectedRevision: number;
+  source: MoaPolicySource;
+};
+
+/** `moa_policy_rollback` input (design 6.3). */
+export type MoaPolicyRollbackInput = {
+  policyKey: string;
+  targetRevision: number;
+};
+
+/** `moa_policy_publish` / `moa_policy_rollback` result (design 6.3). */
+export type MoaPolicyRevisionResult = {
+  revision: number;
+  contentHash: string;
+  status: MoaPolicyStatus;
+};

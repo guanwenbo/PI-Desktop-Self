@@ -197,6 +197,16 @@ export const IPC = {
     /** Deterministic first-prompt title for a session that is still untitled. */
     sessionDeriveTitle: "pi-desktop/session/deriveTitle",
     sessionConfigure: "pi-desktop/session/configure",
+    /** MoA model-group override for one session (REQ-20261217-pi-moa-mode). */
+    sessionSetMoaGroup: "pi-desktop/session/setMoaGroup",
+    /** MoA configuration and experience/policy read/write channels (design 6.3). */
+    moaConfigGet: "pi-desktop/moa/getConfig",
+    moaConfigUpdate: "pi-desktop/moa/updateConfig",
+    moaExperienceSummary: "pi-desktop/moa/experienceSummary",
+    moaExperienceList: "pi-desktop/moa/experienceList",
+    moaPolicyGet: "pi-desktop/moa/policyGet",
+    moaPolicyPublish: "pi-desktop/moa/policyPublish",
+    moaPolicyRollback: "pi-desktop/moa/policyRollback",
     sessionImportScan: "pi-desktop/session/importScan",
     sessionImportRun: "pi-desktop/session/importRun",
     modelConfigImportScan: "pi-desktop/modelConfig/importScan",
