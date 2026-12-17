@@ -918,9 +918,12 @@ Agent, Plan and Goal runs keep their existing requests byte-for-byte.
   is deprecated as a migration input: when no groups exist, `resolveMoaConfig`
   synthesizes the `legacy-strategy-reference` group in memory at launch
   resolution (primary = session main model, reference = legacy
-  `strategyReference`, decision = follow-primary) without rewriting settings;
-  an optional `legacyMigration` marker is shown by the settings page. With
-  neither configured, a strategy session runs as a plain Agent. See
+  `strategyReference`, decision = follow-primary) without rewriting settings.
+  The first persistence of a config carrying that migrated group through
+  `moa_config_update` stamps `legacyMigration`
+  (`{ from: "strategyReference", migratedAt, groupId }`), which the settings
+  page shows; later edits keep the stored `migratedAt`. With neither
+  configured, a strategy session runs as a plain Agent. See
   [06-host-rpc-protocol](06-host-rpc-protocol.md) and [04-ux/06-settings-ia](../04-ux/06-settings-ia.md).
 - **Launch assembly.** Both desktop session launch and the headless launch
   resolver select the session override (`sessions.moa_group_id` / `moaGroupId`)

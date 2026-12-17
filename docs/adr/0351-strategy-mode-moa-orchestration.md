@@ -41,9 +41,11 @@ Goal stay unchanged.
    `legacy-strategy-reference` group (primary = the session's main model,
    reference = the legacy `strategyReference`, decision = follow-primary). The
    migration is applied in memory at launch resolution and never rewrites user
-   data automatically; `legacyMigration` is an optional informational marker
+   data automatically; `legacyMigration` is an informational marker
    (`{ from: "strategyReference", migratedAt, groupId? }`) that the settings
-   page recognizes when present. With neither configured, a strategy session
+   page recognizes when present and that `moa_config_update` stamps on the
+   first write-back of a config carrying the migrated group. With neither
+   configured, a strategy session
    runs as a plain Agent. The field stays readable and portable for old builds
    but no longer drives the runtime trigger.
 
