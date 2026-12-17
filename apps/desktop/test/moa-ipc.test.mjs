@@ -367,3 +367,115 @@ test("renderer session.setMoaGroup surfaces PARTIAL_FAILURE with applied overrid
   // Every MoA error code is part of the shared contract.
   assert.ok(MOA_ERROR_CODES.includes("PARTIAL_FAILURE"));
 });
+
+test("renderer setMoaGroup(setAsGlobalDefault) refreshes the store's settings.moa and revision (CR1-04)", async () => {
+  const previousWindow = globalThis.window;
+  const calls = [];
+  const persisted = {
+    modelGroups: [{ id: "g1", name: "G1", routes: [] }],
+    defaultGroupId: "g1",
+    revision: 5,
+  };
+  globalThis.window = {
+    piDesktop: {
+      platform: "darwin",
+      invoke: async (channel, ...args) => {
+        calls.push([channel, ...args]);
+        if (channel === IPC.invoke.sessionSetMoaGroup) {
+          return { ok: true, data: { sessionId: "s1", groupId: "g1", defaultGroupId: "g1" } };
+        }
+        if (channel === IPC.invoke.moaConfigGet) {
+          return { ok: true, data: { config: persisted, revision: 5 } };
+        }
+        throw new Error(`unexpected channel ${channel}`);
+      },
+    },
+  };
+  try {
+    useAppStore.setState({
+      settings: {
+        defaultMode: "agent",
+        theme: "dark",
+        moa: {
+          modelGroups: [{ id: "g0", name: "G0", routes: [] }],
+          defaultGroupId: "g0",
+          revision: 4,
+        },
+      },
+    });
+    const result = await renderer.api.setMoaGroup("s1", "g1", true);
+    assert.deepEqual(result, { sessionId: "s1", groupId: "g1", defaultGroupId: "g1" });
+    const stored = useAppStore.getState().settings;
+    // host-core bumped revision 4 -> 5; the store must not keep the stale lock.
+    assert.equal(stored.moa.revision, 5);
+    assert.equal(stored.moa.defaultGroupId, "g1");
+    assert.equal(stored.theme, "dark");
+    assert.deepEqual(
+      calls.map((call) => call[0]),
+      [IPC.invoke.sessionSetMoaGroup, IPC.invoke.moaConfigGet],
+    );
+  } finally {
+    if (previousWindow === undefined) delete globalThis.window;
+    else globalThis.window = previousWindow;
+  }
+});
+
+test("renderer setMoaGroup without setAsGlobalDefault does not re-read the config", async () => {
+  const previousWindow = globalThis.window;
+  const calls = [];
+  globalThis.window = {
+    piDesktop: {
+      platform: "darwin",
+      invoke: async (channel, ...args) => {
+        calls.push([channel, ...args]);
+        if (channel === IPC.invoke.sessionSetMoaGroup) {
+          return { ok: true, data: { sessionId: "s1", groupId: "g1" } };
+        }
+        throw new Error(`unexpected channel ${channel}`);
+      },
+    },
+  };
+  try {
+    useAppStore.setState({
+      settings: { defaultMode: "agent", moa: { modelGroups: [], revision: 4 } },
+    });
+    await renderer.api.setMoaGroup("s1", "g1", false);
+    assert.deepEqual(calls.map((call) => call[0]), [IPC.invoke.sessionSetMoaGroup]);
+    assert.equal(useAppStore.getState().settings.moa.revision, 4);
+  } finally {
+    if (previousWindow === undefined) delete globalThis.window;
+    else globalThis.window = previousWindow;
+  }
+});
+
+test("renderer setMoaGroup(setAsGlobalDefault) still resolves when the refresh read fails", async () => {
+  const previousWindow = globalThis.window;
+  const warnings = [];
+  const originalWarn = console.warn;
+  console.warn = (...args) => warnings.push(args);
+  globalThis.window = {
+    piDesktop: {
+      platform: "darwin",
+      invoke: async (channel) => {
+        if (channel === IPC.invoke.sessionSetMoaGroup) {
+          return { ok: true, data: { sessionId: "s1", groupId: "g1", defaultGroupId: "g1" } };
+        }
+        return { ok: false, error: { code: "MOA_RPC_FAILED", message: "host offline" } };
+      },
+    },
+  };
+  try {
+    useAppStore.setState({
+      settings: { defaultMode: "agent", moa: { modelGroups: [], revision: 4 } },
+    });
+    const result = await renderer.api.setMoaGroup("s1", "g1", true);
+    assert.equal(result.defaultGroupId, "g1");
+    assert.equal(useAppStore.getState().settings.moa.revision, 4);
+    assert.equal(warnings.length, 1);
+    assert.match(String(warnings[0][0]), /failed to refresh settings\.moa/);
+  } finally {
+    console.warn = originalWarn;
+    if (previousWindow === undefined) delete globalThis.window;
+    else globalThis.window = previousWindow;
+  }
+});

@@ -997,13 +997,39 @@ export const api = {
       invoke<MoaPolicyRevisionResult>(IPC.invoke.moaPolicyRollback, input),
   },
   /** Per-session MoA model-group override; `null` follows the global default. */
-  setMoaGroup: (sessionId: string, groupId: string | null, setAsGlobalDefault = false) =>
-    invoke<MoaSessionGroupUpdateResult>(
+  setMoaGroup: async (
+    sessionId: string,
+    groupId: string | null,
+    setAsGlobalDefault = false,
+  ): Promise<MoaSessionGroupUpdateResult> => {
+    const result = await invoke<MoaSessionGroupUpdateResult>(
       IPC.invoke.sessionSetMoaGroup,
       sessionId,
       groupId,
       setAsGlobalDefault,
-    ),
+    );
+    // `setAsGlobalDefault` rewrites `settings.moa.defaultGroupId` and advances
+    // `settings.moa.revision` in host-core. Refresh the store snapshot from the
+    // persisted config so a later whole-settings save never carries the stale
+    // revision back (which would come back as CONFLICT).
+    if (setAsGlobalDefault && result.defaultGroupId !== undefined) {
+      try {
+        const latest = await invoke<MoaConfigGetResult>(IPC.invoke.moaConfigGet);
+        if (latest?.config) {
+          moaConfigRefresher?.({ config: latest.config, revision: latest.revision });
+        }
+      } catch (error) {
+        // The session/global-default write already succeeded; a failed
+        // read-back must not turn it into an error. The next save will
+        // surface CONFLICT and reload if the snapshot is stale.
+        console.warn(
+          "moa: failed to refresh settings.moa after setMoaGroup",
+          error instanceof Error ? error.message : String(error),
+        );
+      }
+    }
+    return result;
+  },
   /** Store the Jev key in Host secure storage; it is never returned to renderer state. */
   setJevApiKey: (value: string) =>
     invoke<void>(IPC.invoke.secretsSet, { secretRef: JEV_API_KEY_SECRET_REF, value }),
