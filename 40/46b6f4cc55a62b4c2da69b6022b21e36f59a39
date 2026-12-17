@@ -1,0 +1,16 @@
+packages/agent-runtime/src/moa/model-group.test.ts
+  h_b98c004121ae66 1-458
+packages/agent-runtime/src/moa/model-group.ts
+  h_b98c004121ae66 1-285
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "4046b6f4cc55a62b4c2da69b6022b21e36f59a39",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
