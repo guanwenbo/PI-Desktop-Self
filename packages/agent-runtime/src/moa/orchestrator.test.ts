@@ -482,3 +482,52 @@ describe("MoaOrchestrator: threshold filtering", () => {
     expect(strictResult.keptRouteIds).toEqual(["ref-a"]);
   });
 });
+
+describe("MoaOrchestrator: persistReferenceProposals", () => {
+  it("keeps a truncated, redacted summary in candidate telemetry by default", async () => {
+    const longProposal = `Bearer sk-secret1234567890 ${"x".repeat(400)}`;
+    const { orchestrator, telemetry } = setup({
+      callReference: async (route) =>
+        okOutcome(route.id === "ref-a" ? longProposal : "short proposal"),
+    });
+    await orchestrator.consult(baseRequest({ round: 1 }));
+
+    const candidates = telemetry.ofType("moa.candidate.completed");
+    expect(candidates).toHaveLength(2);
+    const firstSummary = candidates[0]!.summary as string;
+    expect(typeof firstSummary).toBe("string");
+    expect(firstSummary.length).toBeLessThanOrEqual(280);
+    expect(firstSummary).not.toContain("sk-secret1234567890");
+    expect(candidates[0]!.summaryLength).toBe(longProposal.length);
+    expect(candidates[1]!.summary).toBe("short proposal");
+    expect(candidates[1]!.summaryLength).toBe("short proposal".length);
+    expect(telemetry.ofType("moa.scored")).toHaveLength(2);
+  });
+
+  it("keeps summaries when persistReferenceProposals is explicitly true", async () => {
+    const { orchestrator, telemetry } = setup({
+      thresholds: { persistReferenceProposals: true },
+    });
+    await orchestrator.consult(baseRequest({ round: 1 }));
+    const candidates = telemetry.ofType("moa.candidate.completed");
+    expect(candidates[0]!.summary).toBe("proposal from ref-a");
+    expect(candidates[1]!.summary).toBe("proposal from ref-b");
+  });
+
+  it("writes only scores and lengths when persistReferenceProposals is false", async () => {
+    const { orchestrator, telemetry } = setup({
+      thresholds: { persistReferenceProposals: false },
+    });
+    await orchestrator.consult(baseRequest({ round: 1 }));
+
+    const candidates = telemetry.ofType("moa.candidate.completed");
+    expect(candidates).toHaveLength(2);
+    for (const candidate of candidates) {
+      expect("summary" in candidate).toBe(false);
+      expect(candidate.summary).toBeUndefined();
+    }
+    expect(candidates[0]!.summaryLength).toBe("proposal from ref-a".length);
+    expect(candidates[1]!.summaryLength).toBe("proposal from ref-b".length);
+    expect(telemetry.ofType("moa.scored")).toHaveLength(2);
+  });
+});

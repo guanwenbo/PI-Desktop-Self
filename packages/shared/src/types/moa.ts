@@ -516,6 +516,12 @@ export type MoaCandidateCompletedEvent = MoaTelemetryEventBase & {
   usage?: MoaTokenUsage;
   latencyMs: number;
   summaryLength?: number;
+  /**
+   * Truncated, redacted proposal summary. Only present when
+   * `settings.moa.thresholds.persistReferenceProposals` is enabled (default);
+   * disabled runs keep only scores and `summaryLength`.
+   */
+  summary?: string;
   errorCode?: string;
 };
 

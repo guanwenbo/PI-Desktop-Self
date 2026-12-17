@@ -510,4 +510,32 @@ describe("MoA JSONL telemetry writer", () => {
       expect(lines[0]).toMatchObject({ type: "moa.consultation.requested", eventSeq: 1 });
     });
   });
+
+  it("truncates and redacts candidate proposal summaries before writing", async () => {
+    await withTempDir(async (dir) => {
+      const path = moaTelemetryPath(dir);
+      const writer = createMoaTelemetry(path);
+      const secret = "sk-proj-abcdef1234567890";
+      writer.candidateCompleted({
+        sessionId: "s-1",
+        round: 1,
+        consultationId: CONSULT_ID,
+        routeId: "r1",
+        modelId: "m1",
+        status: "ok",
+        attempts: 1,
+        latencyMs: 50,
+        summaryLength: 1_000,
+        summary: `Bearer ${secret} ${"y".repeat(400)}`,
+      });
+      await writer.flush();
+
+      const line = readLines(path)[0]!;
+      expect(typeof line.summary).toBe("string");
+      const written = line.summary as string;
+      expect(written.length).toBeLessThanOrEqual(MOA_TELEMETRY_SUMMARY_MAX_CHARS);
+      expect(written).not.toContain(secret);
+      expect(line.summaryLength).toBe(1_000);
+    });
+  });
 });

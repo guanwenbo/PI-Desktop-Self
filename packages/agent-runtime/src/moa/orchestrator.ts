@@ -467,6 +467,10 @@ export class MoaOrchestrator {
     if (signal.aborted) return finishAborted();
 
     const references = this.deps.group.references;
+    // Telemetry keeps a truncated, redacted proposal summary by default; the
+    // setting only removes the text (scores and lengths stay).
+    const persistReferenceProposals =
+      this.deps.thresholds?.persistReferenceProposals !== false;
     if (references.length === 0) {
       return finishSkipped("failed_all_routes", true);
     }
@@ -517,6 +521,9 @@ export class MoaOrchestrator {
             latencyMs: candidate.latencyMs,
             ...(candidate.summaryLength !== undefined
               ? { summaryLength: candidate.summaryLength }
+              : {}),
+            ...(persistReferenceProposals && candidate.summary !== undefined
+              ? { summary: candidate.summary }
               : {}),
             ...(candidate.errorCode ? { errorCode: candidate.errorCode } : {}),
           }),

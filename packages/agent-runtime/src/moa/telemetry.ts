@@ -70,6 +70,7 @@ const EVENT_FIELDS: Record<MoaRuntimeEvent["type"], readonly string[]> = {
     "usage",
     "latencyMs",
     "summaryLength",
+    "summary",
     "errorCode",
   ],
   "moa.scored": ["consultationId", "routeId", "executionScore", "proposalScore", "kept", "rank"],
@@ -151,6 +152,8 @@ function sanitizeField(key: string, value: unknown): unknown {
   if (value === null) return NULLABLE_FIELDS.has(key) ? null : undefined;
   if (value === undefined) return undefined;
   if (key === "usage") return sanitizeUsage(value);
+  // Proposal summaries are always truncated and redacted, never raw text.
+  if (key === "summary" && typeof value === "string") return truncateProposalSummary(value);
   if (typeof value === "string") return redactTelemetryString(value);
   if (typeof value === "number") return Number.isFinite(value) ? value : undefined;
   if (typeof value === "boolean") return value;
