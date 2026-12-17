@@ -1,0 +1,34 @@
+crates/host-core/src/config_sync/domains.rs
+  h_b98c004121ae66 19,850-891
+crates/host-core/src/config_sync/domains_capture.rs
+  h_b98c004121ae66 3
+crates/host-core/src/db.rs
+  h_b98c004121ae66 10,21,47
+crates/host-core/src/db/completion_report_migration_tests.rs
+  h_b98c004121ae66 77
+crates/host-core/src/db/moa_experience_migration.rs
+  h_b98c004121ae66 1-326
+crates/host-core/src/db/mode_runs_migration.rs
+  h_b98c004121ae66 160
+crates/host-core/src/db/repositories.rs
+  h_b98c004121ae66 154,232,328-331
+crates/host-core/src/db/sync_workspace_migration.rs
+  h_b98c004121ae66 96
+crates/host-core/src/db/workspace_remote_migration.rs
+  h_b98c004121ae66 187-189
+crates/host-core/src/mode_runs/elapsed_tests.rs
+  h_b98c004121ae66 310
+crates/host-core/src/rpc/session_mode_migration_tests.rs
+  h_b98c004121ae66 343,430
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "ddb62879e989090028866c8465848abbeabf87af",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
