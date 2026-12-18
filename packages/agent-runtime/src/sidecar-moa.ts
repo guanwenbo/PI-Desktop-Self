@@ -326,7 +326,9 @@ function parseScoringGuidance(raw: Record<string, unknown>): Parsed<string | und
   if (value === undefined || value === null) return { value: undefined };
   if (typeof value !== "string") return fail("moa.scoringGuidance must be a string");
   const trimmed = value.trim();
-  if (trimmed.length > MOA_SCORING_GUIDANCE_MAX_LENGTH) {
+  // Count Unicode code points, matching host-core's `chars().count()`, so an
+  // emoji-based guidance that saves on the host is not rejected here.
+  if (Array.from(trimmed).length > MOA_SCORING_GUIDANCE_MAX_LENGTH) {
     return fail(
       `moa.scoringGuidance must be at most ${MOA_SCORING_GUIDANCE_MAX_LENGTH} characters`,
     );
