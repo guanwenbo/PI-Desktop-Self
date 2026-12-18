@@ -105,6 +105,11 @@ export type MoaOrchestratorDeps = {
   /** Active consultation-policy provider; absent uses the built-in default. */
   policy?: Pick<MoaPolicyProvider, "get">;
   thresholds?: MoaThresholds;
+  /**
+   * Custom scoring guidance from the session's MoaConfig override. When
+   * non-empty it replaces the policy's `scoringPrompt` for scoring calls.
+   */
+  scoringGuidance?: string;
   /** Cap on kept candidates; absent uses `MOA_DEFAULT_MAX_KEPT` (3). */
   maxKept?: number;
   /** Reference/decision call limits forwarded to the transport. */

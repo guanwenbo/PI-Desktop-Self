@@ -654,3 +654,72 @@ fn other_set_moa_group_errors_keep_their_wire_code() {
     });
     assert_eq!(error_code(&mapped), "CONFLICT");
 }
+
+#[tokio::test]
+async fn moa_config_update_validates_scoring_guidance_type_and_length_and_round_trips() {
+    let (_data, state, tx) = fixture();
+
+    // A valid custom guidance survives the write and read.
+    let mut with_guidance = valid_config();
+    with_guidance["scoringGuidance"] = json!("  Prefer concrete steps.  ");
+    let saved = call(
+        &state,
+        &tx,
+        "moa_config_update",
+        json!({ "config": with_guidance, "expectedRevision": 0 }),
+    )
+    .await
+    .unwrap();
+    assert_eq!(
+        saved["config"]["scoringGuidance"],
+        "  Prefer concrete steps.  "
+    );
+
+    // Empty and over-long-but-trimmed inputs are accepted (empty clears).
+    let mut cleared = saved["config"].clone();
+    cleared["scoringGuidance"] = json!("");
+    call(
+        &state,
+        &tx,
+        "moa_config_update",
+        json!({ "config": cleared, "expectedRevision": 1 }),
+    )
+    .await
+    .unwrap();
+
+    // Non-string and over-long values are rejected before the write.
+    let mut non_string = valid_config();
+    non_string["scoringGuidance"] = json!(42);
+    let err = call(
+        &state,
+        &tx,
+        "moa_config_update",
+        json!({ "config": non_string, "expectedRevision": 2 }),
+    )
+    .await
+    .unwrap_err();
+    assert_eq!(error_code(&err), "VALIDATION_FAILED");
+
+    let mut too_long = valid_config();
+    too_long["scoringGuidance"] = json!("x".repeat(4001));
+    let err = call(
+        &state,
+        &tx,
+        "moa_config_update",
+        json!({ "config": too_long, "expectedRevision": 2 }),
+    )
+    .await
+    .unwrap_err();
+    assert_eq!(error_code(&err), "VALIDATION_FAILED");
+
+    let mut limit = valid_config();
+    limit["scoringGuidance"] = json!("x".repeat(4000));
+    call(
+        &state,
+        &tx,
+        "moa_config_update",
+        json!({ "config": limit, "expectedRevision": 2 }),
+    )
+    .await
+    .unwrap();
+}

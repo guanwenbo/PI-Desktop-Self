@@ -82,6 +82,8 @@ export type MoaBridgeDeps = {
   /** host-core experience RPCs; absent means no persistence (test/no-op). */
   experienceRpc?: MoaExperienceRpc;
   thresholds?: MoaThresholds;
+  /** Custom scoring guidance overriding the policy's scoring prompt. */
+  scoringGuidance?: string;
   maxKept?: number;
   limits?: MoaReferenceLimits;
   /** Verifier cadence in request-boundary rounds; defaults to 10. */
@@ -158,6 +160,7 @@ export function buildMoaBridge(deps: MoaBridgeDeps): MoaBridge | null {
     ...(deps.telemetry ? { telemetry: deps.telemetry } : {}),
     ...(deps.policy ? { policy: deps.policy } : {}),
     ...(deps.thresholds ? { thresholds: deps.thresholds } : {}),
+    ...(deps.scoringGuidance ? { scoringGuidance: deps.scoringGuidance } : {}),
     ...(deps.maxKept !== undefined ? { maxKept: deps.maxKept } : {}),
     ...(deps.limits ? { limits: deps.limits } : {}),
     ...(deps.now ? { now: deps.now } : {}),

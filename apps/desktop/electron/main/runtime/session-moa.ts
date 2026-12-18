@@ -380,12 +380,17 @@ export async function resolveSessionMoaLaunch(
     decisionProvider = undefined;
   }
 
+  const scoringGuidance =
+    typeof moaConfig.scoringGuidance === "string" && moaConfig.scoringGuidance.trim()
+      ? moaConfig.scoringGuidance.trim()
+      : undefined;
   return {
     group,
     providers: resolvedProviders,
     ...(decisionModel ? { decisionModel } : {}),
     ...(decisionProvider ? { decisionProvider } : {}),
     ...(isRecord(moaConfig.thresholds) ? { thresholds: moaConfig.thresholds } : {}),
+    ...(scoringGuidance ? { scoringGuidance } : {}),
     ...(isRecord(moaConfig.verifier) ? { verifier: moaConfig.verifier } : {}),
     ...(isRecord(moaConfig.referenceLimits)
       ? { referenceLimits: moaConfig.referenceLimits }

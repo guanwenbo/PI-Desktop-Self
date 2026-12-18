@@ -23,14 +23,22 @@ const {
   modelSelectOptions,
   referenceRoutes,
   selectedGroupAfterRemoval,
+  parseThresholdInput,
   summarizeMoaConfig,
   summaryGroupOf,
   thinkingChoice,
+  thresholdText,
 } = await import("../src/components/settings/moa-dialog.ts");
 
-const { emptyMoaConfig, saveMoaConfig } = await import(
-  "../src/components/settings/moa-settings.ts"
-);
+const {
+  emptyMoaConfig,
+  moaValidationErrorKey,
+  prepareMoaConfigForSave,
+  saveMoaConfig,
+  setMoaThreshold,
+  setScoringGuidance,
+  validateMoaConfig,
+} = await import("../src/components/settings/moa-settings.ts");
 
 const SETTINGS_DIR = new URL("../src/components/settings/", import.meta.url);
 const read = (name) => readFile(new URL(name, SETTINGS_DIR), "utf8");
@@ -331,4 +339,143 @@ test("model settings drops the legacy strategy reference rows but keeps the migr
   assert.match(page, /hasLegacyStrategyReference=\{!!settings\.strategyReference\}/);
   assert.match(page, /<MoaSettingsSection[\s\S]*modelOptions=\{strategyReferenceOptions\}/);
   assert.match(page, /<MoaSettingsSection[\s\S]*thinkingLevelsFor=\{strategyReferenceThinkingLevelsFor\}/);
+});
+
+test("threshold inputs clear on blank, parse finite numbers and ignore non-numeric text", () => {
+  assert.equal(thresholdText(undefined), "");
+  assert.equal(thresholdText(0.5), "0.5");
+  assert.deepEqual(parseThresholdInput(""), { ok: true, value: undefined });
+  assert.deepEqual(parseThresholdInput("  0.55 "), { ok: true, value: 0.55 });
+  assert.deepEqual(parseThresholdInput("1.5"), { ok: true, value: 1.5 });
+  assert.deepEqual(parseThresholdInput("abc"), { ok: false });
+});
+
+test("thresholds and scoring guidance helpers round-trip through save preparation", () => {
+  let config = { ...sampleConfig(), thresholds: { persistReferenceProposals: false } };
+  config = setMoaThreshold(config, "executionScoreThreshold", 0.6);
+  config = setMoaThreshold(config, "proposalScoreThreshold", 0.8);
+  assert.deepEqual(config.thresholds, {
+    persistReferenceProposals: false,
+    executionScoreThreshold: 0.6,
+    proposalScoreThreshold: 0.8,
+  });
+  config = setMoaThreshold(config, "executionScoreThreshold", undefined);
+  assert.equal("executionScoreThreshold" in config.thresholds, false);
+  assert.equal(validateMoaConfig(config), null);
+
+  // Clearing the last threshold drops the thresholds object entirely.
+  const onlyExecution = { ...sampleConfig(), thresholds: { executionScoreThreshold: 0.6 } };
+  const cleared = setMoaThreshold(onlyExecution, "executionScoreThreshold", undefined);
+  assert.equal("thresholds" in cleared, false);
+
+  // Raw guidance stays editable in the draft; save trims it and drops blanks.
+  config = setScoringGuidance(config, "  Prefer concrete steps.  ");
+  assert.equal(config.scoringGuidance, "  Prefer concrete steps.  ");
+  const prepared = prepareMoaConfigForSave(config);
+  assert.equal(prepared.scoringGuidance, "Prefer concrete steps.");
+  assert.equal(
+    "scoringGuidance" in prepareMoaConfigForSave(setScoringGuidance(prepared, "")),
+    false,
+  );
+  assert.equal(
+    "scoringGuidance" in prepareMoaConfigForSave({ ...prepared, scoringGuidance: "   " }),
+    false,
+  );
+});
+
+test("local validation rejects out-of-range thresholds and over-long guidance before saving", async () => {
+  const base = sampleConfig();
+  assert.equal(
+    validateMoaConfig({
+      ...base,
+      thresholds: { executionScoreThreshold: 0.5, proposalScoreThreshold: 0.7 },
+    }),
+    null,
+  );
+  for (const thresholds of [
+    { executionScoreThreshold: -0.01 },
+    { executionScoreThreshold: 1.01 },
+    { proposalScoreThreshold: -1 },
+    { proposalScoreThreshold: 2 },
+    { executionScoreThreshold: Number.NaN },
+  ]) {
+    assert.equal(validateMoaConfig({ ...base, thresholds }), "thresholdOutOfRange");
+  }
+  assert.equal(moaValidationErrorKey("thresholdOutOfRange"), "moa.errors.VALIDATION_FAILED");
+  assert.equal(moaValidationErrorKey("noRoutes"), "settings.moa.noRoutes");
+
+  assert.equal(validateMoaConfig({ ...base, scoringGuidance: "x".repeat(4000) }), null);
+  const tooLong = validateMoaConfig({
+    ...base,
+    scoringGuidance: `  ${"x".repeat(4001)}  `,
+  });
+  assert.equal(tooLong, "scoringGuidanceTooLong");
+  assert.equal(moaValidationErrorKey(tooLong), "moa.errors.VALIDATION_FAILED");
+
+  let calls = 0;
+  const outcome = await saveMoaConfig(
+    {
+      getConfig: async () => ({ config: null, revision: 0 }),
+      updateConfig: async () => {
+        calls += 1;
+        throw new Error("must not be called");
+      },
+    },
+    { ...base, thresholds: { executionScoreThreshold: 1.5 } },
+    1,
+  );
+  assert.equal(calls, 0);
+  assert.deepEqual(outcome, {
+    ok: false,
+    errorKey: "moa.errors.VALIDATION_FAILED",
+    conflict: false,
+  });
+
+  // A valid draft sends trimmed guidance and explicit thresholds to updateConfig.
+  const sent = [];
+  const saved = await saveMoaConfig(
+    {
+      getConfig: async () => ({ config: null, revision: 0 }),
+      updateConfig: async (config, revision) => {
+        sent.push({ config, revision });
+        return { config: { ...config, revision: revision + 1 }, revision: revision + 1 };
+      },
+    },
+    {
+      ...base,
+      thresholds: { executionScoreThreshold: 0.6, proposalScoreThreshold: 0.8 },
+      scoringGuidance: "  Prefer concrete steps.  ",
+    },
+    4,
+  );
+  assert.equal(saved.ok, true);
+  assert.equal(sent.length, 1);
+  assert.deepEqual(sent[0].config.thresholds, {
+    executionScoreThreshold: 0.6,
+    proposalScoreThreshold: 0.8,
+  });
+  assert.equal(sent[0].config.scoringGuidance, "Prefer concrete steps.");
+});
+
+test("dialog view exposes threshold inputs and a scoring guidance textarea", async () => {
+  const view = await read("MoaSettingsDialogView.tsx");
+  for (const key of [
+    "settings.moa.scoringSection",
+    "settings.moa.scoringSectionDesc",
+    "settings.moa.executionScoreThreshold",
+    "settings.moa.proposalScoreThreshold",
+    "settings.moa.scoringGuidance",
+    "settings.moa.scoringGuidancePlaceholder",
+    "settings.moa.scoringGuidanceDesc",
+  ]) {
+    assert.ok(view.includes(`"${key}"`), `view references ${key}`);
+  }
+  assert.match(view, /type="number"[\s\S]*?step=\{0\.05\}/);
+  assert.match(view, /placeholder=\{String\(MOA_DEFAULT_EXECUTION_SCORE_THRESHOLD\)\}/);
+  assert.match(view, /placeholder=\{String\(MOA_DEFAULT_PROPOSAL_SCORE_THRESHOLD\)\}/);
+  assert.match(view, /<Textarea[\s\S]*?value=\{draft\.scoringGuidance \?\? ""\}/);
+  assert.match(view, /setMoaThreshold\(current, key, parsed\.value\)/);
+  assert.match(view, /setScoringGuidance\(current, event\.target\.value\)/);
+  const dialog = await read("MoaSettingsDialog.tsx");
+  assert.match(dialog, /moaValidationErrorKey\(issue\)/);
 });

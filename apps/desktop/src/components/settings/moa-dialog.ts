@@ -183,3 +183,26 @@ export function thinkingChoice(
     providerId && modelId ? thinkingLevelsFor(providerId, modelId) : ["off"];
   return { levels, value: clamp(level, levels) };
 }
+
+/** Default threshold placeholders mirrored from the shared MoA contract. */
+export const MOA_DEFAULT_EXECUTION_SCORE_THRESHOLD = 0.5;
+export const MOA_DEFAULT_PROPOSAL_SCORE_THRESHOLD = 0.7;
+
+/** Text shown in a threshold input; absent stays blank (placeholder shows). */
+export function thresholdText(value: number | undefined): string {
+  return value === undefined ? "" : String(value);
+}
+
+/**
+ * Parse a threshold input: blank clears the override, a finite number is
+ * written (range validation happens on save), non-numeric text is ignored.
+ */
+export function parseThresholdInput(
+  raw: string,
+): { ok: true; value: number | undefined } | { ok: false } {
+  const text = raw.trim();
+  if (text === "") return { ok: true, value: undefined };
+  const value = Number(text);
+  if (!Number.isFinite(value)) return { ok: false };
+  return { ok: true, value };
+}

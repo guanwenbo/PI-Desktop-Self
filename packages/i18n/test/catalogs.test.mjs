@@ -370,6 +370,8 @@ test("MoA settings, session picker, panel, and error copy is localized in every 
       "decisionModelDesc", "decisionFollowPrimary", "decisionExplicit",
       "decisionIncomplete", "thresholds", "thresholdsDesc", "executionScoreThreshold",
       "proposalScoreThreshold", "persistReferenceProposals",
+      "scoringSection", "scoringSectionDesc", "scoringGuidance",
+      "scoringGuidancePlaceholder", "scoringGuidanceDesc",
       "persistReferenceProposalsDesc", "verifier", "verifierDesc", "verifierInterval",
       "legacyMigrationTitle", "legacyMigrationDesc", "legacyMigrationUndo",
       "legacyMigrationUndoDesc", "openPanel", "saved", "saveFailed", "saveConflict",

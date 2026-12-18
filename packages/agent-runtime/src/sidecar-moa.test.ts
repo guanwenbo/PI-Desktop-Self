@@ -278,3 +278,35 @@ describe("attachMoaVendorAuth", () => {
     expect(Object.keys(result.providers).sort()).toEqual(["primary", "ref-a"]);
   });
 });
+
+describe("parseMoaLaunchParams: scoringGuidance", () => {
+  it("passes a trimmed custom scoring guidance through", () => {
+    const parsed = parseMoaLaunchParams(validMoa({ scoringGuidance: "  Prefer concrete steps.  " }));
+    expect(parsed.warning).toBeUndefined();
+    expect(parsed.moa?.scoringGuidance).toBe("Prefer concrete steps.");
+  });
+
+  it("omits blank or null guidance so the policy scoring prompt stays in use", () => {
+    for (const value of [undefined, null, "", "   \n  "]) {
+      const parsed = parseMoaLaunchParams(validMoa({ scoringGuidance: value }));
+      expect(parsed.warning).toBeUndefined();
+      expect(parsed.moa).toBeDefined();
+      expect("scoringGuidance" in (parsed.moa ?? {})).toBe(false);
+    }
+  });
+
+  it("rejects non-string and over-long guidance", () => {
+    for (const [label, value] of [
+      ["non-string", 42],
+      ["over-long", "x".repeat(4001)],
+    ] as const) {
+      const parsed = parseMoaLaunchParams(validMoa({ scoringGuidance: value }));
+      expect(parsed.moa, label).toBeUndefined();
+      expect(parsed.warning, label).toMatch(/scoringGuidance/);
+    }
+    // 4000 characters after trimming is accepted.
+    const limit = parseMoaLaunchParams(validMoa({ scoringGuidance: `  ${"x".repeat(4000)}  ` }));
+    expect(limit.warning).toBeUndefined();
+    expect(limit.moa?.scoringGuidance).toHaveLength(4000);
+  });
+});

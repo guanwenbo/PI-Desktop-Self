@@ -19,6 +19,7 @@ import { MoaSettingsDialogView } from "./MoaSettingsDialogView";
 import {
   addModelGroup,
   loadMoaConfig,
+  moaValidationErrorKey,
   prepareMoaConfigForSave,
   removeModelGroup,
   saveMoaConfig,
@@ -252,7 +253,7 @@ export function MoaSettingsDialog({
     if (!draft || savingRef.current) return;
     const issue = validateMoaConfig(draft);
     if (issue) {
-      setErrorKey(`settings.moa.${issue}`);
+      setErrorKey(moaValidationErrorKey(issue));
       setConflict(false);
       return;
     }

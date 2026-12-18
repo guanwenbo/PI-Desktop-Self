@@ -198,6 +198,25 @@
   align-self: flex-start;
 }
 
+.moa-scoring-section {
+  margin-top: 4px;
+  padding-top: 12px;
+  border-top: 1px solid var(--ds-border-subtle);
+}
+
+.moa-scoring-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 12px;
+}
+
+.moa-scoring-desc {
+  margin: 0;
+  color: var(--ds-text-muted);
+  font-size: var(--text-sm);
+  line-height: var(--leading-body);
+}
+
 .moa-route-list {
   display: flex;
   flex-direction: column;

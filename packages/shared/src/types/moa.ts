@@ -124,6 +124,12 @@ export type MoaConfig = {
   /** Absent means `{ mode: "follow-primary" }`. */
   decisionModel?: MoaDecisionModel;
   thresholds?: MoaThresholds;
+  /**
+   * Custom scoring guidance for the decision model. When non-empty it
+   * overrides the active consultation policy's `scoringPrompt`; absent or
+   * blank keeps using the policy (built-in default when no policy exists).
+   */
+  scoringGuidance?: string;
   verifier?: MoaVerifierConfig;
   referenceLimits?: MoaReferenceLimits;
   legacyMigration?: MoaLegacyMigration | null;

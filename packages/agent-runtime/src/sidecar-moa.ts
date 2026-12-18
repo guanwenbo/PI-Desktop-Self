@@ -317,6 +317,23 @@ function parseReferenceLimits(raw: unknown): Parsed<MoaReferenceLimits> {
   return { value: limits };
 }
 
+/** Upper bound on the trimmed custom scoring guidance, matching host-core. */
+export const MOA_SCORING_GUIDANCE_MAX_LENGTH = 4000;
+
+/** Optional custom scoring guidance; blank clears it (use the policy prompt). */
+function parseScoringGuidance(raw: Record<string, unknown>): Parsed<string | undefined> {
+  const value = raw.scoringGuidance;
+  if (value === undefined || value === null) return { value: undefined };
+  if (typeof value !== "string") return fail("moa.scoringGuidance must be a string");
+  const trimmed = value.trim();
+  if (trimmed.length > MOA_SCORING_GUIDANCE_MAX_LENGTH) {
+    return fail(
+      `moa.scoringGuidance must be at most ${MOA_SCORING_GUIDANCE_MAX_LENGTH} characters`,
+    );
+  }
+  return { value: trimmed.length > 0 ? trimmed : undefined };
+}
+
 /**
  * Validate the raw `moa` launch param.
  *
@@ -375,6 +392,8 @@ export function parseMoaLaunchParams(raw: unknown): ParsedMoaLaunchParams {
   if (verifier.warning !== undefined) return { warning: verifier.warning };
   const referenceLimits = parseReferenceLimits(raw.referenceLimits);
   if (referenceLimits.warning !== undefined) return { warning: referenceLimits.warning };
+  const scoringGuidance = parseScoringGuidance(raw);
+  if (scoringGuidance.warning !== undefined) return { warning: scoringGuidance.warning };
 
   return {
     moa: {
@@ -383,6 +402,7 @@ export function parseMoaLaunchParams(raw: unknown): ParsedMoaLaunchParams {
       ...(decisionModel !== undefined ? { decisionModel } : {}),
       ...(decisionProvider !== undefined ? { decisionProvider } : {}),
       ...(Object.keys(thresholds.value).length > 0 ? { thresholds: thresholds.value } : {}),
+      ...(scoringGuidance.value !== undefined ? { scoringGuidance: scoringGuidance.value } : {}),
       ...(Object.keys(verifier.value).length > 0 ? { verifier: verifier.value } : {}),
       ...(Object.keys(referenceLimits.value).length > 0
         ? { referenceLimits: referenceLimits.value }
