@@ -53,8 +53,16 @@
   .composer-model-thinking-model {
     max-width: 96px;
   }
-}
+  /* The group picker gives up label width earlier than the model chip so the
+     context ring, picker and model chip stay on one row at the 480px floor. */
+  .moa-group-picker-trigger {
+    max-width: 124px;
+  }
 
+  .moa-group-picker-trigger .composer-model-thinking-model {
+    max-width: 88px;
+  }
+}
 @container composer-stack (max-width: 450px) {
   .composer-right .composer-model-thinking-chip {
     width: 32px;
