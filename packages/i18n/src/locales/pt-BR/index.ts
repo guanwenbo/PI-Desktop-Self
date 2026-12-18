@@ -1841,6 +1841,8 @@ export const ptBR = {
       decisionFollowPrimary: "Usar o modelo principal",
       decisionExplicit: "Usar um modelo específico",
       decisionIncomplete: "Escolha um serviço de IA e um modelo para o modelo de decisão.",
+      thresholdOutOfRange: "Informe um limiar entre 0 e 1.",
+      scoringGuidanceTooLong: "A diretriz de pontuação pode ter no máximo 4000 caracteres.",
       thresholds: "Limiares de candidatos",
       thresholdsDesc: "Respostas com nota abaixo destes valores são descartadas; nota igual ao limiar é mantida.",
       scoringSection: "Pontuação e limiares",

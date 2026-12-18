@@ -1868,6 +1868,8 @@ sklm: {
       "decisionFollowPrimary": "Hauptmodell verwenden",
       "decisionExplicit": "Bestimmtes Modell verwenden",
       "decisionIncomplete": "Wähle einen KI-Anbieter und ein Modell für das Entscheidungsmodell.",
+      "thresholdOutOfRange": "Gib einen Schwellenwert zwischen 0 und 1 ein.",
+      "scoringGuidanceTooLong": "Bewertungsvorgaben dürfen höchstens 4000 Zeichen lang sein.",
       "thresholds": "Schwellenwerte für Kandidaten",
       "thresholdsDesc": "Antworten unterhalb dieser Werte werden verworfen; ein Wert genau auf der Schwelle bleibt erhalten.",
       "scoringSection": "Bewertung & Schwellenwerte",

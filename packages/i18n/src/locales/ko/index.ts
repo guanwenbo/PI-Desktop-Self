@@ -1879,6 +1879,8 @@ sklm: {
       decisionFollowPrimary: "주 모델 사용",
       decisionExplicit: "특정 모델 사용",
       decisionIncomplete: "결정 모델에 사용할 AI 서비스와 모델을 선택하세요.",
+      thresholdOutOfRange: "기준 점수는 0에서 1 사이여야 합니다.",
+      scoringGuidanceTooLong: "채점 기준 지침은 최대 4000자까지 입력할 수 있습니다.",
       thresholds: "후보 기준 점수",
       thresholdsDesc: "이 값보다 낮은 응답은 버리고, 기준과 같은 점수는 유지합니다.",
       scoringSection: "채점 및 기준",

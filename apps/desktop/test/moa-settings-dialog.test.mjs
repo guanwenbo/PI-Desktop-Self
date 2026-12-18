@@ -15,6 +15,8 @@ import { loadStyles } from "./helpers/styles.mjs";
 register(new URL("./helpers/ts-import-hooks.mjs", import.meta.url));
 
 const {
+  MOA_DEFAULT_EXECUTION_SCORE_THRESHOLD,
+  MOA_DEFAULT_PROPOSAL_SCORE_THRESHOLD,
   decodeModelValue,
   encodeModelValue,
   formatMoaSummary,
@@ -29,6 +31,22 @@ const {
   thinkingChoice,
   thresholdText,
 } = await import("../src/components/settings/moa-dialog.ts");
+
+const sharedMoa = await import("@pi-desktop/shared");
+test("dialog threshold placeholders reuse the shared MoA defaults", () => {
+  assert.equal(
+    MOA_DEFAULT_EXECUTION_SCORE_THRESHOLD,
+    sharedMoa.MOA_DEFAULT_EXECUTION_SCORE_THRESHOLD,
+  );
+  assert.equal(
+    MOA_DEFAULT_PROPOSAL_SCORE_THRESHOLD,
+    sharedMoa.MOA_DEFAULT_PROPOSAL_SCORE_THRESHOLD,
+  );
+  assert.deepEqual(
+    [MOA_DEFAULT_EXECUTION_SCORE_THRESHOLD, MOA_DEFAULT_PROPOSAL_SCORE_THRESHOLD],
+    [0.5, 0.7],
+  );
+});
 
 const {
   emptyMoaConfig,
@@ -401,7 +419,7 @@ test("local validation rejects out-of-range thresholds and over-long guidance be
   ]) {
     assert.equal(validateMoaConfig({ ...base, thresholds }), "thresholdOutOfRange");
   }
-  assert.equal(moaValidationErrorKey("thresholdOutOfRange"), "moa.errors.VALIDATION_FAILED");
+  assert.equal(moaValidationErrorKey("thresholdOutOfRange"), "settings.moa.thresholdOutOfRange");
   assert.equal(moaValidationErrorKey("noRoutes"), "settings.moa.noRoutes");
 
   assert.equal(validateMoaConfig({ ...base, scoringGuidance: "x".repeat(4000) }), null);
@@ -410,7 +428,15 @@ test("local validation rejects out-of-range thresholds and over-long guidance be
     scoringGuidance: `  ${"x".repeat(4001)}  `,
   });
   assert.equal(tooLong, "scoringGuidanceTooLong");
-  assert.equal(moaValidationErrorKey(tooLong), "moa.errors.VALIDATION_FAILED");
+  assert.equal(moaValidationErrorKey(tooLong), "settings.moa.scoringGuidanceTooLong");
+
+  // Guidance length is counted in Unicode code points like host-core, so 4000
+  // astral-plane emoji (8000 UTF-16 code units) are accepted and 4001 are not.
+  assert.equal(validateMoaConfig({ ...base, scoringGuidance: "😀".repeat(4000) }), null);
+  assert.equal(
+    validateMoaConfig({ ...base, scoringGuidance: "😀".repeat(4001) }),
+    "scoringGuidanceTooLong",
+  );
 
   let calls = 0;
   const outcome = await saveMoaConfig(
@@ -427,7 +453,7 @@ test("local validation rejects out-of-range thresholds and over-long guidance be
   assert.equal(calls, 0);
   assert.deepEqual(outcome, {
     ok: false,
-    errorKey: "moa.errors.VALIDATION_FAILED",
+    errorKey: "settings.moa.thresholdOutOfRange",
     conflict: false,
   });
 

@@ -1883,6 +1883,8 @@ sklm: {
       decisionFollowPrimary: "Use the primary model",
       decisionExplicit: "Use a specific model",
       decisionIncomplete: "Choose an AI service and a model for the decision model.",
+      thresholdOutOfRange: "Enter a threshold between 0 and 1.",
+      scoringGuidanceTooLong: "Scoring guidance can be at most 4000 characters.",
       thresholds: "Candidate thresholds",
       thresholdsDesc: "Answers scored below these values are dropped; a score equal to the threshold is kept.",
       scoringSection: "Scoring & thresholds",

@@ -1868,6 +1868,8 @@ sklm: {
       "decisionFollowPrimary": "Usar el modelo principal",
       "decisionExplicit": "Usar un modelo concreto",
       "decisionIncomplete": "Elige un servicio de IA y un modelo para el modelo de decisión.",
+      "thresholdOutOfRange": "Introduce un umbral entre 0 y 1.",
+      "scoringGuidanceTooLong": "El criterio de puntuación puede tener como máximo 4000 caracteres.",
       "thresholds": "Umbrales de candidatos",
       "thresholdsDesc": "Las respuestas por debajo de estos valores se descartan; una puntuación igual al umbral se conserva.",
       "scoringSection": "Puntuación y umbrales",

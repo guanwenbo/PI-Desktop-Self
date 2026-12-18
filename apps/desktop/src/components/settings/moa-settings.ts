@@ -288,12 +288,8 @@ export type MoaValidationIssue =
   | "thresholdOutOfRange"
   | "scoringGuidanceTooLong";
 
-/** i18n key for a local validation issue. Threshold/guidance issues surface the
- * shared `moa.errors.VALIDATION_FAILED` copy host-core would return. */
+/** i18n key for a local validation issue. */
 export function moaValidationErrorKey(issue: MoaValidationIssue): string {
-  if (issue === "thresholdOutOfRange" || issue === "scoringGuidanceTooLong") {
-    return "moa.errors.VALIDATION_FAILED";
-  }
   return `settings.moa.${issue}`;
 }
 
@@ -328,7 +324,8 @@ export function validateMoaConfig(config: MoaConfig): MoaValidationIssue | null 
     }
   }
   const guidance = config.scoringGuidance?.trim();
-  if (guidance && guidance.length > MOA_SCORING_GUIDANCE_MAX_LENGTH) {
+  // Code points, matching host-core's `chars().count()` and the sidecar.
+  if (guidance && Array.from(guidance).length > MOA_SCORING_GUIDANCE_MAX_LENGTH) {
     return "scoringGuidanceTooLong";
   }
   return null;

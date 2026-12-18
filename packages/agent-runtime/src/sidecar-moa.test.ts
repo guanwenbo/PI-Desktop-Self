@@ -309,4 +309,20 @@ describe("parseMoaLaunchParams: scoringGuidance", () => {
     expect(limit.warning).toBeUndefined();
     expect(limit.moa?.scoringGuidance).toHaveLength(4000);
   });
+
+  it("counts guidance length by Unicode code points, matching host-core", () => {
+    // 4000 astral-plane emoji are 4000 code points (8000 UTF-16 code units):
+    // the host accepts them, so the sidecar boundary must accept them too.
+    const atLimit = parseMoaLaunchParams(
+      validMoa({ scoringGuidance: "😀".repeat(4000) }),
+    );
+    expect(atLimit.warning).toBeUndefined();
+    expect(Array.from(atLimit.moa?.scoringGuidance ?? "")).toHaveLength(4000);
+
+    const overLimit = parseMoaLaunchParams(
+      validMoa({ scoringGuidance: "😀".repeat(4001) }),
+    );
+    expect(overLimit.moa).toBeUndefined();
+    expect(overLimit.warning).toMatch(/scoringGuidance/);
+  });
 });
