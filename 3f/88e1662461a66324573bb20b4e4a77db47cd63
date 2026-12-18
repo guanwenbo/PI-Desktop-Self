@@ -1,0 +1,22 @@
+apps/desktop/src/components/MoaGroupPicker.tsx
+  h_b98c004121ae66 29,50-55,58-63,211-221,224-236,254,257-263,293,299-308,325,334-336,378,392-398,400,406
+apps/desktop/src/features/chat/composer/ComposerToolbar.tsx
+  h_b98c004121ae66 201
+apps/desktop/src/styles/composer-menus.css
+  h_b98c004121ae66 186-214
+apps/desktop/src/styles/responsive.css
+  h_b98c004121ae66 56-60,62-65
+apps/desktop/test/moa-group-picker.test.mjs
+  h_b98c004121ae66 390,397-434
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "3f88e1662461a66324573bb20b4e4a77db47cd63",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
