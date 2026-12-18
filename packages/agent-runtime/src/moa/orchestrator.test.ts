@@ -531,3 +531,46 @@ describe("MoaOrchestrator: persistReferenceProposals", () => {
     expect(telemetry.ofType("moa.scored")).toHaveLength(2);
   });
 });
+
+describe("MoaOrchestrator: custom scoring guidance", () => {
+  it("prefers the config scoringGuidance over the policy scoringPrompt", async () => {
+    let prompt = "";
+    const { orchestrator } = setup({
+      policy: {
+        get: async () => ({
+          ...DEFAULT_MOA_POLICY,
+          revision: 2,
+          scoringPrompt: "Policy guidance.",
+        }),
+      },
+      scoringGuidance: "  Session guidance.  ",
+      callDecision: async (_decision, input) => {
+        prompt = input.prompt;
+        return okOutcome(GOOD_SCORES);
+      },
+    });
+    await orchestrator.consult(baseRequest({ round: 1 }));
+    expect(prompt).toContain("Session guidance.");
+    expect(prompt).not.toContain("Policy guidance.");
+  });
+
+  it("falls back to the policy scoringPrompt when the config guidance is blank", async () => {
+    let prompt = "";
+    const { orchestrator } = setup({
+      policy: {
+        get: async () => ({
+          ...DEFAULT_MOA_POLICY,
+          revision: 2,
+          scoringPrompt: "Policy guidance.",
+        }),
+      },
+      scoringGuidance: "   ",
+      callDecision: async (_decision, input) => {
+        prompt = input.prompt;
+        return okOutcome(GOOD_SCORES);
+      },
+    });
+    await orchestrator.consult(baseRequest({ round: 1 }));
+    expect(prompt).toContain("Policy guidance.");
+  });
+});

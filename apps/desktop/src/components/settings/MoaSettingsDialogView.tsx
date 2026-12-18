@@ -6,10 +6,11 @@
  * two-column editor: group list on the left, selected group on the right,
  * default group and decision model in the footer.
  */
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { MoaConfig, MoaModelGroup, ThinkingLevel } from "@pi-desktop/shared";
 import { clampedStrategyReferenceThinking } from "../../lib/strategy-reference";
-import { Button, Field, Input, OverlayBackdrop, SettingsToggle, cx, portalOverlay } from "../ui";
+import { Button, Field, Input, OverlayBackdrop, SettingsToggle, Textarea, cx, portalOverlay } from "../ui";
 import { IconPlus } from "../icons";
 import { SettingsMenuSelect } from "./SettingsMenuSelect";
 import { MoaRouteEditorRow } from "./MoaRouteEditorRow";
@@ -21,15 +22,21 @@ import {
   setDecisionModelMode,
   setDecisionModelRoute,
   setDefaultGroupId,
+  setMoaThreshold,
+  setScoringGuidance,
   updateModelGroup,
 } from "./moa-settings";
 import {
+  MOA_DEFAULT_EXECUTION_SCORE_THRESHOLD,
+  MOA_DEFAULT_PROPOSAL_SCORE_THRESHOLD,
   decodeModelValue,
   encodeModelValue,
   modelLabelFor,
   modelSelectOptions,
+  parseThresholdInput,
   referenceRoutes,
   thinkingChoice,
+  thresholdText,
   type MoaTranslate,
   type ThinkingLevelsFor,
 } from "./moa-dialog";
@@ -86,6 +93,36 @@ export function MoaSettingsDialogView({
     decision.modelId ?? "",
     decision.thinkingLevel,
   );
+  const executionThreshold = draft.thresholds?.executionScoreThreshold;
+  const proposalThreshold = draft.thresholds?.proposalScoreThreshold;
+  const [executionText, setExecutionText] = useState(() => thresholdText(executionThreshold));
+  const [proposalText, setProposalText] = useState(() => thresholdText(proposalThreshold));
+  // Keep the inputs in sync when the draft changes from outside (reload),
+  // without clobbering intermediate text like "0." that already parses to the
+  // same number.
+  useEffect(() => {
+    setExecutionText((text) => {
+      const parsed = parseThresholdInput(text);
+      return parsed.ok && parsed.value === executionThreshold ? text : thresholdText(executionThreshold);
+    });
+  }, [executionThreshold]);
+  useEffect(() => {
+    setProposalText((text) => {
+      const parsed = parseThresholdInput(text);
+      return parsed.ok && parsed.value === proposalThreshold ? text : thresholdText(proposalThreshold);
+    });
+  }, [proposalThreshold]);
+
+  const changeThreshold = (
+    key: "executionScoreThreshold" | "proposalScoreThreshold",
+    raw: string,
+    setText: (value: string) => void,
+  ) => {
+    setText(raw);
+    const parsed = parseThresholdInput(raw);
+    if (!parsed.ok) return;
+    onEdit((current) => setMoaThreshold(current, key, parsed.value));
+  };
 
   const changeDecisionModel = (value: string) => {
     const { providerId, modelId } = decodeModelValue(value);
@@ -290,6 +327,55 @@ export function MoaSettingsDialogView({
                 {t("settings.moa.groupsEmptyHint")}
               </div>
             )}
+
+            <div className="moa-editor-section moa-scoring-section">
+              <div className="moa-editor-section-title">{t("settings.moa.scoringSection")}</div>
+              <p className="moa-scoring-desc">{t("settings.moa.scoringSectionDesc")}</p>
+              <div className="moa-scoring-fields">
+                <Field label={t("settings.moa.executionScoreThreshold")}>
+                  <Input
+                    type="number"
+                    inputMode="decimal"
+                    min={0}
+                    max={1}
+                    step={0.05}
+                    value={executionText}
+                    placeholder={String(MOA_DEFAULT_EXECUTION_SCORE_THRESHOLD)}
+                    disabled={saving}
+                    onChange={(event) =>
+                      changeThreshold("executionScoreThreshold", event.target.value, setExecutionText)
+                    }
+                  />
+                </Field>
+                <Field label={t("settings.moa.proposalScoreThreshold")}>
+                  <Input
+                    type="number"
+                    inputMode="decimal"
+                    min={0}
+                    max={1}
+                    step={0.05}
+                    value={proposalText}
+                    placeholder={String(MOA_DEFAULT_PROPOSAL_SCORE_THRESHOLD)}
+                    disabled={saving}
+                    onChange={(event) =>
+                      changeThreshold("proposalScoreThreshold", event.target.value, setProposalText)
+                    }
+                  />
+                </Field>
+              </div>
+              <Field label={t("settings.moa.scoringGuidance")}>
+                <Textarea
+                  rows={3}
+                  value={draft.scoringGuidance ?? ""}
+                  placeholder={t("settings.moa.scoringGuidancePlaceholder")}
+                  disabled={saving}
+                  onChange={(event) =>
+                    onEdit((current) => setScoringGuidance(current, event.target.value))
+                  }
+                />
+              </Field>
+              <p className="moa-scoring-desc">{t("settings.moa.scoringGuidanceDesc")}</p>
+            </div>
           </div>
         </div>
 

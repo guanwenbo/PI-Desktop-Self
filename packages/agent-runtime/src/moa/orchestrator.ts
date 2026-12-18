@@ -553,13 +553,16 @@ export class MoaOrchestrator {
     // orchestrator issues the call once so a transient failure can never be
     // retried twice (outer x inner would be up to 9 paid calls).
     progress("scoring");
+    const scoringGuidanceOverride = this.deps.scoringGuidance?.trim();
     const scoringInput: MoaCallInput = {
       systemPrompt: MOA_DECISION_SYSTEM_PROMPT,
       prompt: buildMoaScoringPrompt({
         goal: request.goal,
         recentActivity: request.recentActivity,
         candidates,
-        scoringGuidance: policy.scoringPrompt,
+        // A per-session custom guidance replaces the policy's prompt; blank
+        // or absent keeps the active consultation policy.
+        scoringGuidance: scoringGuidanceOverride ? scoringGuidanceOverride : policy.scoringPrompt,
       }),
     };
     let decisionOutcome: MoaCallOutcome;

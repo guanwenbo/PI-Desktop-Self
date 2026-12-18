@@ -1195,6 +1195,8 @@ export type RuntimeMoaConfig = {
   /** Provider binding for an explicit decision model. */
   decisionProvider?: RuntimeProviderConfig;
   thresholds?: MoaThresholds;
+  /** Custom scoring guidance; non-empty overrides the active policy's prompt. */
+  scoringGuidance?: string;
   verifier?: MoaVerifierConfig;
   referenceLimits?: MoaReferenceLimits;
   /** Optimistic-lock revision of the persisted `settings.moa` blob. */
@@ -8243,6 +8245,9 @@ Do not invent objections or turn speculative risks into blockers. Stop when the 
       policy,
       experienceRpc,
       ...(config.thresholds ? { thresholds: config.thresholds } : {}),
+      ...(config.scoringGuidance?.trim()
+        ? { scoringGuidance: config.scoringGuidance.trim() }
+        : {}),
       ...(config.referenceLimits ? { limits: config.referenceLimits } : {}),
       ...(config.verifier?.interval !== undefined
         ? { verifierInterval: config.verifier.interval }

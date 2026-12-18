@@ -13,6 +13,8 @@ import { register } from "node:module";
 register(new URL("./helpers/ts-import-hooks.mjs", import.meta.url));
 
 const {
+  activeMoaGroupId,
+  composerModelPickerVisible,
   loadMoaGroupPicker,
   moaGroupErrorCode,
   moaGroupUsable,
@@ -387,7 +389,7 @@ test("MoaGroupPicker UI uses i18n keys, accessible labels and the composer wirin
     "utf8",
   );
   assert.match(toolbar, /import \{ MoaGroupPicker \} from "\.\.\/\.\.\/\.\.\/components\/MoaGroupPicker"/);
-  assert.match(toolbar, /<MoaGroupPicker sessionId=\{workSessionId\} groupId=\{moaGroupId\} compact \/>/);
+  assert.match(toolbar, /<MoaGroupPicker[\s\S]*?sessionId=\{workSessionId\}[\s\S]*?groupId=\{moaGroupId\}[\s\S]*?compact[\s\S]*?onActiveGroupChange=\{setMoaGroupActive\}[\s\S]*?\/>/);
   const composer = await readFile(
     new URL("../src/components/Composer.tsx", import.meta.url),
     "utf8",
@@ -419,7 +421,7 @@ test("compact composer picker drops inline notices/errors and hides when no grou
     new URL("../src/features/chat/composer/ComposerToolbar.tsx", import.meta.url),
     "utf8",
   );
-  assert.match(toolbar, /<MoaGroupPicker sessionId=\{workSessionId\} groupId=\{moaGroupId\} compact \/>/);
+  assert.match(toolbar, /onActiveGroupChange=\{setMoaGroupActive\}/);
 
   const menusCss = await readFile(
     new URL("../src/styles/composer-menus.css", import.meta.url),
@@ -431,4 +433,37 @@ test("compact composer picker drops inline notices/errors and hides when no grou
     menusCss,
     /\.moa-group-picker-trigger \.composer-model-thinking-model \{[^}]*max-width: 120px;[^}]*text-overflow: ellipsis;/,
   );
+});
+
+test("composer hides the model picker only in strategy mode with an active model group", async () => {
+  // A usable override or usable default group is the active group.
+  assert.equal(activeMoaGroupId(resolveMoaGroupPicker(config(), null)), "groupA");
+  assert.equal(activeMoaGroupId(resolveMoaGroupPicker(config(), "groupB")), "groupB");
+  assert.equal(activeMoaGroupId(null), null);
+  const noDefault = resolveMoaGroupPicker(config({ defaultGroupId: "deleted-group" }), null);
+  assert.equal(activeMoaGroupId(noDefault), null);
+  assert.equal(activeMoaGroupId(resolveMoaGroupPicker(config({ defaultGroupId: null }), null)), null);
+
+  // Strategy + active group: the group's primary model runs the task, so the
+  // model/thinking picker is hidden. Without a group (or outside strategy) it
+  // stays visible.
+  assert.equal(composerModelPickerVisible("strategy", true), false);
+  assert.equal(composerModelPickerVisible("strategy", false), true);
+  assert.equal(composerModelPickerVisible("agent", true), true);
+  assert.equal(composerModelPickerVisible("plan", true), true);
+
+  const toolbar = await readFile(
+    new URL("../src/features/chat/composer/ComposerToolbar.tsx", import.meta.url),
+    "utf8",
+  );
+  assert.match(toolbar, /const showModelPicker = composerModelPickerVisible\(mode, moaGroupActive\)/);
+  assert.match(toolbar, /\{showModelPicker \? \(\s*<ComposerModelPicker/);
+  assert.match(toolbar, /onActiveGroupChange=\{setMoaGroupActive\}/);
+
+  const picker = await readFile(
+    new URL("../src/components/MoaGroupPicker.tsx", import.meta.url),
+    "utf8",
+  );
+  assert.match(picker, /onActiveGroupChange\?: \(active: boolean\) => void;/);
+  assert.match(picker, /activeGroupCallbackRef\.current\?\.\(activeGroupId !== null\)/);
 });

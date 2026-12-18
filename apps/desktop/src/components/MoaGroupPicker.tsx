@@ -29,6 +29,7 @@ import { AnchoredMenu } from "./settings/AnchoredMenu";
 import { IconCheck, IconChevronDown, IconWorkflow } from "./icons";
 import { Button, TooltipButton } from "./ui";
 import {
+  activeMoaGroupId,
   loadMoaGroupPicker,
   resolveMoaGroupPicker,
   retryMoaGlobalDefault,
@@ -53,6 +54,13 @@ export type MoaGroupPickerProps = {
    * is available to pick.
    */
   compact?: boolean;
+  /**
+   * Reports whether a usable model group is in effect for this session (a
+   * valid override or the usable global default). The composer toolbar uses
+   * it to hide the model picker while the group's primary model is the one
+   * that runs the task.
+   */
+  onActiveGroupChange?: (active: boolean) => void;
 };
 
 export function MoaGroupPicker({
@@ -60,9 +68,12 @@ export function MoaGroupPicker({
   groupId,
   disabled = false,
   compact = false,
+  onActiveGroupChange,
 }: MoaGroupPickerProps) {
   const { t } = useTranslation();
   const showToast = useAppStore((state) => state.showToast);
+  const activeGroupCallbackRef = useRef(onActiveGroupChange);
+  activeGroupCallbackRef.current = onActiveGroupChange;
   const client = useMemo<MoaGroupPickerClient>(
     () => ({
       getConfig: () => api.moa.getConfig(),
@@ -119,6 +130,12 @@ export function MoaGroupPicker({
     () => (config ? resolveMoaGroupPicker(config, overrideId) : null),
     [config, overrideId],
   );
+
+  const activeGroupId = resolution ? activeMoaGroupId(resolution) : null;
+  useEffect(() => {
+    activeGroupCallbackRef.current?.(activeGroupId !== null);
+    return () => activeGroupCallbackRef.current?.(false);
+  }, [activeGroupId]);
 
   /** Refresh the config without touching the local override (stale-safe). */
   const refreshConfig = useCallback(

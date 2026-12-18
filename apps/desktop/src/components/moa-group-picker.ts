@@ -111,6 +111,25 @@ export function resolveMoaGroupPicker(
   };
 }
 
+/**
+ * The model group in effect for the session: a usable override, else the
+ * usable global default. `null` means strategy mode runs as a plain Agent
+ * (or relies on legacy migration), so the session model selection still owns
+ * the main model.
+ */
+export function activeMoaGroupId(resolution: MoaGroupResolution | null): string | null {
+  return resolution ? (resolution.overrideId ?? resolution.defaultGroupId) : null;
+}
+
+/**
+ * Whether the composer's model/thinking picker applies: hidden in strategy
+ * mode when a model group is in effect, because the group's first enabled
+ * route then runs the task.
+ */
+export function composerModelPickerVisible(mode: string, moaGroupActive: boolean): boolean {
+  return !(mode === "strategy" && moaGroupActive);
+}
+
 function recordOf(value: unknown): Record<string, unknown> | null {
   return value && typeof value === "object" && !Array.isArray(value)
     ? (value as Record<string, unknown>)

@@ -386,6 +386,61 @@ test("strategy launch assembles MoA config: override > default > legacy migratio
     assert.equal(agent.sidecarParams.strategyConsultLog, undefined);
     assert.deepEqual(bindings.at(-1), [], "Agent mode must not bind MoA OAuth rows");
 
+
+    // --- 6b. Strategy + active MoA group: the group's primary route runs the task ---
+    warnings.length = 0;
+    const settingsPrimaryOverride = {
+      moa: {
+        modelGroups: [
+          {
+            id: "g-primary",
+            name: "Primary override",
+            routes: [
+              { id: "primary", providerId: refProvider.id, modelId: "ref-model", thinkingLevel: "high" },
+              { id: "ref", providerId: mainProvider.id, modelId: "main-model" },
+            ],
+          },
+        ],
+        defaultGroupId: "g-primary",
+        revision: 1,
+      },
+    };
+    const primaryOverride = await launch("strategy", {}, settingsPrimaryOverride);
+    assert.equal(primaryOverride.providerId, refProvider.id);
+    assert.equal(primaryOverride.modelId, "ref-model");
+    assert.equal(primaryOverride.sidecarParams.thinkingLevel, "low", "route thinking clamps to the model ladder");
+    assert.equal(primaryOverride.sidecarParams.provider.id, refProvider.id);
+    assert.equal(primaryOverride.sidecarParams.provider.modelId, "ref-model");
+    assert.equal(primaryOverride.sidecarParams.provider.apiKey, "ref-key");
+    assert.equal(primaryOverride.sidecarParams.moa.group.routes[0].id, "primary");
+
+    // Non-strategy and strategy without a usable group keep the session model.
+    const agentKept = await launch("agent", {}, settingsPrimaryOverride);
+    assert.equal(agentKept.providerId, mainProvider.id);
+    assert.equal(agentKept.modelId, "main-model");
+    assert.equal(agentKept.sidecarParams.provider.id, mainProvider.id);
+    const strategyNoGroup = await launch("strategy", {}, {});
+    assert.equal(strategyNoGroup.providerId, mainProvider.id);
+    assert.equal(strategyNoGroup.modelId, "main-model");
+    assert.equal(strategyNoGroup.sidecarParams.provider.id, mainProvider.id);
+
+    // Scoring guidance in MoaConfig reaches the runtime launch config.
+    const settingsGuidance = {
+      moa: {
+        modelGroups: [
+          { id: "g-guidance", name: "Guidance", routes: [{ id: "primary", providerId: mainProvider.id, modelId: "main-model" }] },
+        ],
+        defaultGroupId: "g-guidance",
+        scoringGuidance: "  Prefer concrete steps.  ",
+        revision: 1,
+      },
+    };
+    const withGuidance = await launch("strategy", {}, settingsGuidance);
+    assert.equal(withGuidance.sidecarParams.moa.scoringGuidance, "Prefer concrete steps.");
+    const blankGuidance = await launch("strategy", {}, {
+      moa: { ...settingsGuidance.moa, scoringGuidance: "   " },
+    });
+    assert.equal(blankGuidance.sidecarParams.moa.scoringGuidance, undefined);
     // --- 7. Credentials stay inside the internal sidecar launch payload ---
     const sessionInput = { providerId: mainProvider.id, modelId: "main-model", moaGroupId: "g-session" };
     const settingsInput = structuredClone(settingsWithGroups);

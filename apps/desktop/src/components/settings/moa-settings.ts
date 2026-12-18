@@ -14,6 +14,7 @@ import type {
   MoaDecisionModel,
   MoaModelGroup,
   MoaRoute,
+  MoaThresholds,
 } from "@pi-desktop/shared";
 
 const FOLLOW_PRIMARY: MoaDecisionModel = { mode: "follow-primary" };
@@ -245,11 +246,56 @@ export function setDecisionModelRoute(
   };
 }
 
+export type MoaThresholdKey = "executionScoreThreshold" | "proposalScoreThreshold";
+
+/** Custom scoring guidance cap, matching host-core and the sidecar boundary. */
+export const MOA_SCORING_GUIDANCE_MAX_LENGTH = 4000;
+
+/** Set or clear one candidate threshold; an empty thresholds object is dropped. */
+export function setMoaThreshold(
+  config: MoaConfig,
+  key: MoaThresholdKey,
+  value: number | undefined,
+): MoaConfig {
+  const next: MoaThresholds = { ...(config.thresholds ?? {}) };
+  if (value === undefined) delete next[key];
+  else next[key] = value;
+  if (
+    next.executionScoreThreshold === undefined &&
+    next.proposalScoreThreshold === undefined &&
+    next.persistReferenceProposals === undefined
+  ) {
+    const { thresholds: _removed, ...rest } = config;
+    return rest;
+  }
+  return { ...config, thresholds: next };
+}
+
+/** Store the raw textarea value; blank clears it and trimming happens on save. */
+export function setScoringGuidance(config: MoaConfig, value: string): MoaConfig {
+  if (value === "") {
+    const { scoringGuidance: _removed, ...rest } = config;
+    return rest;
+  }
+  return { ...config, scoringGuidance: value };
+}
+
 export type MoaValidationIssue =
   | "routeInvalidId"
   | "routeMissingModel"
   | "noRoutes"
-  | "decisionIncomplete";
+  | "decisionIncomplete"
+  | "thresholdOutOfRange"
+  | "scoringGuidanceTooLong";
+
+/** i18n key for a local validation issue. Threshold/guidance issues surface the
+ * shared `moa.errors.VALIDATION_FAILED` copy host-core would return. */
+export function moaValidationErrorKey(issue: MoaValidationIssue): string {
+  if (issue === "thresholdOutOfRange" || issue === "scoringGuidanceTooLong") {
+    return "moa.errors.VALIDATION_FAILED";
+  }
+  return `settings.moa.${issue}`;
+}
 
 /**
  * Local checks mirroring host-core `validate_moa_config`, so an invalid edit
@@ -274,19 +320,36 @@ export function validateMoaConfig(config: MoaConfig): MoaValidationIssue | null 
   ) {
     return "decisionIncomplete";
   }
+  for (const key of ["executionScoreThreshold", "proposalScoreThreshold"] as const) {
+    const value = config.thresholds?.[key];
+    if (value === undefined) continue;
+    if (typeof value !== "number" || !Number.isFinite(value) || value < 0 || value > 1) {
+      return "thresholdOutOfRange";
+    }
+  }
+  const guidance = config.scoringGuidance?.trim();
+  if (guidance && guidance.length > MOA_SCORING_GUIDANCE_MAX_LENGTH) {
+    return "scoringGuidanceTooLong";
+  }
   return null;
 }
 
-/** Shape sent to `moa.updateConfig`: blank group names fall back to the id. */
+/** Shape sent to `moa.updateConfig`: blank group names fall back to the id and
+ * scoring guidance is trimmed (blank removes the field). */
 export function prepareMoaConfigForSave(config: MoaConfig): MoaConfig {
-  return {
+  const prepared: MoaConfig = {
     ...config,
     modelGroups: config.modelGroups.map((group) => ({
       ...group,
       name: group.name.trim() || group.id,
     })),
   };
+  const guidance = prepared.scoringGuidance?.trim();
+  if (guidance) prepared.scoringGuidance = guidance;
+  else delete prepared.scoringGuidance;
+  return prepared;
 }
+
 
 type MoaConfigClient = {
   getConfig: () => Promise<MoaConfigGetResult>;
@@ -360,7 +423,7 @@ export async function saveMoaConfig(
   revision: number,
 ): Promise<MoaSaveOutcome> {
   const issue = validateMoaConfig(config);
-  if (issue) return { ok: false, errorKey: `settings.moa.${issue}`, conflict: false };
+  if (issue) return { ok: false, errorKey: moaValidationErrorKey(issue), conflict: false };
   try {
     const result = await client.updateConfig(prepareMoaConfigForSave(config), revision);
     const normalized = normalizeMoaConfig(result);

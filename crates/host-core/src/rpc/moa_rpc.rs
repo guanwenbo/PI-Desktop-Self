@@ -343,6 +343,17 @@ fn validate_moa_config(config: &Value) -> Result<(), String> {
         validate_threshold(thresholds, "proposalScoreThreshold")?;
         optional_bool(thresholds, "persistReferenceProposals")?;
     }
+    if let Some(guidance) = object
+        .get("scoringGuidance")
+        .filter(|value| !value.is_null())
+    {
+        let text = guidance
+            .as_str()
+            .ok_or_else(|| "scoringGuidance must be a string".to_string())?;
+        if text.trim().chars().count() > 4000 {
+            return Err("scoringGuidance must be at most 4000 characters".to_string());
+        }
+    }
     if let Some(verifier) = object.get("verifier").filter(|value| !value.is_null()) {
         let verifier = verifier
             .as_object()
