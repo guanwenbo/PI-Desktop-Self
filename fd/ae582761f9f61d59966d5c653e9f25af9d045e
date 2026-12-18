@@ -1,0 +1,66 @@
+apps/desktop/electron/main/runtime/session-moa.ts
+  h_b98c004121ae66 383-386,393
+apps/desktop/src/components/settings/MoaSettingsDialog.tsx
+  h_b98c004121ae66 22,256
+apps/desktop/src/components/settings/MoaSettingsDialogView.tsx
+  h_b98c004121ae66 9,13,25-26,30-31,36,39,96-125,330-378
+apps/desktop/src/components/settings/moa-dialog.ts
+  h_b98c004121ae66 186-208
+apps/desktop/src/components/settings/moa-settings.ts
+  h_b98c004121ae66 17,249-282,287-298,323-333,337-338,340,347-350,353,426
+apps/desktop/src/styles/moa-settings.css
+  h_b98c004121ae66 201-219
+apps/desktop/test/moa-settings-dialog.test.mjs
+  h_b98c004121ae66 26,30,33-41,343-481
+crates/host-core/src/rpc/moa_rpc.rs
+  h_b98c004121ae66 346-356
+crates/host-core/src/rpc/moa_rpc_tests.rs
+  h_b98c004121ae66 657-725
+packages/agent-runtime/src/moa/bridge.ts
+  h_b98c004121ae66 85-86,163
+packages/agent-runtime/src/moa/orchestrator-types.ts
+  h_b98c004121ae66 108-112
+packages/agent-runtime/src/moa/orchestrator.test.ts
+  h_b98c004121ae66 534-576
+packages/agent-runtime/src/moa/orchestrator.ts
+  h_b98c004121ae66 556,563-565
+packages/agent-runtime/src/runtime.ts
+  h_b98c004121ae66 1198-1199,8248-8250
+packages/agent-runtime/src/sidecar-moa.test.ts
+  h_b98c004121ae66 281-312
+packages/agent-runtime/src/sidecar-moa.ts
+  h_b98c004121ae66 320-336,395-396,405
+packages/i18n/src/locales/de/index.ts
+  h_b98c004121ae66 1873-1877
+packages/i18n/src/locales/en/index.ts
+  h_b98c004121ae66 1888-1892
+packages/i18n/src/locales/es/index.ts
+  h_b98c004121ae66 1873-1877
+packages/i18n/src/locales/fr/index.ts
+  h_b98c004121ae66 1873-1877
+packages/i18n/src/locales/ko/index.ts
+  h_b98c004121ae66 1884-1888
+packages/i18n/src/locales/pt-BR/index.ts
+  h_b98c004121ae66 1846-1850
+packages/i18n/src/locales/tr/index.ts
+  h_b98c004121ae66 1878-1882
+packages/i18n/src/locales/zh-CN/index.ts
+  h_b98c004121ae66 1868-1872
+packages/i18n/src/locales/zh-TW/index.ts
+  h_b98c004121ae66 1868-1872
+packages/i18n/test/catalogs.test.mjs
+  h_b98c004121ae66 373-374
+packages/shared/src/types/moa.ts
+  h_b98c004121ae66 127-132
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "fdae582761f9f61d59966d5c653e9f25af9d045e",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
