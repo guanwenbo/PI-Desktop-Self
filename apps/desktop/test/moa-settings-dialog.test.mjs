@@ -10,6 +10,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { register } from "node:module";
+import { loadStyles } from "./helpers/styles.mjs";
 
 register(new URL("./helpers/ts-import-hooks.mjs", import.meta.url));
 
@@ -284,4 +285,50 @@ test("settings section renders the summary card and opens the dialog instead of 
   assert.doesNotMatch(section, /moa-group-editor/);
   assert.doesNotMatch(section, /addRoute\(/);
   assert.doesNotMatch(section, /addModelGroup\(/);
+});
+
+test("dialog styles constrain the modal size and scroll the panes independently", async () => {
+  const styles = await loadStyles();
+  const rule = (selector) => {
+    const block = styles.match(new RegExp(`(?:^|\\n)${selector} \\{[^}]*\\}`));
+    assert.ok(block, `missing ${selector} rule`);
+    return block[0];
+  };
+
+  const dialog = rule("\\.moa-dialog");
+  assert.match(dialog, /width:\s*min\(920px, calc\(100vw - 48px\)\)/);
+  assert.match(dialog, /max-height:\s*min\(760px, calc\(100vh - 72px\)\)/);
+  assert.match(dialog, /flex-direction:\s*column/);
+  assert.match(dialog, /overflow:\s*hidden/);
+  for (const pinned of [".moa-dialog-head", ".moa-dialog-footer"]) {
+    assert.match(rule(pinned), /flex:\s*0 0 auto/, `${pinned} must stay fixed`);
+  }
+
+  const body = rule("\\.moa-dialog-body");
+  assert.match(body, /display:\s*grid/);
+  assert.match(body, /grid-template-columns:\s*220px minmax\(0, 1fr\)/);
+  assert.match(body, /min-height:\s*0/);
+  assert.match(body, /overflow:\s*hidden/);
+  for (const pane of [".moa-dialog-groups", ".moa-dialog-editor"]) {
+    const paneRule = rule(pane);
+    assert.match(paneRule, /min-height:\s*0/, `${pane} must be shrinkable`);
+    assert.match(paneRule, /overflow-y:\s*auto/, `${pane} must scroll independently`);
+  }
+  const narrow = [...styles.matchAll(/@media \(max-width: 720px\) \{[\s\S]*?\n\}/g)]
+    .map((match) => match[0])
+    .find((block) => block.includes(".moa-dialog-body"));
+  assert.ok(narrow, "narrow-viewport fallback missing");
+  assert.match(narrow, /\.moa-dialog-body \{[^}]*grid-template-columns:\s*minmax\(0, 1fr\)/);
+  assert.match(narrow, /\.moa-dialog-groups \{[^}]*max-height:/);
+});
+
+test("model settings drops the legacy strategy reference rows but keeps the migration input", async () => {
+  const page = await read("ModelConfigPage.tsx");
+  assert.doesNotMatch(page, /settings\.strategyReferenceDesc/);
+  assert.doesNotMatch(page, /settings\.strategyReferenceThinking/);
+  assert.doesNotMatch(page, /settings\.strategyReferenceNone/);
+  assert.doesNotMatch(page, /setStrategyReference/);
+  assert.match(page, /hasLegacyStrategyReference=\{!!settings\.strategyReference\}/);
+  assert.match(page, /<MoaSettingsSection[\s\S]*modelOptions=\{strategyReferenceOptions\}/);
+  assert.match(page, /<MoaSettingsSection[\s\S]*thinkingLevelsFor=\{strategyReferenceThinkingLevelsFor\}/);
 });

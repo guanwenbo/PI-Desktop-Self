@@ -1,0 +1,390 @@
+/*
+  MoA configuration dialog (MoaSettingsDialog / MoaSettingsDialogView).
+
+  The dialog is a fixed-size, two-pane editor: a model-group list on the
+  left, the selected group's routes on the right, and the default-group /
+  decision-model footer pinned below. The head, body and footer never grow
+  past the viewport; each scrolling pane owns its own overflow so a long
+  route list can't stretch the modal into a single narrow column.
+*/
+
+.moa-dialog {
+  display: flex;
+  width: min(920px, calc(100vw - 48px));
+  max-width: 100%;
+  max-height: min(760px, calc(100vh - 72px));
+  min-height: 0;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+}
+
+/* ---- Pinned header ---------------------------------------------------- */
+
+.moa-dialog-head {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 20px 14px;
+  border-bottom: 1px solid var(--ds-border-subtle);
+}
+
+.moa-dialog-head-copy {
+  min-width: 0;
+  flex: 1;
+}
+
+.moa-dialog-title {
+  margin: 0;
+  color: var(--ds-text-primary);
+  font-size: var(--text-lg);
+  font-weight: var(--font-weight-strong);
+  letter-spacing: var(--tracking-tight);
+  line-height: var(--leading-heading);
+}
+
+.moa-dialog-desc {
+  margin: 4px 0 0;
+  color: var(--ds-text-muted);
+  font-size: var(--text-xs-plus);
+  line-height: var(--leading-compact);
+}
+
+/* ---- Two-pane body ---------------------------------------------------- */
+
+.moa-dialog-body {
+  display: grid;
+  flex: 1 1 auto;
+  grid-template-columns: 220px minmax(0, 1fr);
+  min-height: 0;
+  overflow: hidden;
+}
+
+.moa-dialog-groups {
+  display: flex;
+  min-height: 0;
+  min-width: 0;
+  flex-direction: column;
+  gap: 10px;
+  overflow-y: auto;
+  padding: 14px 12px;
+  border-right: 1px solid var(--ds-border-subtle);
+  overscroll-behavior: contain;
+}
+
+/* The "new group" action sits under the list even when there are few groups. */
+.moa-dialog-groups > .btn {
+  flex: 0 0 auto;
+  margin-top: auto;
+}
+
+.moa-dialog-col-title {
+  flex: 0 0 auto;
+  color: var(--ds-text-muted);
+  font-size: var(--text-2xs);
+  font-weight: var(--font-weight-medium);
+  letter-spacing: var(--tracking-wide);
+  line-height: var(--leading-compact);
+}
+
+.moa-group-list {
+  display: flex;
+  min-height: 0;
+  flex: 0 0 auto;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.moa-group-item {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--ds-text-secondary);
+  font-size: var(--text-sm);
+  line-height: var(--leading-compact);
+  text-align: left;
+  transition:
+    background var(--motion-duration-fast) var(--motion-ease-out),
+    color var(--motion-duration-fast) var(--motion-ease-out);
+}
+
+.moa-group-item:hover {
+  background: var(--ds-tile-hover);
+  color: var(--ds-text-primary);
+}
+
+.moa-group-item.is-selected {
+  background: var(--ds-tile-deep);
+  color: var(--ds-text-primary);
+}
+
+.moa-group-item-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.moa-group-item-badge {
+  flex: 0 0 auto;
+  border-radius: var(--radius-full);
+  background: var(--ds-tile-deep);
+  padding: 1px 6px;
+  color: var(--ds-text-muted);
+  font-size: var(--text-2xs);
+  line-height: var(--leading-compact);
+}
+
+/* ---- Editor pane ------------------------------------------------------ */
+
+.moa-dialog-editor {
+  display: flex;
+  min-height: 0;
+  min-width: 0;
+  flex-direction: column;
+  gap: 16px;
+  overflow-y: auto;
+  padding: 16px 20px;
+  overscroll-behavior: contain;
+}
+
+.moa-editor-head {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.moa-editor-name {
+  min-width: 0;
+  flex: 1 1 200px;
+}
+
+.moa-editor-head-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.moa-editor-section {
+  display: flex;
+  min-width: 0;
+  flex: 0 0 auto;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.moa-editor-section-title {
+  color: var(--ds-text-secondary);
+  font-size: var(--text-xs-plus);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--leading-compact);
+}
+
+.moa-editor-section > .btn {
+  align-self: flex-start;
+}
+
+.moa-route-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.moa-route-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.2fr) minmax(96px, 0.8fr) auto;
+  align-items: end;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: var(--ds-tile);
+}
+
+.moa-route-row > .btn {
+  flex: 0 0 auto;
+}
+
+.moa-route-badge {
+  display: inline-flex;
+  align-self: center;
+  align-items: center;
+  justify-self: start;
+  border-radius: var(--radius-full);
+  background: var(--ds-tile-deep);
+  padding: 1px 8px;
+  color: var(--ds-text-muted);
+  font-size: var(--text-2xs);
+  line-height: var(--leading-compact);
+  white-space: nowrap;
+}
+
+.moa-route-badge.is-primary {
+  background: var(--ds-tile-hover);
+  color: var(--ds-text-primary);
+}
+
+.moa-route-field {
+  min-width: 0;
+}
+
+/* ---- Empty / loading states ------------------------------------------- */
+
+.moa-dialog-empty {
+  margin: 0;
+  color: var(--ds-text-muted);
+  font-size: var(--text-sm);
+  line-height: var(--leading-body);
+}
+
+.moa-dialog-empty-editor {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 32px 20px;
+  text-align: center;
+}
+
+.moa-dialog-body > .moa-dialog-empty-editor {
+  grid-column: 1 / -1;
+  min-height: 0;
+}
+
+.moa-dialog-editor > .moa-dialog-empty-editor {
+  flex: 1 1 auto;
+}
+
+/* ---- Pinned footer ---------------------------------------------------- */
+
+.moa-dialog-footer {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px 16px;
+  padding: 14px 20px 16px;
+  border-top: 1px solid var(--ds-border-subtle);
+}
+
+.moa-dialog-footer-fields {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 320px;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px 12px;
+}
+
+.moa-footer-field {
+  min-width: 0;
+  flex: 1 1 180px;
+  max-width: 260px;
+}
+
+.moa-footer-note {
+  align-self: center;
+  color: var(--ds-text-muted);
+  font-size: var(--text-sm);
+  line-height: var(--leading-body);
+}
+
+.moa-dialog-actions {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.moa-dialog-error {
+  flex: 1 1 auto;
+  margin-right: auto;
+  color: var(--ds-error);
+  font-size: var(--text-sm);
+  line-height: var(--leading-compact);
+}
+
+/* ---- Narrow viewport: single column, list capped and scrollable ------- */
+
+@media (max-width: 720px) {
+  .moa-dialog-overlay {
+    padding: 12px;
+  }
+
+  .moa-dialog {
+    width: calc(100vw - 24px);
+    max-height: calc(100vh - 24px);
+  }
+
+  .moa-dialog-body {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .moa-dialog-groups {
+    max-height: 168px;
+    border-right: 0;
+    border-bottom: 1px solid var(--ds-border-subtle);
+  }
+
+  .moa-dialog-groups > .btn {
+    margin-top: 0;
+  }
+
+  .moa-dialog-editor {
+    padding: 14px 16px;
+  }
+
+  .moa-dialog-head,
+  .moa-dialog-footer {
+    padding-inline: 16px;
+  }
+
+  .moa-route-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+  }
+
+  .moa-route-badge {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+
+  .moa-route-field-id,
+  .moa-route-field-model {
+    grid-column: 1 / -1;
+  }
+
+  .moa-route-field-thinking {
+    grid-column: 1;
+  }
+
+  .moa-route-row > .btn {
+    grid-column: 2;
+  }
+
+  .moa-footer-field {
+    max-width: none;
+  }
+}

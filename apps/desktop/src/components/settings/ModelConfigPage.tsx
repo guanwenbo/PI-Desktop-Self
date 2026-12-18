@@ -18,10 +18,7 @@ import {
   type ProviderPublic,
   type ThinkingLevel,
 } from "@pi-desktop/shared";
-import {
-  clampedStrategyReferenceThinking,
-  strategyReferenceThinkingLevels,
-} from "../../lib/strategy-reference";
+import { strategyReferenceThinkingLevels } from "../../lib/strategy-reference";
 import { useAppStore } from "../../stores/app-store";
 import { api } from "../../lib/api";
 import { useRowBusy } from "../../hooks/use-row-busy";
@@ -133,7 +130,6 @@ export function ModelConfigPage() {
   const rowBusy = useRowBusy();
   const testingRows = useRowBusy();
   const [changingImageModel, setChangingImageModel] = useState(false);
-  const [changingStrategyReference, setChangingStrategyReference] = useState(false);
   const [refreshingCatalog, setRefreshingCatalog] = useState(false);
   const [catalogStatus, setCatalogStatus] = useState<CatalogStatus | null>(null);
   const [importOpen, setImportOpen] = useState(false);
@@ -352,46 +348,6 @@ export function ModelConfigPage() {
     [providers, providerModels],
   );
 
-  const setStrategyReference = async (value: string) => {
-    if (changingStrategyReference) return;
-    const separator = value.indexOf("\u0000");
-    const providerId = separator < 0 ? "" : value.slice(0, separator);
-    const modelId = separator < 0 ? "" : value.slice(separator + 1);
-    const previous = settings.strategyReference?.thinkingLevel;
-    // Switching reference models keeps the effort only at a level the new
-    // model supports; stale picks would otherwise be silently clamped later by
-    // the launch resolver.
-    const thinkingLevel =
-      separator >= 0 && previous
-        ? clampedStrategyReferenceThinking(
-            previous,
-            strategyReferenceThinkingLevelsFor(providerId, modelId),
-          )
-        : undefined;
-    const strategyReference =
-      separator < 0
-        ? null
-        : {
-            providerId,
-            modelId,
-            ...(thinkingLevel ? { thinkingLevel } : {}),
-          };
-    setChangingStrategyReference(true);
-    try {
-      const current = await api.getSettings();
-      const nextSettings = { ...current, strategyReference };
-      await api.setSettings(nextSettings);
-      useAppStore.setState({ settings: nextSettings });
-    } catch (error) {
-      // Keep the previous value visible and tell the user why the pick failed
-      // instead of an unhandled rejection with the select silently snapping back.
-      showToast(error instanceof Error ? error.message : String(error), {
-        variant: "error",
-      });
-    } finally {
-      setChangingStrategyReference(false);
-    }
-  };
 
   const strategyReferenceOptions = useMemo(
     () => chatModelOptions(
@@ -413,47 +369,6 @@ export function ModelConfigPage() {
     }),
     [providers, imageGenerationCandidates, providerModels],
   );
-  const strategyReferenceValue = settings.strategyReference
-    ? `${settings.strategyReference.providerId}\u0000${settings.strategyReference.modelId}`
-    : "";
-
-  const strategyReferenceThinking = useMemo(() => {
-    const reference = settings.strategyReference;
-    if (!reference) return { levels: ["off"] as ThinkingLevel[], value: "off" as ThinkingLevel };
-    const levels = strategyReferenceThinkingLevelsFor(reference.providerId, reference.modelId);
-    return { levels, value: clampedStrategyReferenceThinking(reference.thinkingLevel, levels) };
-  }, [settings.strategyReference, strategyReferenceThinkingLevelsFor]);
-
-  const setStrategyReferenceThinking = async (value: string) => {
-    if (changingStrategyReference) return;
-    const currentReference = settings.strategyReference;
-    if (!currentReference) return;
-    setChangingStrategyReference(true);
-    try {
-      const current = await api.getSettings();
-      const stored = current.strategyReference ?? currentReference;
-      const thinkingLevel = clampedStrategyReferenceThinking(
-        value,
-        strategyReferenceThinkingLevelsFor(stored.providerId, stored.modelId),
-      );
-      const nextSettings = {
-        ...current,
-        strategyReference: {
-          providerId: stored.providerId,
-          modelId: stored.modelId,
-          thinkingLevel,
-        },
-      };
-      await api.setSettings(nextSettings);
-      useAppStore.setState({ settings: nextSettings });
-    } catch (error) {
-      showToast(error instanceof Error ? error.message : String(error), {
-        variant: "error",
-      });
-    } finally {
-      setChangingStrategyReference(false);
-    }
-  };
 
   const toggleEnabled = async (provider: ProviderPublic) => {
     if (!rowBusy.begin(provider.id)) return;
@@ -721,60 +636,6 @@ export function ModelConfigPage() {
           aria-label={t("moa.panel.title")}
         >
           <MoaPanel />
-        </section>
-      ) : null}
-
-      {strategyReferenceOptions.length > 0 || strategyReferenceValue !== "" ? (
-        <section className="settings-card-block">
-          <div className="settings-panel model-default-panel">
-            <div className="settings-row model-default-row">
-              <div className="settings-row-copy model-default-copy">
-                <div className="settings-row-title model-default-label">
-                  {t("settings.strategyReference")}
-                </div>
-                <div className="settings-row-detail model-default-value">
-                  {t("settings.strategyReferenceDesc")}
-                </div>
-              </div>
-              <SettingsMenuSelect
-                label={t("settings.strategyReference")}
-                value={strategyReferenceValue}
-                onChange={(value) => void setStrategyReference(value)}
-                options={[
-                  { id: "", label: t("settings.strategyReferenceNone") },
-                  // A stored reference whose provider/model is no longer offered
-                  // stays visible under its own id instead of silently reading as
-                  // "None" while the setting still holds it.
-                  ...(strategyReferenceValue !== "" && !strategyReferenceOptions.some((option) => option.id === strategyReferenceValue)
-                    ? [{ id: strategyReferenceValue, label: t("settings.strategyReferenceUnavailable", { label: strategyReferenceValue.replace("\u0000", " · ") }) }]
-                    : []),
-                  ...strategyReferenceOptions,
-                ]}
-              />
-            </div>
-            {settings.strategyReference ? (
-              <div className="settings-row model-default-row">
-                <div className="settings-row-copy model-default-copy">
-                  <div className="settings-row-title model-default-label">
-                    {t("settings.strategyReferenceThinking")}
-                  </div>
-                  <div className="settings-row-detail model-default-value">
-                    {t("settings.strategyReferenceThinkingDesc")}
-                  </div>
-                </div>
-                <SettingsMenuSelect
-                  label={t("settings.strategyReferenceThinking")}
-                  value={strategyReferenceThinking.value}
-                  onChange={(value) => void setStrategyReferenceThinking(value)}
-                  busy={changingStrategyReference}
-                  options={strategyReferenceThinking.levels.map((level) => ({
-                    id: level,
-                    label: level,
-                  }))}
-                />
-              </div>
-            ) : null}
-          </div>
         </section>
       ) : null}
 
