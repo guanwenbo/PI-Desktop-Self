@@ -1,0 +1,44 @@
+apps/desktop/src/components/settings/MoaRouteEditorRow.tsx
+  h_b98c004121ae66 1-137
+apps/desktop/src/components/settings/MoaSettingsDialog.tsx
+  h_b98c004121ae66 1-346
+apps/desktop/src/components/settings/MoaSettingsDialogView.tsx
+  h_b98c004121ae66 1-402
+apps/desktop/src/components/settings/MoaSettingsSection.tsx
+  h_b98c004121ae66 2,5-8,12,15-17,42,69-70,73-98
+apps/desktop/src/components/settings/MoaSettingsSummaryCard.tsx
+  h_b98c004121ae66 1-124
+apps/desktop/src/components/settings/moa-dialog.ts
+  h_b98c004121ae66 1-185
+apps/desktop/test/moa-settings-dialog.test.mjs
+  h_b98c004121ae66 1-287
+packages/i18n/src/locales/de/index.ts
+  h_b98c004121ae66 1888-1898
+packages/i18n/src/locales/en/index.ts
+  h_b98c004121ae66 1903-1913
+packages/i18n/src/locales/es/index.ts
+  h_b98c004121ae66 1888-1898
+packages/i18n/src/locales/fr/index.ts
+  h_b98c004121ae66 1888-1898
+packages/i18n/src/locales/ko/index.ts
+  h_b98c004121ae66 1899-1909
+packages/i18n/src/locales/pt-BR/index.ts
+  h_b98c004121ae66 1861-1871
+packages/i18n/src/locales/tr/index.ts
+  h_b98c004121ae66 1893-1903
+packages/i18n/src/locales/zh-CN/index.ts
+  h_b98c004121ae66 1883-1893
+packages/i18n/src/locales/zh-TW/index.ts
+  h_b98c004121ae66 1883-1893
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "944aa26cdd3c3abd1dcab40c7bfc0e15648c9110",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
