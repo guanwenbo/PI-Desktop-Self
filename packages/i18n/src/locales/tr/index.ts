@@ -1873,6 +1873,8 @@ sklm: {
       decisionFollowPrimary: "Ana modeli kullan",
       decisionExplicit: "Belirli bir model kullan",
       decisionIncomplete: "Karar modeli için bir yapay zekâ servisi ve model seçin.",
+      thresholdOutOfRange: "0 ile 1 arasında bir eşik değeri girin.",
+      scoringGuidanceTooLong: "Puanlama yönergesi en fazla 4000 karakter olabilir.",
       thresholds: "Aday eşikleri",
       thresholdsDesc: "Bu değerlerin altında puan alan yanıtlar elenir; eşiğe eşit puan korunur.",
       scoringSection: "Puanlama ve eşikler",

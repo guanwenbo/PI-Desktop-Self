@@ -1868,6 +1868,8 @@ sklm: {
       "decisionFollowPrimary": "Utiliser le modèle principal",
       "decisionExplicit": "Utiliser un modèle précis",
       "decisionIncomplete": "Choisissez un service d'IA et un modèle pour le modèle de décision.",
+      "thresholdOutOfRange": "Saisissez un seuil compris entre 0 et 1.",
+      "scoringGuidanceTooLong": "Le critère de notation ne peut pas dépasser 4000 caractères.",
       "thresholds": "Seuils des candidats",
       "thresholdsDesc": "Les réponses notées sous ces valeurs sont écartées ; une note égale au seuil est conservée.",
       "scoringSection": "Notation et seuils",

@@ -1863,6 +1863,8 @@ sklm: {
       decisionFollowPrimary: "使用主模型",
       decisionExplicit: "使用指定模型",
       decisionIncomplete: "请为决策模型选择 AI 服务与模型。",
+      thresholdOutOfRange: "阈值必须在 0 到 1 之间。",
+      scoringGuidanceTooLong: "打分口径最多 4000 个字符。",
       thresholds: "候选阈值",
       thresholdsDesc: "低于该分值的回答会被丢弃；等于阈值的仍然保留。",
       scoringSection: "评分与阈值",

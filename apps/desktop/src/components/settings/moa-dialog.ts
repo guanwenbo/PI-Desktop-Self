@@ -1,10 +1,11 @@
 /**
  * Pure helpers for the MoA settings summary card and configuration dialog.
  *
- * Kept free of runtime imports so `node --test` can import this module
- * directly (see `test/moa-settings-dialog.test.mjs`). All edits to the config
- * itself still go through `moa-settings.ts`; this file only derives display
- * values and model-select option lists from an already-loaded config.
+ * Imports only shared contract constants and sibling helpers so `node --test`
+ * can import this module directly (see `test/moa-settings-dialog.test.mjs`).
+ * All edits to the config itself still go through `moa-settings.ts`; this
+ * file only derives display values and model-select option lists from an
+ * already-loaded config.
  */
 import type {
   MoaConfig,
@@ -184,9 +185,12 @@ export function thinkingChoice(
   return { levels, value: clamp(level, levels) };
 }
 
-/** Default threshold placeholders mirrored from the shared MoA contract. */
-export const MOA_DEFAULT_EXECUTION_SCORE_THRESHOLD = 0.5;
-export const MOA_DEFAULT_PROPOSAL_SCORE_THRESHOLD = 0.7;
+// Default thresholds come from the shared MoA contract; re-exported here so the
+// dialog view and its tests read one source of truth.
+export {
+  MOA_DEFAULT_EXECUTION_SCORE_THRESHOLD,
+  MOA_DEFAULT_PROPOSAL_SCORE_THRESHOLD,
+} from "@pi-desktop/shared";
 
 /** Text shown in a threshold input; absent stays blank (placeholder shows). */
 export function thresholdText(value: number | undefined): string {

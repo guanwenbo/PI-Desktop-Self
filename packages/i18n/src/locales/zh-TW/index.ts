@@ -1863,6 +1863,8 @@ sklm: {
       decisionFollowPrimary: "使用主模型",
       decisionExplicit: "使用指定模型",
       decisionIncomplete: "請為決策模型選擇 AI 服務與模型。",
+      thresholdOutOfRange: "閾值必須介於 0 到 1 之間。",
+      scoringGuidanceTooLong: "打分口徑最多 4000 個字元。",
       thresholds: "候選門檻",
       thresholdsDesc: "低於此分數的回覆會被捨棄；等於門檻的仍會保留。",
       scoringSection: "評分與門檻",
