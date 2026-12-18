@@ -152,14 +152,15 @@ test("strategy launch assembles MoA config: override > default > legacy migratio
         defaultThinkingLevel: null,
       }),
       effectiveSubagentModelConfig: () => ({ modelConfig: undefined, capabilities: {} }),
-      normalizeThinkingLevel: () => "off",
+      normalizeThinkingLevel: (value) =>
+        typeof value === "string" && value.length > 0 ? value : "off",
     });
-    const launch = (mode, session, settings) =>
+    const launch = (mode, session, settings, overrides = {}) =>
       launchRuntime.resolveAgentRuntimeLaunch(
         "session-fixture",
         { providerId: mainProvider.id, modelId: "main-model", ...session },
         { defaultProviderId: mainProvider.id, defaultModelId: "main-model", defaultMode: "agent", ...settings },
-        { mode },
+        { mode, ...overrides },
       );
     const consolePath = join(temp, "logs", "moa-consult.jsonl");
 
@@ -415,6 +416,19 @@ test("strategy launch assembles MoA config: override > default > legacy migratio
     assert.equal(primaryOverride.sidecarParams.moa.group.routes[0].id, "primary");
 
     // Non-strategy and strategy without a usable group keep the session model.
+
+    // An explicit launch thinking override wins over the route configuration
+    // and clamps onto the primary model's ladder (the live-voice classifier
+    // launches with thinkingLevel "off").
+    const primaryOverrideOff = await launch("strategy", {}, settingsPrimaryOverride, {
+      thinkingLevel: "off",
+    });
+    assert.equal(primaryOverrideOff.providerId, refProvider.id);
+    assert.equal(primaryOverrideOff.sidecarParams.thinkingLevel, "off");
+    const primaryOverrideHigh = await launch("strategy", {}, settingsPrimaryOverride, {
+      thinkingLevel: "high",
+    });
+    assert.equal(primaryOverrideHigh.sidecarParams.thinkingLevel, "low");
     const agentKept = await launch("agent", {}, settingsPrimaryOverride);
     assert.equal(agentKept.providerId, mainProvider.id);
     assert.equal(agentKept.modelId, "main-model");

@@ -938,13 +938,21 @@ export function createSessionLaunchRuntime({
       const primaryThinkingLevels = moaPrimaryBinding.supportedThinkingLevels?.length
         ? [...moaPrimaryBinding.supportedThinkingLevels]
         : (["off"] as ThinkingLevel[]);
+      // An explicit launch override (for example the live-voice classifier's
+      // "off") must not be replaced by the route's configured level; it still
+      // clamps onto the primary model's ladder. Without an override the route
+      // configuration owns the thinking level.
+      const requestedPrimaryThinking =
+        overrides.thinkingLevel !== undefined
+          ? normalizeThinkingLevel(overrides.thinkingLevel)
+          : (moaPrimaryRoute.thinkingLevel ?? "off");
       const primaryThinking = canonicalThinkingLevel(
         clampThinkingLevel(
           {
             supportsReasoning: primarySupportsReasoning,
             supportedThinkingLevels: primaryThinkingLevels,
           },
-          moaPrimaryRoute.thinkingLevel ?? "off",
+          requestedPrimaryThinking,
         ),
       );
       launchProviderId = moaPrimaryBinding.id;
