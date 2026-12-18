@@ -1,4 +1,4 @@
-import type { Dispatch, SetStateAction } from "react";
+import { useState, type Dispatch, SetStateAction } from "react";
 import type { TFunction } from "i18next";
 import {
   keybindingDisplayParts,
@@ -26,6 +26,7 @@ import { LiveVoiceControls } from "../../voice/live/LiveVoiceControls";
 import { ComputerUseIndicator } from "../../computer-use/ComputerUseIndicator";
 import { ComposerModelPicker } from "./ComposerModelPicker";
 import { MoaGroupPicker } from "../../../components/MoaGroupPicker";
+import { composerModelPickerVisible } from "../../../components/moa-group-picker";
 import type { useComposerModelMenu } from "./hooks/useComposerModelMenu";
 
 type ModelMenuController = ReturnType<typeof useComposerModelMenu>;
@@ -117,6 +118,8 @@ export function ComposerToolbar({
   workSessionLabel,
   moaGroupId = null,
 }: ComposerToolbarProps) {
+  const [moaGroupActive, setMoaGroupActive] = useState(false);
+  const showModelPicker = composerModelPickerVisible(mode, moaGroupActive);
   const platform = (window.piDesktop?.platform ?? "darwin") as ShortcutPlatform;
   const steeringShortcut = keybindingDisplayParts("Alt+Enter", platform).join("+");
   return (
@@ -198,21 +201,28 @@ export function ComposerToolbar({
         {localToolsAllowed ? <ComposerControlSlots side="right" /> : null}
         {contextUsage ? <ContextUsageInspector {...contextUsage} /> : null}
         {workSessionId && !controlsBlocked ? (
-          <MoaGroupPicker sessionId={workSessionId} groupId={moaGroupId} compact />
+          <MoaGroupPicker
+            sessionId={workSessionId}
+            groupId={moaGroupId}
+            compact
+            onActiveGroupChange={setMoaGroupActive}
+          />
         ) : null}
-        <ComposerModelPicker
-          t={t}
-          controller={modelMenu}
-          modelLabel={modelLabel}
-          thinkingLabel={thinkingLabel}
-          fastMode={modelFastMode}
-          thinkingLevel={thinkingLevel}
-          selectedProviderId={providerId}
-          selectedModelId={modelId}
-          controlsBlocked={controlsBlocked}
-          onCloseOtherMenus={() => setPermissionOpen(false)}
-          onOpenModelSettings={() => useAppStore.getState().setSettingsTab("agent")}
-        />
+        {showModelPicker ? (
+          <ComposerModelPicker
+            t={t}
+            controller={modelMenu}
+            modelLabel={modelLabel}
+            thinkingLabel={thinkingLabel}
+            fastMode={modelFastMode}
+            thinkingLevel={thinkingLevel}
+            selectedProviderId={providerId}
+            selectedModelId={modelId}
+            controlsBlocked={controlsBlocked}
+            onCloseOtherMenus={() => setPermissionOpen(false)}
+            onOpenModelSettings={() => useAppStore.getState().setSettingsTab("agent")}
+          />
+        ) : null}
         {composerTransforms.map((transform) => {
           const key = `${transform.pluginId}/${transform.id}`;
           const isActive = activeTransformKey === key;

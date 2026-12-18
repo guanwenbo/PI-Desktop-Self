@@ -904,20 +904,96 @@ export function createSessionLaunchRuntime({
         }
       }
     }
-    return {
-      providerId: provider.id,
+    // Strategy mode with a usable model group: the group's first enabled route
+    // (primary/aggregator) is the session's main model, not the session-level
+    // model selection. `resolveSessionMoaLaunch` already resolved its provider
+    // binding (credentials, endpoint, capabilities) and clamped its thinking
+    // level onto the model's ladder. Without a usable MoA group the original
+    // session model stays in effect.
+    let launchProviderId = provider.id;
+    let launchModelId = modelId;
+    let launchThinkingLevel = thinkingLevel;
+    let launchFastModeAllowed = storedModel?.fastModeAllowed === true;
+    let launchProvider: RuntimeProviderConfig & { supportsVision: boolean } = {
+      id: provider.id,
+      name: provider.name,
+      ...(provider.vendorKey ? { vendorKey: provider.vendorKey } : {}),
+      ...(baseUrl ? { baseUrl } : {}),
       modelId,
+      apiKey: secret.value || "",
+      ...(provider.authKind ? { authKind: provider.authKind } : {}),
+      ...(provider.extensionAgentKey ? { extensionAgentKey: provider.extensionAgentKey } : {}),
+      ...(apiStyle ? { apiStyle } : {}),
+      ...optionalProviderHeaders(provider.headers),
+      supportsReasoning: thinkingCapabilities.supportsReasoning,
+      supportsVision: visionFromModelConfig(modelConfig),
+      supportedThinkingLevels: [...thinkingCapabilities.supportedThinkingLevels],
+      ...(modelConfig ? { modelConfig } : {}),
+    };
+    const moaPrimaryRoute = moa?.group.routes.find((route) => route.enabled !== false);
+    const moaPrimaryBinding =
+      moa && moaPrimaryRoute ? moa.providers[moaPrimaryRoute.id] : undefined;
+    if (mode === "strategy" && moa && moaPrimaryRoute && moaPrimaryBinding) {
+      const primarySupportsReasoning = moaPrimaryBinding.supportsReasoning === true;
+      const primaryThinkingLevels = moaPrimaryBinding.supportedThinkingLevels?.length
+        ? [...moaPrimaryBinding.supportedThinkingLevels]
+        : (["off"] as ThinkingLevel[]);
+      const primaryThinking = canonicalThinkingLevel(
+        clampThinkingLevel(
+          {
+            supportsReasoning: primarySupportsReasoning,
+            supportedThinkingLevels: primaryThinkingLevels,
+          },
+          moaPrimaryRoute.thinkingLevel ?? "off",
+        ),
+      );
+      launchProviderId = moaPrimaryBinding.id;
+      launchModelId = moaPrimaryBinding.modelId;
+      launchThinkingLevel = primaryThinking;
+      const primaryRow = providers.providers.find(
+        (item) => item.id === moaPrimaryBinding.id && item.enabled !== false,
+      );
+      launchFastModeAllowed = primaryRow
+        ? bindingForModel(primaryRow, moaPrimaryBinding.modelId)?.fastModeAllowed === true
+        : false;
+      launchProvider = {
+        id: moaPrimaryBinding.id,
+        name: moaPrimaryBinding.name || moaPrimaryBinding.id,
+        ...(moaPrimaryBinding.vendorKey ? { vendorKey: moaPrimaryBinding.vendorKey } : {}),
+        ...(moaPrimaryBinding.baseUrl ? { baseUrl: moaPrimaryBinding.baseUrl } : {}),
+        modelId: moaPrimaryBinding.modelId,
+        apiKey: moaPrimaryBinding.apiKey ?? "",
+        ...(moaPrimaryBinding.authKind ? { authKind: moaPrimaryBinding.authKind } : {}),
+        ...(moaPrimaryBinding.apiStyle ? { apiStyle: moaPrimaryBinding.apiStyle } : {}),
+        ...(moaPrimaryBinding.headers ? { headers: { ...moaPrimaryBinding.headers } } : {}),
+        supportsReasoning: primarySupportsReasoning,
+        supportsVision: visionFromModelConfig(moaPrimaryBinding.modelConfig),
+        supportedThinkingLevels: primaryThinkingLevels,
+        ...(moaPrimaryBinding.modelConfig ? { modelConfig: moaPrimaryBinding.modelConfig } : {}),
+      };
+      logger.app("session", "info", "strategy session primary model follows the MoA model group", {
+        sessionId,
+        data: {
+          providerId: launchProviderId,
+          modelId: launchModelId,
+          thinkingLevel: launchThinkingLevel,
+        },
+      });
+    }
+    return {
+      providerId: launchProviderId,
+      modelId: launchModelId,
       projectPath,
       workspaceRoot,
       sidecarParams: {
         sessionId,
         mode,
         ...(overrides.turnId ? { turnId: overrides.turnId } : {}),
-        thinkingLevel,
+        thinkingLevel: launchThinkingLevel,
         infiniteProviderRetry: settings.infiniteProviderRetry === true,
         // The session `/fast` switch only reaches a model the user allowed it
         // for in model settings (ADR 0334).
-        fastMode: session.fastMode === true && storedModel?.fastModeAllowed === true,
+        fastMode: session.fastMode === true && launchFastModeAllowed,
         ...(jevApiKey
           ? { jevApiKey, ...(jevEndpoint ? { jevEndpoint } : {}) }
           : {}),
@@ -948,22 +1024,7 @@ export function createSessionLaunchRuntime({
         customSystemPrompt,
         projectInstructions,
         projectMemory,
-        provider: {
-          id: provider.id,
-          name: provider.name,
-          vendorKey: provider.vendorKey,
-          baseUrl,
-          modelId,
-          apiKey: secret.value || "",
-          authKind: provider.authKind,
-          extensionAgentKey: provider.extensionAgentKey,
-          apiStyle,
-          ...optionalProviderHeaders(provider.headers),
-          supportsReasoning: thinkingCapabilities.supportsReasoning,
-          supportsVision: visionFromModelConfig(modelConfig),
-          supportedThinkingLevels: [...thinkingCapabilities.supportedThinkingLevels],
-          ...(modelConfig ? { modelConfig } : {}),
-        },
+        provider: launchProvider,
         pluginTools: [
           ...plugins
             .getTools()
