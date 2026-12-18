@@ -198,7 +198,7 @@ export function ComposerToolbar({
         {localToolsAllowed ? <ComposerControlSlots side="right" /> : null}
         {contextUsage ? <ContextUsageInspector {...contextUsage} /> : null}
         {workSessionId && !controlsBlocked ? (
-          <MoaGroupPicker sessionId={workSessionId} groupId={moaGroupId} />
+          <MoaGroupPicker sessionId={workSessionId} groupId={moaGroupId} compact />
         ) : null}
         <ComposerModelPicker
           t={t}

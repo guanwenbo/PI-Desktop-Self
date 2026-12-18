@@ -387,10 +387,48 @@ test("MoaGroupPicker UI uses i18n keys, accessible labels and the composer wirin
     "utf8",
   );
   assert.match(toolbar, /import \{ MoaGroupPicker \} from "\.\.\/\.\.\/\.\.\/components\/MoaGroupPicker"/);
-  assert.match(toolbar, /<MoaGroupPicker sessionId=\{workSessionId\} groupId=\{moaGroupId\} \/>/);
+  assert.match(toolbar, /<MoaGroupPicker sessionId=\{workSessionId\} groupId=\{moaGroupId\} compact \/>/);
   const composer = await readFile(
     new URL("../src/components/Composer.tsx", import.meta.url),
     "utf8",
   );
   assert.match(composer, /moaGroupId=\{readSessionMoaGroupId\(activeSession\)\}/);
+});
+
+test("compact composer picker drops inline notices/errors and hides when no group is usable", async () => {
+  const component = await readFile(
+    new URL("../src/components/MoaGroupPicker.tsx", import.meta.url),
+    "utf8",
+  );
+  assert.match(component, /compact\?: boolean;/);
+  assert.match(component, /if \(\s*compact &&[\s\S]*?!resolution[\s\S]*?\)\s*\{\s*return null;/);
+  // Inline status/error/promote/retry chrome is gated behind !compact.
+  assert.match(component, /\{!compact\s*\?\s*notices\.map/);
+  assert.match(component, /\{!compact && actionErrorKey \?/);
+  assert.match(component, /\{!compact && showPartialRetry && partial \?/);
+  assert.match(component, /\{!compact && canPromote && overrideTarget \?/);
+  // Compact trigger keeps the short label while ariaLabel keeps the full one.
+  assert.match(component, /const fullTriggerLabel =/);
+  assert.match(component, /const triggerLabel = compact/);
+  assert.match(component, /ariaLabel=\{`\$\{t\("session\.moa\.pickerLabel"\)\}: \$\{fullTriggerLabel\}`\}/);
+  // Compact mode surfaces failures as toasts instead of inline text.
+  assert.match(component, /showToast\(t\(loadErrorKey\), \{ variant: "error" \}\)/);
+  assert.match(component, /showToast\(t\(actionErrorKey\), \{ variant: "error" \}\)/);
+
+  const toolbar = await readFile(
+    new URL("../src/features/chat/composer/ComposerToolbar.tsx", import.meta.url),
+    "utf8",
+  );
+  assert.match(toolbar, /<MoaGroupPicker sessionId=\{workSessionId\} groupId=\{moaGroupId\} compact \/>/);
+
+  const menusCss = await readFile(
+    new URL("../src/styles/composer-menus.css", import.meta.url),
+    "utf8",
+  );
+  assert.match(menusCss, /\.moa-group-picker \{[^}]*display: inline-flex;[^}]*flex-wrap: nowrap;/);
+  assert.match(menusCss, /\.moa-group-picker-trigger \{[^}]*max-width: 160px;/);
+  assert.match(
+    menusCss,
+    /\.moa-group-picker-trigger \.composer-model-thinking-model \{[^}]*max-width: 120px;[^}]*text-overflow: ellipsis;/,
+  );
 });

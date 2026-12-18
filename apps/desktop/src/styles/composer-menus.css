@@ -183,6 +183,35 @@
   font-weight: var(--font-weight-medium);
 }
 
+/* Model-group picker in the single-row composer toolbar: one compact chip
+   that never wraps and ellipsizes its label, like the model chip beside it. */
+.moa-group-picker {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  flex: 0 0 auto;
+  min-width: 0;
+}
+
+.moa-group-picker .moa-group-picker-notice,
+.moa-group-picker .moa-group-picker-error {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.moa-group-picker-trigger {
+  flex: 0 0 auto;
+  max-width: 160px;
+  white-space: nowrap;
+}
+
+.moa-group-picker-trigger .composer-model-thinking-model {
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /*
   The level badge is tonal rather than accented: it sits next to the name, so
   it must read as metadata without competing with the primary ink.

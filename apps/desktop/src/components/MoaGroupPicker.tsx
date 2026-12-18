@@ -26,7 +26,7 @@ import type { MoaConfig } from "@pi-desktop/shared";
 import { api } from "../lib/api";
 import { useAppStore } from "../stores/app-store";
 import { AnchoredMenu } from "./settings/AnchoredMenu";
-import { IconCheck, IconChevronDown } from "./icons";
+import { IconCheck, IconChevronDown, IconWorkflow } from "./icons";
 import { Button, TooltipButton } from "./ui";
 import {
   loadMoaGroupPicker,
@@ -47,9 +47,20 @@ export type MoaGroupPickerProps = {
   groupId?: string | null;
   /** Disable interaction while the composer blocks model configuration. */
   disabled?: boolean;
+  /**
+   * Compact composer-toolbar form: a single trigger chip only, no inline
+   * notices / errors / retry / promote buttons. Renders nothing when no group
+   * is available to pick.
+   */
+  compact?: boolean;
 };
 
-export function MoaGroupPicker({ sessionId, groupId, disabled = false }: MoaGroupPickerProps) {
+export function MoaGroupPicker({
+  sessionId,
+  groupId,
+  disabled = false,
+  compact = false,
+}: MoaGroupPickerProps) {
   const { t } = useTranslation();
   const showToast = useAppStore((state) => state.showToast);
   const client = useMemo<MoaGroupPickerClient>(
@@ -197,7 +208,31 @@ export function MoaGroupPicker({ sessionId, groupId, disabled = false }: MoaGrou
     }
   };
 
+  // Compact mode has no inline error slot, so failures surface as toasts.
+  useEffect(() => {
+    if (!compact || !loadErrorKey) return;
+    showToast(t(loadErrorKey), { variant: "error" });
+  }, [compact, loadErrorKey, showToast, t]);
+
+  useEffect(() => {
+    if (!compact || !actionErrorKey) return;
+    showToast(t(actionErrorKey), { variant: "error" });
+  }, [compact, actionErrorKey, showToast, t]);
+
   if (!sessionId) return null;
+
+  const resolutionOptions = resolution?.options ?? [];
+  // The composer toolbar has no room for the "no model group" hint: stay out
+  // of the toolbar until there is a configured group to pick.
+  if (
+    compact &&
+    (!resolution ||
+      (resolutionOptions.length === 0 &&
+        !resolution.defaultGroupId &&
+        !resolution.overrideId))
+  ) {
+    return null;
+  }
 
   const selectOptions: Array<{ id: string; label: string; disabled: boolean }> = resolution
     ? [
@@ -216,9 +251,16 @@ export function MoaGroupPicker({ sessionId, groupId, disabled = false }: MoaGrou
 
   const currentValue = resolution?.overrideId ?? FOLLOW_DEFAULT_ID;
   const currentOption = selectOptions.find((option) => option.id === currentValue);
-  const triggerLabel = loading && !resolution
+  const fullTriggerLabel = loading && !resolution
     ? t("session.moa.loading")
     : (currentOption?.label ?? t("session.moa.followDefault"));
+  // The compact chip shows only the short group name; the full
+  // "follows default <name>" phrasing stays in the menu and accessible name.
+  const triggerLabel = compact
+    ? resolution?.overrideId
+      ? labelForGroupId(resolution.overrideId) || t("session.moa.followDefault")
+      : t("session.moa.followDefault")
+    : fullTriggerLabel;
   const notices = resolution?.notices ?? [];
   const overrideTarget = resolution?.overrideId ?? null;
   const canPromote = overrideTarget !== null && overrideTarget !== resolution?.defaultGroupId;
@@ -248,20 +290,22 @@ export function MoaGroupPicker({ sessionId, groupId, disabled = false }: MoaGrou
 
   return (
     <div
-      className="moa-group-picker flex flex-wrap items-center gap-1"
+      className={`moa-group-picker${compact ? " is-compact" : ""} flex flex-wrap items-center gap-1`}
       role="group"
       aria-label={t("session.moa.pickerLabel")}
       aria-busy={loading || busy}
     >
       {loadErrorKey && !config && !loading ? (
-        <>
-          <span className="settings-row-detail" role="alert">
-            {t(loadErrorKey)}
-          </span>
-          <Button size="sm" variant="secondary" onClick={() => setReloadToken((value) => value + 1)}>
-            {t("errors.action.retry")}
-          </Button>
-        </>
+        compact ? null : (
+          <>
+            <span className="settings-row-detail" role="alert">
+              {t(loadErrorKey)}
+            </span>
+            <Button size="sm" variant="secondary" onClick={() => setReloadToken((value) => value + 1)}>
+              {t("errors.action.retry")}
+            </Button>
+          </>
+        )
       ) : (
         <>
           <AnchoredMenu
@@ -278,7 +322,7 @@ export function MoaGroupPicker({ sessionId, groupId, disabled = false }: MoaGrou
                 type="button"
                 className={`icon-btn composer-model-thinking-chip moa-group-picker-trigger${open ? " active" : ""}`}
                 tooltip={t("session.moa.pickerDesc")}
-                ariaLabel={`${t("session.moa.pickerLabel")}: ${triggerLabel}`}
+                ariaLabel={`${t("session.moa.pickerLabel")}: ${fullTriggerLabel}`}
                 aria-haspopup="listbox"
                 aria-expanded={open}
                 disabled={disabled || busy || (loading && !resolution)}
@@ -287,6 +331,9 @@ export function MoaGroupPicker({ sessionId, groupId, disabled = false }: MoaGrou
                   setOpen((current) => !current);
                 }}
               >
+                <span className="composer-model-thinking-icon" aria-hidden="true">
+                  <IconWorkflow size={14} />
+                </span>
                 <span className="composer-model-thinking-model">{triggerLabel}</span>
                 <IconChevronDown size={12} aria-hidden="true" />
               </TooltipButton>
@@ -328,7 +375,7 @@ export function MoaGroupPicker({ sessionId, groupId, disabled = false }: MoaGrou
               </ul>
             </div>
           </AnchoredMenu>
-          {canPromote && overrideTarget ? (
+          {!compact && canPromote && overrideTarget ? (
             <Button
               size="sm"
               variant="secondary"
@@ -342,19 +389,21 @@ export function MoaGroupPicker({ sessionId, groupId, disabled = false }: MoaGrou
         </>
       )}
 
-      {notices.map((key) => (
-        <span key={key} className="settings-row-detail moa-group-picker-notice" role="status">
-          {t(key)}
-        </span>
-      ))}
+      {!compact
+        ? notices.map((key) => (
+            <span key={key} className="settings-row-detail moa-group-picker-notice" role="status">
+              {t(key)}
+            </span>
+          ))
+        : null}
 
-      {actionErrorKey ? (
+      {!compact && actionErrorKey ? (
         <span className="settings-row-detail moa-group-picker-error" role="alert">
           {t(actionErrorKey)}
         </span>
       ) : null}
 
-      {showPartialRetry && partial ? (
+      {!compact && showPartialRetry && partial ? (
         <Button
           size="sm"
           variant="secondary"
