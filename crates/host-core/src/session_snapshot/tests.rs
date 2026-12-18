@@ -128,6 +128,7 @@ fn applying_a_snapshot_creates_a_new_session_with_the_carried_messages() {
         session_id: "remote-session".into(),
         title: "remote work".into(),
         message_count: 128,
+        moa_group_id: None,
         summary_source: SummarySource::Compaction,
         summary: "a summary".into(),
         tail: vec![
@@ -161,4 +162,30 @@ fn applying_a_snapshot_creates_a_new_session_with_the_carried_messages() {
     assert_eq!(messages[1].tool_name.as_deref(), Some("Bash"));
     // The snapshot's own session id never becomes a local id.
     assert_ne!(id, snapshot.session_id);
+}
+
+#[test]
+fn snapshots_carry_the_model_group_and_older_ones_read_as_follow_default() {
+    let (dir, db) = fixture();
+    let created =
+        sessions::create_session(&db, Some("moa".into()), None, None, None, None).unwrap();
+    db.conn()
+        .execute(
+            "UPDATE sessions SET moa_group_id = 'group-x' WHERE id = ?1",
+            rusqlite::params![created.id],
+        )
+        .unwrap();
+    let summary = sessions::session_summary(&db, &created.id)
+        .unwrap()
+        .unwrap();
+    let snapshot = build(dir.path(), &summary, "device-1").unwrap();
+    assert_eq!(snapshot.moa_group_id.as_deref(), Some("group-x"));
+    let wire = serde_json::to_value(&snapshot).unwrap();
+    assert_eq!(wire["moaGroupId"], json!("group-x"));
+
+    // A snapshot published before the field existed reads as "follow default".
+    let mut legacy = wire.clone();
+    legacy.as_object_mut().unwrap().remove("moaGroupId");
+    let legacy: SessionSnapshot = serde_json::from_value(legacy).unwrap();
+    assert_eq!(legacy.moa_group_id, None);
 }

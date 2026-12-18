@@ -397,6 +397,31 @@ means the host will retry, and it never widens a scope.
 | `COMPUTER_CAPTURE_UNAVAILABLE` | no | an `a11y-only` grant or an unavailable capture backend forbids pixels |
 | `COMPUTER_TIMEOUT` | yes | a bounded inspection, wait, synthesis, or capture stage timed out |
 
+### 3.11 MoA orchestration (ADR 0351)
+
+MoA IPC/RPC failures use their own structured `errorCode` vocabulary
+(`MOA_ERROR_CODES` in `packages/shared/src/types/moa.ts`), surfaced by the
+MoA IPC forwarders and host-core `moa_*` / `session.setMoaGroup` methods
+(06-host-rpc-protocol). They are not generic `AppError` codes.
+
+| code | retriable | meaning |
+|---|---|---|
+| `VALIDATION_FAILED` | no | malformed MoA config or input (duplicate route id, no primary route, illegal enum, incomplete explicit decision model, invalid experience/policy payload) |
+| `CONFLICT` | maybe | stale `expectedRevision` on `moa_config_update` or `session.setMoaGroup` |
+| `PARTIAL_FAILURE` | yes | `session.setMoaGroup` applied the session override but failed to write the global default; payload carries the applied override |
+| `PERSIST_FAILED` | maybe | settings blob write failed |
+| `DB_ERROR` | maybe | host-core database failure |
+| `MOA_RPC_FAILED` | yes | IPC layer could not reach host-core (or `moa_config_get` transport failure) |
+| `SESSION_NOT_FOUND` | no | session id does not exist |
+| `GROUP_NOT_FOUND` | no | model group id does not exist |
+| `GROUP_DISABLED` | no | model group is disabled or has no usable route |
+| `NOT_FOUND` | no | no active consultation policy revision |
+| `REVISION_CONFLICT` | maybe | `moa_policy_publish` expected revision does not match the active one |
+| `REVISION_NOT_FOUND` | no | rollback target revision does not exist |
+| `HASH_MISMATCH` | no | stored policy content no longer matches its recorded hash; rollback refused |
+| `ALREADY_ACTIVE` | no | rollback target is already the active revision |
+| `INVALID_CONTENT` | no | policy content is empty, over 256 KiB, or otherwise invalid |
+
 ## 4. Mapping rules
 
 ### Host RPC numeric → AppError.code

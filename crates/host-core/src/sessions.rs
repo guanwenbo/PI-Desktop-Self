@@ -17,8 +17,15 @@ mod history_mutations;
 pub use history_mutations::{
     activate_message_revision_canonical, delete_message, retract_pending_prompt, running_turn,
 };
+// `session.setMoaGroup`'s backend; the RPC entry point is registered by the
+// RPC layer (T-21), so until then only the unit tests reach it.
+#[allow(dead_code)]
+mod moa_group;
 mod model_system;
 mod usage;
+// Consumed by the `session.setMoaGroup` RPC registered in T-21.
+#[allow(unused_imports)]
+pub use moa_group::{set_moa_group, MoaGroupUpdate, SetMoaGroupError, SetMoaGroupInput};
 pub use usage::{record_usage, session_usage_cost};
 
 pub const MODES: [&str; 4] = ["plan", "goal", "agent", "strategy"];
@@ -170,6 +177,12 @@ pub struct SessionSummary {
     /// session. Filled in by the list and single-summary reads.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub worktree: Option<crate::session_worktrees::lifecycle::WorktreeSummary>,
+    /// The MoA model group this session overrides (REQ-20261217-pi-moa-mode).
+    /// `null` follows `settings.moa.defaultGroupId`; only `strategy` sessions
+    /// use it. Serialized even when null so the renderer reads "follow the
+    /// default" instead of having to distinguish absent from null.
+    #[serde(default)]
+    pub moa_group_id: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1402,7 +1415,7 @@ const SUMMARY_SELECT: &str =
     "SELECT s.id, s.title, s.last_seq, p.path, s.model_id, s.provider_id, s.mode,
             s.thinking_level, s.permission_mode, s.updated_at, s.created_at,
             EXISTS (SELECT 1 FROM task_runs r WHERE r.session_id = s.id) AS scheduled_run,
-            s.fast_mode
+            s.fast_mode, s.moa_group_id
      FROM sessions s LEFT JOIN projects p ON p.id = s.project_id
      WHERE s.deleted_at IS NULL";
 
@@ -1423,6 +1436,8 @@ pub(crate) fn summary_from_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<Sess
         // alias keeps this mapper independent of any one query's column order.
         scheduled_run: row.get("scheduled_run")?,
         fast_mode: row.get("fast_mode")?,
+        // Read by name as well: the search query builds its own column list.
+        moa_group_id: row.get("moa_group_id")?,
         worktree: None,
     })
 }
@@ -1611,6 +1626,8 @@ pub fn create_session_with_mode_snapshot(
         scheduled_run: false,
         // A new or forked session starts without a worktree (ADR 0329).
         worktree: None,
+        // A new session follows the global default model group.
+        moa_group_id: None,
     })
 }
 
@@ -1994,10 +2011,11 @@ pub fn fork_session_through(
                 "INSERT INTO sessions (
                     id, title, project_id, provider_id, model_id, mode, thinking_level,
                     permission_mode, fast_mode, mode_snapshot_hash, source, pinned, last_seq,
-                    created_at, updated_at
+                    moa_group_id, created_at, updated_at
                  )
                  SELECT ?1, ?2, project_id, provider_id, model_id, mode, thinking_level,
-                        permission_mode, fast_mode, mode_snapshot_hash, NULL, 0, ?3, ?4, ?4
+                        permission_mode, fast_mode, mode_snapshot_hash, NULL, 0, ?3,
+                        moa_group_id, ?4, ?4
                  FROM sessions WHERE id = ?5",
             )?
             .execute(params![id, title, records.len() as i64, now, source_id])?;
@@ -2034,6 +2052,9 @@ pub fn fork_session_through(
         scheduled_run: false,
         // A new or forked session starts without a worktree (ADR 0329).
         worktree: None,
+        // A fork continues with the parent's model group so the child answers
+        // with the same models; a group deleted later falls back to the default.
+        moa_group_id: source.summary.moa_group_id.clone(),
     };
     let messages = records.into_iter().map(record_to_ui).collect();
     Ok(ForkSessionResult::Created(Box::new(SessionDetail {
@@ -5610,6 +5631,7 @@ mod tests {
             scheduled_run: false,
             fast_mode: false,
             worktree: None,
+            moa_group_id: None,
             created_at: "2025-01-01T00:00:00Z".into(),
             updated_at: "2025-01-02T00:00:00Z".into(),
         };
@@ -5664,6 +5686,7 @@ mod tests {
             scheduled_run: false,
             fast_mode: false,
             worktree: None,
+            moa_group_id: None,
             created_at: "2025-01-01T00:00:00Z".into(),
             updated_at: "2025-01-01T00:00:00Z".into(),
         };
@@ -6923,6 +6946,7 @@ mod tests {
             scheduled_run: false,
             fast_mode: false,
             worktree: None,
+            moa_group_id: None,
             created_at: "2025-01-01T00:00:00Z".into(),
             updated_at: "2025-01-01T00:00:00Z".into(),
         };
@@ -7303,6 +7327,71 @@ mod tests {
             grandchild.messages[0].content,
             format!("Read @\"{}\"", grandchild_file.display())
         );
+    }
+
+    #[test]
+    fn fork_session_copies_the_moa_group_override() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = Database::open(&dir.path().join("pi.sqlite")).unwrap();
+        let source = create_session(&db, Some("Source".into()), None, None, None, None).unwrap();
+        append_message(
+            &db,
+            &source.id,
+            &user_msg("user-1", "hello", "2025-05-01T00:00:00Z"),
+            None,
+        )
+        .unwrap();
+        db.conn()
+            .execute(
+                "UPDATE sessions SET moa_group_id = 'group-b' WHERE id = ?1",
+                params![source.id],
+            )
+            .unwrap();
+
+        let ForkSessionResult::Created(fork) =
+            fork_session_through(&db, &source.id, None, None).unwrap()
+        else {
+            panic!("expected forked session");
+        };
+
+        // The returned summary and the persisted row both carry the parent's group.
+        assert_eq!(fork.summary.moa_group_id.as_deref(), Some("group-b"));
+        let stored: Option<String> = db
+            .conn()
+            .query_row(
+                "SELECT moa_group_id FROM sessions WHERE id = ?1",
+                params![fork.summary.id],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(stored.as_deref(), Some("group-b"));
+        let reread = get_session(&db, &fork.summary.id).unwrap().unwrap();
+        assert_eq!(reread.summary.moa_group_id.as_deref(), Some("group-b"));
+
+        // A parent following the global default forks to NULL as well.
+        let plain = create_session(&db, Some("Plain".into()), None, None, None, None).unwrap();
+        append_message(
+            &db,
+            &plain.id,
+            &user_msg("user-2", "hi", "2025-05-01T00:00:03Z"),
+            None,
+        )
+        .unwrap();
+        let ForkSessionResult::Created(plain_fork) =
+            fork_session_through(&db, &plain.id, None, None).unwrap()
+        else {
+            panic!("expected forked session");
+        };
+        assert_eq!(plain_fork.summary.moa_group_id, None);
+        let stored_plain: Option<String> = db
+            .conn()
+            .query_row(
+                "SELECT moa_group_id FROM sessions WHERE id = ?1",
+                params![plain_fork.summary.id],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(stored_plain, None);
     }
 
     #[test]

@@ -4,7 +4,18 @@ import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 
 import { CONSULT_LIMITS } from "./consult.js";
-import { ConsultBridge, consultationMessage, createConsultTelemetry, sharedConsultTelemetry } from "./consult-runtime.js";
+import {
+  callMoaDecision,
+  callMoaReference,
+  ConsultBridge,
+  consultationMessage,
+  createConsultTelemetry,
+  MOA_REFERENCE_FIRST_OUTPUT_TIMEOUT_MS,
+  MOA_REFERENCE_IDLE_TIMEOUT_MS,
+  MOA_REFERENCE_MAX_TOKENS,
+  MOA_REFERENCE_TOTAL_TIMEOUT_MS,
+  sharedConsultTelemetry,
+} from "./consult-runtime.js";
 
 function bridge(overrides: Partial<ConstructorParameters<typeof ConsultBridge>[0]> = {}) {
   const events: any[] = [];
@@ -213,5 +224,143 @@ describe("strategy consultation bridge", () => {
     const prompt = requestReference.mock.calls[0]![0] as string;
     expect(prompt).toContain("x".repeat(2000));
     expect(prompt).not.toContain("x".repeat(2001));
+  });
+});
+
+describe("MoA call watchdogs (TC-044)", () => {
+  const target = () => ({
+    provider: {
+      id: "p-main",
+      name: "Primary",
+      modelId: "m-main",
+      apiKey: "k",
+      supportsReasoning: false,
+      supportedThinkingLevels: ["off" as const],
+    },
+    thinkingLevel: "off" as const,
+  });
+  const input = { systemPrompt: "system", prompt: "user" };
+
+  it("aborts the provider request at the 600s total timeout and clears timers", async () => {
+    vi.useFakeTimers();
+    try {
+      const requests: Array<{ idleTimeoutMs?: number; maxOutputTokens?: number }> = [];
+      const signals: Array<AbortSignal | undefined> = [];
+      const complete = vi.fn((request: { signal?: AbortSignal; idleTimeoutMs?: number; maxOutputTokens?: number }) => {
+        requests.push(request);
+        signals.push(request.signal);
+        return new Promise<never>(() => undefined);
+      });
+      const pending = callMoaReference(target(), input, { complete });
+      expect(complete).toHaveBeenCalled();
+      expect(requests[0]?.idleTimeoutMs).toBe(MOA_REFERENCE_IDLE_TIMEOUT_MS);
+      expect(requests[0]?.maxOutputTokens).toBe(MOA_REFERENCE_MAX_TOKENS);
+      expect(signals[0]?.aborted).toBe(false);
+
+      await vi.advanceTimersByTimeAsync(MOA_REFERENCE_TOTAL_TIMEOUT_MS);
+      const outcome = await pending;
+
+      expect(outcome.status).toBe("timeout");
+      expect(outcome.errorCode).toBe("TIMEOUT");
+      expect(outcome.errorMessage).toContain(`${MOA_REFERENCE_TOTAL_TIMEOUT_MS}ms`);
+      expect(signals.every((signal) => signal?.aborted === true)).toBe(true);
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("aborts the attempt at the 300s first-output timeout", async () => {
+    vi.useFakeTimers();
+    try {
+      let providerSignal: AbortSignal | undefined;
+      const complete = vi.fn((request: { signal?: AbortSignal }) => {
+        providerSignal = request.signal;
+        return new Promise<never>(() => undefined);
+      });
+      const pending = callMoaReference(target(), input, {
+        complete,
+        limits: { transientMaxAttempts: 1 },
+      });
+      expect(providerSignal?.aborted).toBe(false);
+
+      await vi.advanceTimersByTimeAsync(MOA_REFERENCE_FIRST_OUTPUT_TIMEOUT_MS);
+      const outcome = await pending;
+
+      expect(outcome.status).toBe("timeout");
+      expect(outcome.errorCode).toBe("TIMEOUT");
+      expect(outcome.errorMessage).toContain(`${MOA_REFERENCE_FIRST_OUTPUT_TIMEOUT_MS}ms`);
+      expect(providerSignal?.aborted).toBe(true);
+      expect(complete).toHaveBeenCalledTimes(1);
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("passes the 60s idle timeout to decision calls and reports an idle timeout", async () => {
+    vi.useFakeTimers();
+    try {
+      const observedIdle: number[] = [];
+      const complete = vi.fn((request: { idleTimeoutMs: number; signal?: AbortSignal }) => {
+        observedIdle.push(request.idleTimeoutMs);
+        return new Promise<never>((_resolve, reject) => {
+          // Emulate the provider stream's idle watchdog: no chunk within
+          // `idleTimeoutMs` fails the call with a retriable stream error.
+          const timer = setTimeout(() => {
+            reject(
+              Object.assign(new Error("stream stalled: idle timeout"), {
+                errorCode: "STREAM_FAILED",
+              }),
+            );
+          }, request.idleTimeoutMs);
+          request.signal?.addEventListener("abort", () => clearTimeout(timer), { once: true });
+        });
+      });
+      const pending = callMoaDecision(target(), input, {
+        complete,
+        limits: { transientMaxAttempts: 1 },
+      });
+
+      await vi.advanceTimersByTimeAsync(MOA_REFERENCE_IDLE_TIMEOUT_MS);
+      const outcome = await pending;
+
+      expect(observedIdle).toEqual([MOA_REFERENCE_IDLE_TIMEOUT_MS]);
+      expect(outcome.status).toBe("timeout");
+      expect(outcome.errorCode).toBe("TIMEOUT");
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("Stop (abort signal) cancels in-flight reference and decision calls", async () => {
+    vi.useFakeTimers();
+    try {
+      for (const run of [callMoaReference, callMoaDecision]) {
+        const controller = new AbortController();
+        let providerSignal: AbortSignal | undefined;
+        const complete = vi.fn((request: { signal?: AbortSignal }) => {
+          providerSignal = request.signal;
+          return new Promise<never>(() => undefined);
+        });
+        const pending = run(target(), input, {
+          complete,
+          signal: controller.signal,
+        });
+        expect(complete).toHaveBeenCalledTimes(1);
+        expect(providerSignal?.aborted).toBe(false);
+
+        controller.abort();
+        const outcome = await pending;
+
+        expect(outcome.status).toBe("aborted");
+        expect(outcome.errorCode).toBe("TURN_ABORTED");
+        expect(providerSignal?.aborted).toBe(true);
+        expect(vi.getTimerCount()).toBe(0);
+      }
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

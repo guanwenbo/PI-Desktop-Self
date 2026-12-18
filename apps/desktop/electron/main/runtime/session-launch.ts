@@ -8,6 +8,7 @@ import {
   modelConfigWithBinding,
   optionalProviderHeaders,
   resolveSubagentProviders,
+  type RuntimeMoaConfig,
   type RuntimeProviderConfig,
   type UserSubagentDocument,
   visionFromModelConfig,
@@ -53,6 +54,7 @@ import type { LoadedSkillDocument } from "../skill-document";
 import type { UserMcpRuntime } from "../user-mcp";
 import type { RuntimeState } from "./context";
 import type { RuntimeProvider } from "./provider-catalog";
+import { resolveSessionMoaLaunch } from "./session-moa";
 
 const ErrorCodes = {
   ...SharedErrorCodes,
@@ -816,17 +818,51 @@ export function createSessionLaunchRuntime({
       }
     }
 
+    // Strategy mode only: assemble the session's MoA launch config from the
+    // selected model group (session override → global default → legacy
+    // `strategyReference` migration). Absent or unusable config means the
+    // session runs as a plain Agent with no `moa` launch param. Resolved MoA
+    // providers carry credentials and ride only the internal sidecar launch
+    // payload, never renderer-visible data.
+    let moa: RuntimeMoaConfig | undefined;
+    if (mode === "strategy") {
+      moa = await resolveSessionMoaLaunch({
+        sessionId,
+        session,
+        settings,
+        primary: { providerId: provider.id, modelId },
+        providers: providers.providers,
+        getSecret: async (id) =>
+          (await runtimeState.host!.call<{ value?: string }>("providers.getSecret", { id })).value,
+        vendorBindingFor: (providerId, targetModelId) =>
+          vendorOAuth.bindingFor(providerId, targetModelId).catch(() => undefined),
+        bindingForModel,
+        modelsDevCatalog,
+        warn: (message, data) =>
+          logger.app("session", "warn", message, { sessionId, data }),
+      });
+    }
+
     // Bind the vendor-account rows this turn is allowed to sign requests with:
-    // the session's own provider, any row a pinned subagent resolved to, and
-    // the strategy reference row when it is a vendor account. The sidecar may
+    // the session's own provider, any row a pinned subagent resolved to, the
+    // strategy reference row, and every MoA route (primary, references and an
+    // explicit decision model) when it is a vendor account. The sidecar may
     // then ask main for request auth, but only for a row named here, and the
-    // set is rewritten on every launch.
+    // full set is rewritten on every launch so a removed row stops resolving.
     runtimeState.sidecar?.setVendorAuthBindings(
       sessionId,
       [
-        provider.id,
-        ...Object.values(subagentBindings.providers).map((binding) => binding.id),
-        ...(strategyReference ? [strategyReference.id] : []),
+        ...new Set([
+          provider.id,
+          ...Object.values(subagentBindings.providers).map((binding) => binding.id),
+          ...(strategyReference ? [strategyReference.id] : []),
+          ...(moa
+            ? [
+                ...Object.values(moa.providers).map((row) => row.id),
+                ...(moa.decisionProvider ? [moa.decisionProvider.id] : []),
+              ]
+            : []),
+        ]),
       ]
         .map((id) => providers.providers.find((row) => row.id === id))
         .flatMap((row) =>
@@ -903,7 +939,10 @@ export function createSessionLaunchRuntime({
         projectPath,
         ...(strategyReference ? { strategyReference } : {}),
         ...(strategyReference ? { strategyReferenceThinkingLevel } : {}),
-        ...(strategyReference ? { strategyConsultLog: join(dataDir, "logs", "moa-consult.jsonl") } : {}),
+        ...(strategyReference || moa
+          ? { strategyConsultLog: join(dataDir, "logs", "moa-consult.jsonl") }
+          : {}),
+        ...(moa ? { moa } : {}),
         ...(remoteWorkspace ? { remoteWorkspace } : {}),
         ...(workspaceRoot ? { workspaceRoot } : {}),
         customSystemPrompt,

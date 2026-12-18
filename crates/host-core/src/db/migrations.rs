@@ -688,21 +688,18 @@ pub(crate) fn create_migration_backup(
     }
     if let Err(error) = std::fs::copy(path, &temporary) {
         let _ = std::fs::remove_file(&temporary);
-        return Err(error).with_context(|| {
-            format!(
-                "copy schema v{version} database {} to temporary backup {}",
-                path.display(),
-                temporary.display()
-            )
-        });
+        return Err(error)
+            .with_context(|| format!("copy schema v{version} database to temporary backup"));
     }
     if let Err(error) = verify_migration_backup(&temporary, version) {
         let _ = std::fs::remove_file(&temporary);
         return Err(error);
     }
     if backup.exists() {
-        std::fs::remove_file(&backup)
-            .with_context(|| format!("replace existing migration backup {}", backup.display()))?;
+        if let Err(error) = std::fs::remove_file(&backup) {
+            let _ = std::fs::remove_file(&temporary);
+            return Err(error).context("replace existing migration backup");
+        }
     }
     if let Err(error) = std::fs::rename(&temporary, &backup) {
         let _ = std::fs::remove_file(&temporary);

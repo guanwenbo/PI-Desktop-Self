@@ -9,7 +9,7 @@ import {
   normalizeMode,
   PROTOCOL_VERSION,
 } from "@pi-desktop/shared";
-import { api } from "../lib/api";
+import { api, setMoaConfigRefresher } from "../lib/api";
 import { rememberProject } from "../lib/recent-projects";
 import {
   forgetLastViewedSession,
@@ -497,6 +497,22 @@ export const useAppStore = create<AppState>((set, get) => {
 useAppStore.subscribe((state, previous) => {
   transcriptReading.reconcile(state, previous);
   sessionRuntime.syncTranscriptProjection(state, previous);
+});
+
+// `moa_config_update` is the only writer of `settings.moa`. Keep the store's
+// snapshot in step with the revision host-core just persisted, so a later
+// whole-settings save never writes a stale `moa` blob or trips CONFLICT.
+setMoaConfigRefresher((result) => {
+  useAppStore.setState((state) =>
+    state.settings
+      ? {
+          settings: {
+            ...state.settings,
+            moa: { ...result.config, revision: result.revision },
+          },
+        }
+      : {},
+  );
 });
 
 export async function materializeDraftSession(

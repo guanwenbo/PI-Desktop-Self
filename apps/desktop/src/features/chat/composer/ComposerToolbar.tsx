@@ -25,6 +25,7 @@ import {
 import { LiveVoiceControls } from "../../voice/live/LiveVoiceControls";
 import { ComputerUseIndicator } from "../../computer-use/ComputerUseIndicator";
 import { ComposerModelPicker } from "./ComposerModelPicker";
+import { MoaGroupPicker } from "../../../components/MoaGroupPicker";
 import type { useComposerModelMenu } from "./hooks/useComposerModelMenu";
 
 type ModelMenuController = ReturnType<typeof useComposerModelMenu>;
@@ -70,6 +71,8 @@ export type ComposerToolbarProps = {
   submit: () => Promise<void>;
   workSessionId?: string;
   workSessionLabel?: string;
+  /** Session's stored MoA model-group override (`null` follows the default). */
+  moaGroupId?: string | null;
 };
 
 /** Composer controls: mode, permission, model, plugin actions, and send/stop. */
@@ -112,6 +115,7 @@ export function ComposerToolbar({
   submit,
   workSessionId,
   workSessionLabel,
+  moaGroupId = null,
 }: ComposerToolbarProps) {
   const platform = (window.piDesktop?.platform ?? "darwin") as ShortcutPlatform;
   const steeringShortcut = keybindingDisplayParts("Alt+Enter", platform).join("+");
@@ -193,6 +197,9 @@ export function ComposerToolbar({
       <div className="composer-right">
         {localToolsAllowed ? <ComposerControlSlots side="right" /> : null}
         {contextUsage ? <ContextUsageInspector {...contextUsage} /> : null}
+        {workSessionId && !controlsBlocked ? (
+          <MoaGroupPicker sessionId={workSessionId} groupId={moaGroupId} />
+        ) : null}
         <ComposerModelPicker
           t={t}
           controller={modelMenu}

@@ -2,6 +2,16 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { createHeadlessLaunchResolver, type HostProviderRecord } from "./launch-resolver.js";
+type MoaLaunchShape = {
+  revision: number;
+  group: { id: string; name: string; routes: Array<{ id: string; providerId: string; modelId: string; thinkingLevel?: string }> };
+  providers: Record<string, { id: string; modelId: string; apiKey: string }>;
+  decisionModel?: { mode: string; providerId: string; modelId: string; thinkingLevel: string };
+  decisionProvider?: { id: string; modelId: string; apiKey: string };
+  thresholds?: Record<string, unknown>;
+  verifier?: Record<string, unknown>;
+  referenceLimits?: Record<string, unknown>;
+};
 
 type Call = { method: string; params: Record<string, unknown> };
 
@@ -189,5 +199,209 @@ describe("createHeadlessLaunchResolver", () => {
     const oauth = await oauthResolver.resolve("s1", { providerId: "p1", modelId: "gpt-a" }, settings, { mode: "strategy" });
     expect(oauth.sidecarParams.strategyReference).toBeUndefined();
     expect(warnings).toContain("strategy reference provider needs a vendor account a headless host cannot sign");
+  });
+
+  it("migrates a legacy strategyReference into an MoA group for a headless Strategy launch", async () => {
+    const reference: HostProviderRecord = {
+      ...provider,
+      id: "ref",
+      name: "Reference",
+      models: [
+        { id: "ref-model", contextWindow: 128_000, maxTokens: 8_192, thinkingLevels: ["off", "low", "high"], defaultThinkingLevel: null, availableForSubagents: false },
+      ],
+      hasSecret: true,
+    };
+    const { host } = hostWith([provider, reference], { p1: "sk-main", ref: "sk-ref" });
+    const resolver = createHeadlessLaunchResolver({ getHost: () => host, dataDir: "/data", log: () => undefined });
+    const launch = await resolver.resolve(
+      "s1",
+      { providerId: "p1", modelId: "gpt-a" },
+      { defaultMode: "agent", strategyReference: { providerId: "ref", modelId: "ref-model", thinkingLevel: "high" } },
+      { mode: "strategy" },
+    );
+    const moa = launch.sidecarParams.moa as MoaLaunchShape | undefined;
+    expect(moa).toBeDefined();
+    expect(moa!.revision).toBe(0);
+    expect(moa!.group.id).toBe("legacy-strategy-reference");
+    expect(moa!.group.routes).toEqual([
+      { id: "primary", providerId: "p1", modelId: "gpt-a", thinkingLevel: "off" },
+      { id: "reference", providerId: "ref", modelId: "ref-model", thinkingLevel: "high" },
+    ]);
+    expect(moa!.providers.primary).toMatchObject({ id: "p1", modelId: "gpt-a", apiKey: "sk-main" });
+    expect(moa!.providers.reference).toMatchObject({ id: "ref", modelId: "ref-model", apiKey: "sk-ref" });
+    expect(moa!.decisionModel).toBeUndefined();
+    expect(moa!.decisionProvider).toBeUndefined();
+    expect(launch.sidecarParams.strategyConsultLog).toBe(join("/data", "logs", "moa-consult.jsonl"));
+  });
+
+  it("prefers the session's MoA group override over the global default and skips non-strategy modes", async () => {
+    const { host } = hostWith([provider], { p1: "sk-main" });
+    const resolver = createHeadlessLaunchResolver({ getHost: () => host, dataDir: "/data", log: () => undefined });
+    const settings = {
+      defaultMode: "agent",
+      moa: {
+        modelGroups: [
+          { id: "g-default", name: "Default", routes: [{ id: "p", providerId: "p1", modelId: "gpt-a" }] },
+          { id: "g-session", name: "Session", routes: [{ id: "p", providerId: "p1", modelId: "gpt-a" }] },
+        ],
+        defaultGroupId: "g-default",
+        revision: 3,
+      },
+    };
+    const override = await resolver.resolve(
+      "s1",
+      { providerId: "p1", modelId: "gpt-a", moaGroupId: "g-session" },
+      settings,
+      { mode: "strategy" },
+    );
+    expect((override.sidecarParams.moa as MoaLaunchShape).group.id).toBe("g-session");
+
+    const fallback = await resolver.resolve(
+      "s1",
+      { providerId: "p1", modelId: "gpt-a" },
+      settings,
+      { mode: "strategy" },
+    );
+    expect((fallback.sidecarParams.moa as MoaLaunchShape).group.id).toBe("g-default");
+    expect((fallback.sidecarParams.moa as MoaLaunchShape).revision).toBe(3);
+
+    const agent = await resolver.resolve(
+      "s1",
+      { providerId: "p1", modelId: "gpt-a", moaGroupId: "g-session" },
+      settings,
+      { mode: "agent" },
+    );
+    expect(agent.sidecarParams.moa).toBeUndefined();
+  });
+
+  it("skips MoA routes whose provider or credential is unusable and warns without blocking launch", async () => {
+    const oauthRef: HostProviderRecord = { ...provider, id: "oauth-ref", name: "OAuth Ref", authKind: "oauth", hasSecret: false };
+    const noSecretRef: HostProviderRecord = { ...provider, id: "no-secret", name: "No Secret", hasSecret: false };
+    const warnings: Array<{ message: string; data?: Record<string, unknown> }> = [];
+    const { host } = hostWith([provider, oauthRef, noSecretRef], { p1: "sk-main" });
+    const resolver = createHeadlessLaunchResolver({
+      getHost: () => host,
+      dataDir: "/data",
+      log: (level, message, data) => {
+        if (level === "warn") warnings.push({ message, data });
+      },
+    });
+    const settings = {
+      moa: {
+        modelGroups: [
+          {
+            id: "g1",
+            name: "Group",
+            routes: [
+              { id: "primary", providerId: "p1", modelId: "gpt-a" },
+              { id: "missing", providerId: "ghost", modelId: "ghost-model" },
+              { id: "oauth", providerId: "oauth-ref", modelId: "gpt-a" },
+              { id: "no-credential", providerId: "no-secret", modelId: "gpt-a" },
+            ],
+          },
+        ],
+        defaultGroupId: "g1",
+        revision: 1,
+      },
+    };
+    const launch = await resolver.resolve("s1", { providerId: "p1", modelId: "gpt-a" }, settings, { mode: "strategy" });
+    const moa = launch.sidecarParams.moa as MoaLaunchShape;
+    expect(moa.group.routes.map((route) => route.id)).toEqual(["primary"]);
+    expect(Object.keys(moa.providers)).toEqual(["primary"]);
+    expect(warnings.some((w) => w.data?.routeId === "missing" && w.message.includes("missing or disabled"))).toBe(true);
+    expect(warnings.some((w) => w.data?.routeId === "oauth" && w.message.includes("vendor account"))).toBe(true);
+    expect(warnings.some((w) => w.data?.routeId === "no-credential" && w.message.includes("no stored credential"))).toBe(true);
+  });
+
+  it("disables MoA for the session when the primary route cannot be resolved", async () => {
+    const oauthMain: HostProviderRecord = { ...provider, id: "oauth-main", authKind: "oauth", hasSecret: false };
+    const warnings: string[] = [];
+    const { host } = hostWith([provider, oauthMain], { p1: "sk-main" });
+    const resolver = createHeadlessLaunchResolver({
+      getHost: () => host,
+      dataDir: "/data",
+      log: (level, message) => {
+        if (level === "warn") warnings.push(message);
+      },
+    });
+    const settings = {
+      moa: {
+        modelGroups: [
+          {
+            id: "g1",
+            name: "Group",
+            routes: [
+              { id: "primary", providerId: "oauth-main", modelId: "gpt-a" },
+              { id: "reference", providerId: "p1", modelId: "gpt-a" },
+            ],
+          },
+        ],
+        defaultGroupId: "g1",
+        revision: 1,
+      },
+    };
+    const launch = await resolver.resolve("s1", { providerId: "p1", modelId: "gpt-a" }, settings, { mode: "strategy" });
+    expect(launch.sidecarParams.moa).toBeUndefined();
+    expect(warnings).toContain("moa primary route is unavailable; MoA is disabled for this session");
+  });
+
+  it("falls back to the default group when the session override is gone, and carries decision/tuning fields", async () => {
+    const decision: HostProviderRecord = {
+      ...provider,
+      id: "dec",
+      name: "Decision",
+      models: [
+        { id: "dec-model", contextWindow: 64_000, maxTokens: 4_096, thinkingLevels: ["off", "low"], defaultThinkingLevel: null, availableForSubagents: false },
+      ],
+      hasSecret: true,
+    };
+    const warnings: string[] = [];
+    const { host } = hostWith([provider, decision], { p1: "sk-main", dec: "sk-dec" });
+    const resolver = createHeadlessLaunchResolver({
+      getHost: () => host,
+      dataDir: "/data",
+      log: (level, message) => {
+        if (level === "warn") warnings.push(message);
+      },
+    });
+    const settings = {
+      moa: {
+        modelGroups: [{ id: "g1", name: "Group", routes: [{ id: "primary", providerId: "p1", modelId: "gpt-a" }] }],
+        defaultGroupId: "g1",
+        decisionModel: { mode: "explicit", providerId: "dec", modelId: "dec-model", thinkingLevel: "high" },
+        thresholds: { executionScoreThreshold: 0.6, proposalScoreThreshold: 0.8, persistReferenceProposals: false },
+        verifier: { interval: 5 },
+        referenceLimits: { totalTimeoutMs: 120_000 },
+        revision: 7,
+      },
+    };
+    const launch = await resolver.resolve(
+      "s1",
+      { providerId: "p1", modelId: "gpt-a", moaGroupId: "deleted-group" },
+      settings,
+      { mode: "strategy" },
+    );
+    const moa = launch.sidecarParams.moa as MoaLaunchShape;
+    expect(moa.group.id).toBe("g1");
+    expect(moa.decisionModel).toEqual({ mode: "explicit", providerId: "dec", modelId: "dec-model", thinkingLevel: "low" });
+    expect(moa.decisionProvider).toMatchObject({ id: "dec", modelId: "dec-model", apiKey: "sk-dec" });
+    expect(moa.thresholds).toEqual({ executionScoreThreshold: 0.6, proposalScoreThreshold: 0.8, persistReferenceProposals: false });
+    expect(moa.verifier).toEqual({ interval: 5 });
+    expect(moa.referenceLimits).toEqual({ totalTimeoutMs: 120_000 });
+    expect(moa.revision).toBe(7);
+    expect(warnings).toContain("moa session group override is unusable; falling back to the default group");
+  });
+
+  it("does not assemble MoA when neither modelGroups nor strategyReference exists", async () => {
+    const { host } = hostWith([provider], { p1: "sk-main" });
+    const resolver = createHeadlessLaunchResolver({ getHost: () => host, dataDir: "/data", log: () => undefined });
+    const launch = await resolver.resolve(
+      "s1",
+      { providerId: "p1", modelId: "gpt-a" },
+      { defaultMode: "agent" },
+      { mode: "strategy" },
+    );
+    expect(launch.sidecarParams.moa).toBeUndefined();
+    expect(launch.sidecarParams.strategyConsultLog).toBeUndefined();
   });
 });

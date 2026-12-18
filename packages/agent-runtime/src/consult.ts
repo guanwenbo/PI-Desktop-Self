@@ -15,8 +15,17 @@
  *    before they reach the context: a weak suggestion costs context and can pull
  *    the main model off course.
  *
- * Everything here is pure — no model calls, no clock — so a recorded run can be
- * replayed against the policy and the resulting schedule asserted in tests.
+ * The module is also the public entry point for the MoA bridge
+ * (`buildMoaBridge`, re-exported from `moa/bridge.ts`). Strategy-mode sessions
+ * build the bridge and start consultations from an explicit main-model request
+ * (`[[second-opinion]]`) or the periodic decision-model verifier
+ * (`moa/verifier.ts`). The threshold policy below is legacy: it is kept only so
+ * the existing `ConsultBridge` (`consult-runtime.ts`) and older callers keep
+ * working, and it is no longer the only — or the default MoA — trigger.
+ *
+ * Everything in the legacy policy is pure — no model calls, no clock — so a
+ * recorded run can be replayed against the policy and the resulting schedule
+ * asserted in tests.
  */
 
 export interface ConsultState {
@@ -122,3 +131,18 @@ export function shortlistConsultations(
     )
     .slice(0, maxKept);
 }
+
+/**
+ * MoA bridge entry (T-16): builds the strategy-mode bridge or returns `null`
+ * for every other mode. Re-exported here so callers import the consult entry
+ * point only.
+ */
+export {
+  MOA_STRATEGY_MODE,
+  buildMoaBridge,
+  isMoaModeEnabled,
+  type MoaBridge,
+  type MoaBridgeConsultRequest,
+  type MoaBridgeDeps,
+  type MoaBridgeVerifyRequest,
+} from "./moa/bridge.js";

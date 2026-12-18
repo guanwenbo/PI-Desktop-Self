@@ -327,6 +327,8 @@ to later refresh and inference; the vendor picker does not collect them.
 - `settings.set` — optional `networkProxy` (`system` / `direct` / `custom`).
   Custom requires an `http`/`https`/`socks5` URL. host-core uses the stored
   value for marketplace `curl --proxy` and does not put it on process env.
+  The MoA configuration key `moa` is stripped from the payload silently: only
+  `moa_config_update` may write `settings.moa` (see the MoA RPC section).
 
 ### Sessions
 - `session.autoResume.state` — the three inputs the restart-resume decision
@@ -1735,3 +1737,34 @@ continuation. Only the in-process trusted origin and Host claim can do so.
 `session.get` adds display-only message `turnId` from the authoritative message
 index, including bounded windows. Root turns remain separate without synthetic
 user messages; this metadata is not an execution credential.
+
+## MoA orchestration RPC
+
+Strategy-mode MoA state is owned by host-core (ADR 0351). Methods use camelCase
+parameters and route wildcard-free dispatch for `moa_*` and
+`session.setMoaGroup`. Structured failures carry `data.errorCode` from the MoA
+vocabulary (`VALIDATION_FAILED`, `CONFLICT`, `PARTIAL_FAILURE`,
+`PERSIST_FAILED`, `DB_ERROR`, `SESSION_NOT_FOUND`, `GROUP_NOT_FOUND`,
+`GROUP_DISABLED`, `NOT_FOUND`, `REVISION_CONFLICT`, `REVISION_NOT_FOUND`,
+`HASH_MISMATCH`, `ALREADY_ACTIVE`, `INVALID_CONTENT`); transport failures map to
+`MOA_RPC_FAILED` at the IPC layer.
+
+| Method | Parameters | Result |
+| --- | --- | --- |
+| `moa_config_get` | none | `{ config: MoaConfig \| null, revision }`; `revision` is `settings.moa.revision`, `0` when absent |
+| `moa_config_update` | `{ config, expectedRevision }` | `{ config, revision }`; validates route ids, primary route, enums, explicit decision binding and thresholds; compares `settings.moa.revision` in one immediate transaction (`CONFLICT` on mismatch), stores `config` with `revision + 1` |
+| `moa_experience_record` | first-stage fields (`consultationId, sessionId, taskId?, round, seq, triggerSource, triggerReason, candidateCount, injected, tokensReference, tokensDecision, costUsd?, latencyMs, policyRevision?, createdAt?`) | `{ inserted }`; `INSERT OR IGNORE` by unique `consultation_id`, server fixes `adopted = NULL`, `outcome = 'pending'`, `timing_class = NULL` |
+| `moa_experience_finalize` | `consultationId` plus any terminal fields (`adopted?, outcome?, timingClass?, tokens*, costUsd?, finalizedAt?`) and, for a synthetic insert, the first-stage fields | `{ finalized }`; UPSERT updating only the supplied non-null fields, never overwriting an observed `adopted`; inserts a synthetic `missed_scan` row when no first-stage row exists |
+| `moa_experience_summary` | `{ since?, until?, sessionId? }` | `{ total, successRate, avgCostUsd, p95LatencyMs, timing: { tooEarly, tooLate, missed, duplicate, normal } }` |
+| `moa_experience_list` | `{ limit?(1..200), cursor?, sessionId? }` | `{ rows, nextCursor }`; opaque keyset cursor |
+| `moa_policy_get` | `{ policyKey }` | active `{ revision, contentHash, content, publishedAt }`; `NOT_FOUND` when none |
+| `moa_policy_publish` | `{ policyKey, content, expectedRevision, source }` | `{ revision, contentHash, status }`; content non-empty and ≤256 KiB; one transaction archives the previous active revision and activates the new one; `REVISION_CONFLICT`, `INVALID_CONTENT` |
+| `moa_policy_rollback` | `{ policyKey, targetRevision }` | `{ revision, contentHash, status }`; target must exist (`REVISION_NOT_FOUND`), not already active (`ALREADY_ACTIVE`), and hash-match its stored content (`HASH_MISMATCH`); switching is one transaction with no `rolled_back` status |
+| `moa_policy_import_approved` | `{ policyKey, content, approvedBy, expectedRevision? }` | same result as publish; `expectedRevision` defaults to the active revision |
+| `session.setMoaGroup` | `{ sessionId, groupId \| null, setAsGlobalDefault? }` | `{ sessionId, groupId, defaultGroupId? }`; writes `sessions.moa_group_id` first (`NULL`/empty follows the default) then, when requested, `settings.moa.defaultGroupId` and bumps `settings.moa.revision`; a failed second step returns `PARTIAL_FAILURE` whose `data` carries the applied `sessionId`/`groupId` and `errorCode`, and retrying is idempotent |
+
+`session.get` and `session.list` summaries include nullable `moaGroupId`
+(`NULL` follows the default); creating a session starts `NULL` and forking
+copies the parent's override. Session snapshots add optional `moaGroupId`,
+absent in legacy snapshots. The IPC surface over these methods is in
+[01-ipc-protocol](01-ipc-protocol.md).

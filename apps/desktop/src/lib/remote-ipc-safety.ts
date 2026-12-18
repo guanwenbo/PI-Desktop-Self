@@ -12,7 +12,7 @@ const localOnly = new Set<string>([
   IPC.invoke.workspaceReviewTurns, IPC.invoke.workspaceReviewChanges, IPC.invoke.workspaceReviewContext,
   IPC.invoke.workspaceReviewOpenFile, IPC.invoke.workspaceReviewRollbackFile,
   IPC.invoke.extensionsCommandRun, IPC.invoke.browserNavigate,
-  IPC.invoke.fsResolveRef,
+  IPC.invoke.fsResolveRef, IPC.invoke.sessionSetMoaGroup,
 ]);
 
 /** Defense in depth for keyboard/service callers that bypass disabled controls. */

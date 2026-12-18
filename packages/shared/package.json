@@ -25,6 +25,10 @@
     "./changelog-loader": {
       "types": "./dist/changelog-loader.d.ts",
       "import": "./dist/changelog-loader.js"
+    },
+    "./types/moa": {
+      "types": "./dist/types/moa.d.ts",
+      "import": "./dist/types/moa.js"
     }
   },
   "scripts": {

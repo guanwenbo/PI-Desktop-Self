@@ -169,6 +169,18 @@ import type {
   TrustedExtensionUiPromptResponse,
   SessionTodoSnapshot,
   StorageInfo,
+  MoaConfig,
+  MoaConfigGetResult,
+  MoaConfigUpdateResult,
+  MoaExperienceListQuery,
+  MoaExperienceListResult,
+  MoaExperienceQuery,
+  MoaExperienceSummary,
+  MoaPolicyPublishInput,
+  MoaPolicyRevisionResult,
+  MoaPolicyRollbackInput,
+  MoaPolicySnapshot,
+  MoaSessionGroupUpdateResult,
 } from "@pi-desktop/shared";
 import {
   defaultCommandShellForPlatform,
@@ -361,6 +373,27 @@ declare global {
       startupAnimation?: StartupAnimationDescriptor | null;
       /** Resolve a native dropped File to its source path. */
       getDroppedFilePath?: (file: File) => string | null;
+      /**
+       * Typed MoA forwarders exposed by the preload bridge (design 6.3).
+       * Each resolves with the RPC payload or rejects with an Error carrying
+       * `code` (MoA error code) and `details`.
+       */
+      moa?: {
+        getConfig: () => Promise<MoaConfigGetResult>;
+        updateConfig: (config: MoaConfig, revision: number) => Promise<MoaConfigUpdateResult>;
+        experienceSummary: (query?: MoaExperienceQuery) => Promise<MoaExperienceSummary>;
+        experienceList: (query?: MoaExperienceListQuery) => Promise<MoaExperienceListResult>;
+        policyGet: (policyKey: string) => Promise<MoaPolicySnapshot>;
+        policyPublish: (input: MoaPolicyPublishInput) => Promise<MoaPolicyRevisionResult>;
+        policyRollback: (input: MoaPolicyRollbackInput) => Promise<MoaPolicyRevisionResult>;
+      };
+      session?: {
+        setMoaGroup: (
+          sessionId: string,
+          groupId: string | null,
+          setAsGlobalDefault?: boolean,
+        ) => Promise<MoaSessionGroupUpdateResult>;
+      };
     };
   }
 }
@@ -489,6 +522,19 @@ export function normalizeSettings(settings: AppSettings): AppSettings {
 }
 
 export function validateSettingsWrite(settings: AppSettings): AppSettings {
+  // `settings.moa` is written only through `moa.updateConfig`
+  // (`moa_config_update`). The generic settings save path silently strips the
+  // key (no validation error) instead of overwriting the stored config with a
+  // stale snapshot. Copying keeps the caller's object intact.
+  if (
+    settings &&
+    typeof settings === "object" &&
+    !Array.isArray(settings) &&
+    Object.prototype.hasOwnProperty.call(settings, "moa")
+  ) {
+    const { moa: _strippedMoa, ...withoutMoa } = settings;
+    settings = withoutMoa as AppSettings;
+  }
   if (
     settings.thinkingDisplayMode !== undefined &&
     settings.thinkingDisplayMode !== "detailed" &&
@@ -756,6 +802,19 @@ function normalizePlansChangedEvent(value: unknown): PlanningStateEvent {
   };
 }
 
+/**
+ * Store hook invoked after a successful `moa_config_update`. The renderer
+ * store owns `settings`; api.ts stays store-free and notifies the registered
+ * refresher so `settings.moa` and its `revision` match what host-core now
+ * persists.
+ */
+type MoaConfigRefresher = (result: MoaConfigUpdateResult) => void;
+let moaConfigRefresher: MoaConfigRefresher | null = null;
+
+export function setMoaConfigRefresher(refresher: MoaConfigRefresher | null): void {
+  moaConfigRefresher = refresher;
+}
+
 export const api = {
   getVersion: () => invoke<AppVersionInfo>(IPC.invoke.appGetVersion),
   health: () => invoke<HostHealth>(IPC.invoke.appHealth),
@@ -912,6 +971,65 @@ export const api = {
     invoke<void>(IPC.invoke.storageRemoveBackup, input),
   setSettings: (settings: AppSettings) =>
     invoke(IPC.invoke.settingsSet, validateSettingsWrite(settings)),
+  /** MoA config, experience and policy RPCs (design 6.3). */
+  moa: {
+    getConfig: () => invoke<MoaConfigGetResult>(IPC.invoke.moaConfigGet),
+    updateConfig: async (config: MoaConfig, revision: number) => {
+      const result = await invoke<MoaConfigUpdateResult>(
+        IPC.invoke.moaConfigUpdate,
+        config,
+        revision,
+      );
+      // host-core advanced `settings.moa.revision`; refresh the store snapshot
+      // so a later whole-settings save never carries the stale value back.
+      moaConfigRefresher?.(result);
+      return result;
+    },
+    experienceSummary: (query?: MoaExperienceQuery) =>
+      invoke<MoaExperienceSummary>(IPC.invoke.moaExperienceSummary, query ?? {}),
+    experienceList: (query?: MoaExperienceListQuery) =>
+      invoke<MoaExperienceListResult>(IPC.invoke.moaExperienceList, query ?? {}),
+    policyGet: (policyKey: string) =>
+      invoke<MoaPolicySnapshot>(IPC.invoke.moaPolicyGet, policyKey),
+    policyPublish: (input: MoaPolicyPublishInput) =>
+      invoke<MoaPolicyRevisionResult>(IPC.invoke.moaPolicyPublish, input),
+    policyRollback: (input: MoaPolicyRollbackInput) =>
+      invoke<MoaPolicyRevisionResult>(IPC.invoke.moaPolicyRollback, input),
+  },
+  /** Per-session MoA model-group override; `null` follows the global default. */
+  setMoaGroup: async (
+    sessionId: string,
+    groupId: string | null,
+    setAsGlobalDefault = false,
+  ): Promise<MoaSessionGroupUpdateResult> => {
+    const result = await invoke<MoaSessionGroupUpdateResult>(
+      IPC.invoke.sessionSetMoaGroup,
+      sessionId,
+      groupId,
+      setAsGlobalDefault,
+    );
+    // `setAsGlobalDefault` rewrites `settings.moa.defaultGroupId` and advances
+    // `settings.moa.revision` in host-core. Refresh the store snapshot from the
+    // persisted config so a later whole-settings save never carries the stale
+    // revision back (which would come back as CONFLICT).
+    if (setAsGlobalDefault && result.defaultGroupId !== undefined) {
+      try {
+        const latest = await invoke<MoaConfigGetResult>(IPC.invoke.moaConfigGet);
+        if (latest?.config) {
+          moaConfigRefresher?.({ config: latest.config, revision: latest.revision });
+        }
+      } catch (error) {
+        // The session/global-default write already succeeded; a failed
+        // read-back must not turn it into an error. The next save will
+        // surface CONFLICT and reload if the snapshot is stale.
+        console.warn(
+          "moa: failed to refresh settings.moa after setMoaGroup",
+          error instanceof Error ? error.message : String(error),
+        );
+      }
+    }
+    return result;
+  },
   /** Store the Jev key in Host secure storage; it is never returned to renderer state. */
   setJevApiKey: (value: string) =>
     invoke<void>(IPC.invoke.secretsSet, { secretRef: JEV_API_KEY_SECRET_REF, value }),

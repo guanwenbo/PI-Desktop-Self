@@ -27,6 +27,7 @@ Default runtime level:
 | host | Rust host-core events (stderr capture) | `~/.pi-desktop/logs/host/<category>.log` |
 | agent | pi sidecar events (stderr capture) | `~/.pi-desktop/logs/agent/<category>.log` |
 | audit | sensitive permission, tool, and plugin actions | host-core SQLite `audit_log` table |
+| moa | strategy-mode MoA events (requested, progress, candidate, scored, injected, adopted, outcome, skipped, experience/policy audit) | `<dataDir>/logs/moa-telemetry.jsonl` (rotates to `.1` at 4 MiB; legacy heuristic keeps `moa-consult.jsonl`) |
 | plugin | per-plugin logs | `~/.pi-desktop/plugins/logs/<id>.log` |
 
 
@@ -38,6 +39,21 @@ replaces either root (D599).
 are wrapped into records on their channel. The audit channel is stored in
 SQLite, owned exclusively by host-core, so it remains queryable independently
 of rotating diagnostic files.
+
+The MoA telemetry file is a local rotating JSONL written by the agent runtime
+with a single writer per path. Each line carries `sessionId`, `round`,
+a per-session monotonic `eventSeq` (never reset per consultation or rotation)
+and `at`; events are `moa.consultation.requested`, `moa.progress` (≤1/s),
+`moa.candidate.completed`, `moa.scored`, `moa.injected`, `moa.adopted`,
+`moa.task.outcome`, `moa.skipped`, `moa.experience.recorded`, plus host-side
+`moa.policy.published` / `moa.policy.rolled_back` audits. Only contract fields
+are written — unknown fields such as prompt text are dropped, strings are
+secret-redacted and length-capped, and proposals stay truncated summaries or
+lengths (`persistReferenceProposals=false` drops summaries too). A write
+failure logs a WARN, retries once, then drops the batch and counts it; MoA
+telemetry never fails a run. Legacy heuristic telemetry remains on
+`<dataDir>/logs/moa-consult.jsonl`; runtime diagnostics surface as `[moa]`
+WARN lines on the app channel.
 
 ### 3a. Category routing
 

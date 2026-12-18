@@ -184,7 +184,9 @@ fn a_database_stamped_34_migrates_through_the_open_path() {
         .conn()
         .query_row("PRAGMA user_version", [], |row| row.get(0))
         .unwrap();
-    assert_eq!(version, 35);
+    // Each later step runs in the same launch, so the file lands on the
+    // current version rather than the one this step produces.
+    assert_eq!(version, crate::db::SCHEMA_VERSION);
     let remote: String = db
         .conn()
         .query_row(

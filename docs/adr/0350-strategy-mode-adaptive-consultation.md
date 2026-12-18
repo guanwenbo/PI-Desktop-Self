@@ -1,7 +1,8 @@
 # ADR 0350: Strategy mode adds adaptive second-opinion consultation to Agent
 
-- Status: Accepted for implementation
+- Status: Superseded by ADR 0351
 - Date: 2026-12-15
+- Superseded by: [ADR 0351](0351-strategy-mode-moa-orchestration.md)
 - Related: [03-runtime/10-session-state-machine](../spec/03-runtime/10-session-state-machine.md) ·
   [03-runtime/03-tools-and-permissions](../spec/03-runtime/03-tools-and-permissions.md) ·
   ADR 0053 (plan mode), ADR 0062 (subagents)

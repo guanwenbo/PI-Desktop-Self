@@ -31,6 +31,7 @@ import {
   normalizeSupportedThinkingLevels,
   normalizeThinkingLevel,
 } from "./sidecar-config.js";
+import { attachMoaVendorAuth, parseMoaLaunchParams } from "./sidecar-moa.js";
 import { matchesExpectedTurnId } from "./turn-target.js";
 import { applyNodeNetworkProxy } from "./node-proxy.js";
 import { applyAdditiveDefaultCaCertificates } from "./system-ca.js";
@@ -144,6 +145,12 @@ type RuntimeParams = {
   strategyReferenceThinkingLevel?: ThinkingLevel;
   /** JSONL path for strategy-mode consultation telemetry. */
   strategyConsultLog?: string;
+  /**
+   * Resolved MoA configuration: model group, per-route resolved provider
+   * bindings and the settings revision (REQ-20261217-pi-moa-mode, T-18).
+   * Validated at launch; invalid or missing degrades to no MoA.
+   */
+  moa?: unknown;
   provider: RuntimeProviderConfig;
   commandShell: CommandShellOption;
   pluginTools?: PluginToolDef[];
@@ -256,6 +263,15 @@ async function runtimeFor(
   const strategyReference = params.strategyReference
     ? withVendorAuth(sessionId, params.strategyReference)
     : undefined;
+  // The MoA payload is re-validated here: a malformed one must never block a
+  // launch (the session degrades to a plain Agent / legacy strategy mode).
+  const parsedMoa = parseMoaLaunchParams(params.moa);
+  if (parsedMoa.warning) {
+    console.error(`[runtime] ignoring moa launch params for ${sessionId}: ${parsedMoa.warning}`);
+  }
+  const moa = parsedMoa.moa
+    ? attachMoaVendorAuth(parsedMoa.moa, (binding) => withVendorAuth(sessionId, binding))
+    : undefined;
   if (
     !provider?.modelId ||
     (!provider.apiKey &&
@@ -290,6 +306,7 @@ async function runtimeFor(
     strategyReference,
     strategyReferenceThinkingLevel: params.strategyReferenceThinkingLevel,
     strategyConsultLog: params.strategyConsultLog,
+    moa,
     projectInstructions: params.projectInstructions,
     customSystemPrompt: params.customSystemPrompt,
     projectMemory: params.projectMemory,
@@ -376,6 +393,7 @@ async function runtimeFor(
     strategyReference,
     strategyReferenceThinkingLevel: params.strategyReferenceThinkingLevel,
     strategyConsultLog: params.strategyConsultLog,
+    moa,
     history,
     compaction,
     compactionSettings: params.compactionSettings,

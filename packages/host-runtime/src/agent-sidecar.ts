@@ -1,6 +1,6 @@
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { COMPUTER_CALL_TIMEOUT_MS, DEFAULT_RPC_TIMEOUT_MS, IMAGE_BATCH_TIMEOUT_MS, imageGenerationPrompts, readNdjsonLines, rpcTimeoutMs, rpcErrorFromWire, rpcErrorToWire } from "@pi-desktop/shared";
+import { COMPUTER_CALL_TIMEOUT_MS, DEFAULT_RPC_TIMEOUT_MS, IMAGE_BATCH_TIMEOUT_MS, OAUTH_AUTH_KIND, imageGenerationPrompts, readNdjsonLines, rpcTimeoutMs, rpcErrorFromWire, rpcErrorToWire } from "@pi-desktop/shared";
 import type { ProcessExitHandler, StderrHandler } from "./host-process.js";
 
 // stderr lines kept per sidecar so an unexpected exit can be reported with the
@@ -88,6 +88,12 @@ const HOST_PROXY_ALLOWED = new Set([
   "session.fork",
   "session.queuePush",
   "session.queuePrioritize",
+  // MoA runtime data plane: policy snapshot read and experience telemetry.
+  // These only touch the MoA tables (`moa_policy_revision`,
+  // `moa_experience`) and never read credentials or rewrite configuration.
+  "moa_policy_get",
+  "moa_experience_record",
+  "moa_experience_finalize",
 ]);
 
 /** Host-side answers for the `extensions.*` proxy methods. */
@@ -119,6 +125,57 @@ export type SidecarLaunch = {
   env?: NodeJS.ProcessEnv;
   cwd?: string;
 };
+
+/** Provider-row fields that decide whether a launch may bind vendor auth. */
+export type VendorAuthProviderRow = {
+  id?: unknown;
+  authKind?: unknown;
+};
+
+/** Launch inputs that can carry vendor-account rows for one session. */
+export type VendorAuthBindingSources = {
+  provider?: VendorAuthProviderRow | null;
+  subagentProviders?:
+    | ReadonlyArray<VendorAuthProviderRow | null | undefined>
+    | Record<string, VendorAuthProviderRow | null | undefined>;
+  strategyReference?: VendorAuthProviderRow | null;
+  moa?: {
+    providers?: Record<string, VendorAuthProviderRow | null | undefined>;
+    decisionProvider?: VendorAuthProviderRow | null;
+  } | null;
+};
+
+/**
+ * Collect every vendor-account row a session launch may sign requests with:
+ * the session provider, pinned subagent providers, the legacy strategy
+ * reference, every resolved MoA route provider (primary + reference routes)
+ * and an explicit MoA decision provider. Callers pass the result to
+ * `AgentSidecar.setVendorAuthBindings` on every launch, which replaces the
+ * session's previous set, so a route removed from the model group stops being
+ * resolvable on the next turn.
+ */
+export function collectVendorAuthBindings(
+  sources: VendorAuthBindingSources,
+): Array<{ providerId: string }> {
+  const rows: Array<VendorAuthProviderRow | null | undefined> = [sources.provider];
+  const subagents = sources.subagentProviders;
+  if (Array.isArray(subagents)) rows.push(...subagents);
+  else if (subagents) rows.push(...Object.values(subagents));
+  rows.push(sources.strategyReference);
+  if (sources.moa?.providers) rows.push(...Object.values(sources.moa.providers));
+  rows.push(sources.moa?.decisionProvider);
+  const seen = new Set<string>();
+  const bindings: Array<{ providerId: string }> = [];
+  for (const row of rows) {
+    if (!row || typeof row !== "object") continue;
+    if (row.authKind !== OAUTH_AUTH_KIND) continue;
+    const providerId = typeof row.id === "string" ? row.id.trim() : "";
+    if (!providerId || seen.has(providerId)) continue;
+    seen.add(providerId);
+    bindings.push({ providerId });
+  }
+  return bindings;
+}
 
 export type AgentSidecarOptions = {
   launch: SidecarLaunch;
@@ -357,8 +414,11 @@ export class AgentSidecar {
 
   /**
    * Bind the vendor-account rows a turn may sign requests with. Replaces the
-   * session's previous set, so a row dropped from the launch payload — a model
-   * switch or account removal — stops being resolvable on the next turn.
+   * session's previous set (never merges), so a row dropped from the launch
+   * payload — a model switch, an account removal, or a MoA route removed from
+   * the model group — stops being resolvable on the next turn. The launch
+   * assembles the full set including every MoA route's OAuth row with
+   * `collectVendorAuthBindings` and rewrites it on every launch.
    */
   setVendorAuthBindings(
     sessionId: string,
