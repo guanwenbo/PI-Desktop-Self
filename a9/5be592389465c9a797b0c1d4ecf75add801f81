@@ -1,0 +1,36 @@
+apps/desktop/src/components/settings/moa-dialog.ts
+  h_b98c004121ae66 4-8,188-193
+apps/desktop/src/components/settings/moa-settings.ts
+  h_b98c004121ae66 291,327-328
+apps/desktop/test/moa-settings-dialog.test.mjs
+  h_b98c004121ae66 18-19,35-50,422,431-439,456
+packages/i18n/src/locales/de/index.ts
+  h_b98c004121ae66 1871-1872
+packages/i18n/src/locales/en/index.ts
+  h_b98c004121ae66 1886-1887
+packages/i18n/src/locales/es/index.ts
+  h_b98c004121ae66 1871-1872
+packages/i18n/src/locales/fr/index.ts
+  h_b98c004121ae66 1871-1872
+packages/i18n/src/locales/ko/index.ts
+  h_b98c004121ae66 1882-1883
+packages/i18n/src/locales/pt-BR/index.ts
+  h_b98c004121ae66 1844-1845
+packages/i18n/src/locales/tr/index.ts
+  h_b98c004121ae66 1876-1877
+packages/i18n/src/locales/zh-CN/index.ts
+  h_b98c004121ae66 1866-1867
+packages/i18n/src/locales/zh-TW/index.ts
+  h_b98c004121ae66 1866-1867
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "a95be592389465c9a797b0c1d4ecf75add801f81",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
