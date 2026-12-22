@@ -20,6 +20,13 @@ export type ProcessExitHandler = (info: {
   intentional: boolean;
   /** Last child stderr lines before exit; only the agent sidecar fills it. */
   stderrTail?: string[];
+  /**
+   * The V8 out-of-memory marker seen while the child was still writing, latched
+   * before the tail's window could evict it. V8 prints its banner and then
+   * dozens of native stack frames, which push the banner out of any bounded
+   * tail; without the latch every OOM would classify as a generic crash.
+   */
+  oomMarker?: string;
 }) => void;
 export type StderrHandler = (text: string) => void;
 

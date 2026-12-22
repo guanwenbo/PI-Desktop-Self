@@ -1,11 +1,12 @@
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { COMPUTER_CALL_TIMEOUT_MS, DEFAULT_RPC_TIMEOUT_MS, IMAGE_BATCH_TIMEOUT_MS, OAUTH_AUTH_KIND, imageGenerationPrompts, readNdjsonLines, rpcTimeoutMs, rpcErrorFromWire, rpcErrorToWire } from "@pi-desktop/shared";
+import { classifySidecarCrash, sidecarExitError } from "@pi-desktop/agent-runtime";
 import type { ProcessExitHandler, StderrHandler } from "./host-process.js";
 
 // stderr lines kept per sidecar so an unexpected exit can be reported with the
 // process's last words instead of a bare "agent sidecar exited".
-const SIDECAR_STDERR_TAIL_LINES = 40;
+const SIDECAR_STDERR_TAIL_LINES = 200;
 
 export type SidecarNotificationHandler = (method: string, params: unknown) => void;
 
@@ -206,6 +207,8 @@ export class AgentSidecar {
   private closed = false;
   private exitNotified = false;
   private stderrTail: string[] = [];
+  /** First OOM marker seen while the child was writing; survives tail churn. */
+  private oomMarker?: string;
   private host: SidecarHostLink | null = null;
   private unsubscribeHost: (() => void) | null = null;
   private unsubscribeHostExit: (() => void) | null = null;
@@ -243,11 +246,11 @@ export class AgentSidecar {
     });
 
     this.child.on("exit", (code, signal) => {
-      this.closeTransport(new Error("agent sidecar exited"));
+      this.closeTransport(this.exitError("agent sidecar exited"));
       this.notifyExit({ code, signal, intentional: this.disposed });
     });
     this.child.on("error", (error) => {
-      this.closeTransport(error instanceof Error ? error : new Error(String(error)));
+      this.closeTransport(this.exitError(error instanceof Error ? error : String(error)));
       this.notifyExit({ code: null, signal: null, intentional: this.disposed });
     });
 
@@ -256,12 +259,28 @@ export class AgentSidecar {
     );
   }
 
+  /**
+   * The failure that rejects every pending request when the child dies. It
+   * carries the classified crash code so a caller sees AGENT_SIDECAR_OOM
+   * instead of a generic INTERNAL with the child's bare exit message.
+   */
+  private exitError(cause: Error | string): Error {
+    return sidecarExitError(cause, this.stderrTail, this.oomMarker);
+  }
+
   private recordStderr(text: string) {
     for (const line of text.split(/\r?\n/)) {
       if (!line.trim()) continue;
       this.stderrTail.push(line);
       if (this.stderrTail.length > SIDECAR_STDERR_TAIL_LINES) {
         this.stderrTail.shift();
+      }
+      // Latch the dying words as they arrive. V8 prints its banner and then
+      // dozens of native frames, which evict the banner from any bounded tail;
+      // reading the tail only at exit is why every OOM classified as a crash.
+      if (!this.oomMarker) {
+        const seen = classifySidecarCrash([line]);
+        if (seen.kind === "oom") this.oomMarker = seen.marker;
       }
     }
   }
@@ -301,7 +320,9 @@ export class AgentSidecar {
     // Snapshot the sidecar's last stderr lines: the dying process emits no
     // stdout, so they are the only context a crash report gets.
     const stderrTail = this.stderrTail.slice();
-    for (const h of this.exitHandlers) h({ ...info, stderrTail });
+    for (const h of this.exitHandlers) {
+      h({ ...info, stderrTail, ...(this.oomMarker ? { oomMarker: this.oomMarker } : {}) });
+    }
     this.exitHandlers.clear();
   }
 

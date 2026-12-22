@@ -299,8 +299,9 @@ test("sidecar crash reports carry the last stderr lines", () => {
   assert.match(sidecarSource, /SIDECAR_STDERR_TAIL_LINES/);
   assert.match(sidecarSource, /private stderrTail/);
   assert.ok(
-    sidecarSource.includes("h({ ...info, stderrTail })"),
-    "exit handlers receive the stderr tail",
+    sidecarSource.includes("...info, stderrTail") &&
+      sidecarSource.includes("oomMarker"),
+    "exit handlers receive the stderr tail and the latched OOM marker",
   );
   assert.ok(
     sidecarSource.includes("this.stderrTail.slice()"),
@@ -313,7 +314,10 @@ test("sidecar crash reports carry the last stderr lines", () => {
   );
   // The crash kind is classified once from the tail and reaches both the
   // settlement code and the log line, so an OOM death never reads as an
-  assert.match(runtimeSidecarSource, /classifySidecarCrash\(stderrTail\)/);
+  assert.match(
+    runtimeSidecarSource,
+    /classifySidecarCrash\(stderrTail, oomMarker\)/,
+  );
   assert.match(runtimeSidecarSource, /sidecarCrashErrorCode\(crash\.kind\)/);
   assert.match(runtimeSidecarSource, /crashKind: crash\.kind/);
   assert.ok(
