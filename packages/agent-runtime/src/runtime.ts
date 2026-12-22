@@ -164,6 +164,7 @@ import { createStreamCoalescer, type StreamCoalescer } from "./stream-coalescer.
 import { checkGenUiFragment, genUiFragmentCheckNote, isGenUiFragmentPath } from "./gen-ui-fragment-check.js";
 import type { RuntimeHost } from "./host-client.js";
 import { classifyAgentError } from "./agent-errors.js";
+import { shapeBytes, summarizeMessages, type MessageMemoryShape } from "./memory-shape.js";
 import {
   captureAssistantProviderReplay,
   restoreAssistantProviderReplay,
@@ -1373,6 +1374,7 @@ export type AgentRuntimeDiagnostic = {
     | "compaction_failure"
     | "compaction_shape"
     | "compaction_outcome"
+    | "memory_shape"
     | "request_too_large"
     | "thinking_signature_repair";
   sessionId: string;
@@ -10904,6 +10906,19 @@ Do not invent objections or turn speculative risks into blockers. Stop when the 
       at: step.at,
       step,
     });
+  }
+
+  /**
+   * What this session keeps in memory, for the sidecar's memory diagnostic.
+   *
+   * Bounded on purpose: a session can hold tens of thousands of messages, and a
+   * measurement must not cost more than the thing it measures. `totalMessages`
+   * still reports the real length, so a long session reads differently from one
+   * with a few enormous tool results.
+   */
+  memoryShape(): MessageMemoryShape & { bytes: number } {
+    const shape = summarizeMessages(this.agent.state.messages);
+    return { ...shape, bytes: shapeBytes(shape) };
   }
 
   getStatus(): AgentStatus {
