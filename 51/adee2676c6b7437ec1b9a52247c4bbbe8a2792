@@ -1,0 +1,24 @@
+apps/desktop/electron/main/runtime/sidecar.ts
+  h_b98c004121ae66 345,374
+packages/agent-runtime/src/index.ts
+  h_b98c004121ae66 33
+packages/agent-runtime/src/sidecar-crash.test.ts
+  h_b98c004121ae66 3,75-96,102-127
+packages/agent-runtime/src/sidecar-crash.ts
+  h_b98c004121ae66 43-53,68-83
+packages/host-runtime/src/agent-sidecar.ts
+  h_b98c004121ae66 4,9,210-211,249,253,262-270,278-284,323-325
+packages/host-runtime/src/host-process.ts
+  h_b98c004121ae66 23-29
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "51adee2676c6b7437ec1b9a52247c4bbbe8a2792",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
