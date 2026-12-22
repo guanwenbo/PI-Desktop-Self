@@ -1,0 +1,26 @@
+apps/desktop/electron/main/agent-sidecar.ts
+  h_b98c004121ae66 74-78
+apps/desktop/electron/main/runtime/sidecar.ts
+  h_b98c004121ae66 319-332
+docs/spec/03-runtime/09-logging-and-observability.md
+  h_b98c004121ae66 178-186
+packages/agent-runtime/src/memory-shape.test.ts
+  h_b98c004121ae66 1-79
+packages/agent-runtime/src/memory-shape.ts
+  h_b98c004121ae66 1-134
+packages/agent-runtime/src/runtime.ts
+  h_b98c004121ae66 167,1377,10911-10923
+packages/agent-runtime/src/sidecar.ts
+  h_b98c004121ae66 8,91-162
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "c92905c7c2f19f57222da615f416bcc4e735086f",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
