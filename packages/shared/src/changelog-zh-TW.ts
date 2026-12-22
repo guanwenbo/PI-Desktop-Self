@@ -2,6 +2,14 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const zhTWEntries: ChangelogEntry[] = [
   {
+    version: "0.33.5",
+    date: "2026-12-22",
+    highlights: [
+      "AI 執行階段的記憶體上限提高了一倍（4 GiB，原本 2 GiB），同時開著多個工作階段的長對話不再中途崩掉。",
+      "執行階段記憶體耗盡時會如實說明：不再是空白的 INTERNAL，而是告訴你這個對話超出了執行階段記憶體；並且每五分鐘記錄一次每個開啟中的工作階段佔用多少。",
+    ],
+  },
+  {
     version: "0.31.0",
     date: "2026-12-14",
     highlights: [

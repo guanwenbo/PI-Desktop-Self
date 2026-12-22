@@ -2,6 +2,14 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const trEntries: ChangelogEntry[] = [
   {
+    version: "0.33.5",
+    date: "2026-12-22",
+    highlights: [
+      "Yapay zekâ çalışma zamanının bellek sınırı iki katına çıktı — 2 GiB yerine 4 GiB — böylece birden çok oturum açıkken uzun sohbetler yanıt ortasında ölmüyor.",
+      "Çalışma zamanının belleği tükenirse artık bunu söylüyor: boş bir INTERNAL yerine sohbetin çalışma zamanını aştığı bildiriliyor ve her beş dakikada açık sohbetlerin ne kadar yer tuttuğu kaydediliyor.",
+    ],
+  },
+  {
     version: "0.31.0",
     date: "2026-12-14",
     highlights: [

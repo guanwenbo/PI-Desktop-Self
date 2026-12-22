@@ -2,6 +2,14 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const zhCNEntries: ChangelogEntry[] = [
   {
+    version: "0.33.5",
+    date: "2026-12-22",
+    highlights: [
+      "AI 运行时的内存上限提高了一倍（4 GiB，原来 2 GiB），同时开着多个会话的长对话不再中途崩掉。",
+      "运行时内存耗尽时会如实说明：不再是空白的 INTERNAL，而是告诉你这个对话超出了运行时内存；并且每五分钟记录一次每个打开会话占用了多少。",
+    ],
+  },
+  {
     version: "0.31.0",
     date: "2026-12-14",
     highlights: [

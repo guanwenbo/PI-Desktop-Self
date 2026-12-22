@@ -2,6 +2,14 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const deEntries: ChangelogEntry[] = [
   {
+    version: "0.33.5",
+    date: "2026-12-22",
+    highlights: [
+      "Die KI-Laufzeit hat jetzt die doppelte Speicherobergrenze — 4 GiB statt 2 GiB —, sodass lange Unterhaltungen mit mehreren geöffneten Sitzungen nicht mehr mitten in der Antwort abbrechen.",
+      "Läuft der Laufzeit der Speicher über, sagt sie es: statt eines leeren INTERNAL erfährst du, dass die Unterhaltung die Laufzeit überfordert hat, und alle fünf Minuten hält die App fest, was jede geöffnete Unterhaltung belegt.",
+    ],
+  },
+  {
     version: "0.31.0",
     date: "2026-12-14",
     highlights: [

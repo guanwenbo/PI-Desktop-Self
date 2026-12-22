@@ -2,6 +2,14 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const esEntries: ChangelogEntry[] = [
   {
+    version: "0.33.5",
+    date: "2026-12-22",
+    highlights: [
+      "El tiempo de ejecución de IA tiene ahora el doble de límite de memoria —4 GiB en vez de 2 GiB—, así que las conversaciones largas con varias sesiones abiertas dejan de morir a mitad de respuesta.",
+      "Cuando se agota la memoria, el tiempo de ejecución lo dice: en lugar de un INTERNAL vacío, se te indica que la conversación desbordó el tiempo de ejecución, y cada cinco minutos la app registra cuánto ocupa cada conversación abierta.",
+    ],
+  },
+  {
     version: "0.31.0",
     date: "2026-12-14",
     highlights: [
