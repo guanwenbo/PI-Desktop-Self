@@ -342,7 +342,7 @@ export function createSidecarRuntime({
     // permissions.request reaches the renderer once, via wireHost; the
     // sidecar no longer relays it (agent-sidecar.setHost filters it out).
   });
-  s.onExit(({ code, signal, intentional, stderrTail }) => {
+  s.onExit(({ code, signal, intentional, stderrTail, oomMarker }) => {
     if (runtimeState.sidecar !== s) return;
     logger.flushChild("agent");
     const interruptedToolCalls = [...activeToolCalls.values()];
@@ -371,7 +371,7 @@ export function createSidecarRuntime({
     // Classify the exit once, from the child's own stderr tail, and carry the
     // verdict into every settlement and log line below: a heap-exhaustion death
     // must not read as an unrelated plan-approval interruption (issue #1077).
-    const crash = classifySidecarCrash(stderrTail);
+    const crash = classifySidecarCrash(stderrTail, oomMarker);
     const crashErrorCode = sidecarCrashErrorCode(crash.kind);
     // A sidecar crash closes live approval waiters before the replacement
     // sidecar starts. This prevents an old renderer response from waking a

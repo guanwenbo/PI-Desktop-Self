@@ -40,7 +40,17 @@ export function sidecarCrashErrorCode(kind: SidecarCrashKind): string {
  * `"crashed"` for anything that does not carry a recognizable OOM banner, so
  * an unknown native failure still settles under an honest generic code.
  */
-export function classifySidecarCrash(stderrTail: unknown): SidecarCrash {
+export function classifySidecarCrash(
+  stderrTail: unknown,
+  latchedMarker?: string,
+): SidecarCrash {
+  // A marker latched while the child was still writing outranks the tail: V8
+  // prints its banner and then dozens of native stack frames, which push the
+  // banner out of any bounded window before the exit arrives.
+  if (latchedMarker) {
+    const known = OOM_MARKERS.find((marker) => latchedMarker.includes(marker));
+    if (known) return { kind: "oom", marker: known };
+  }
   // The transport hands the tail over as the `string[]` it buffered
   // (`AgentSidecar.notifyExit`), but older exit payloads and direct callers
   // may pass a joined string; accept both so the real exit path is always
@@ -54,4 +64,20 @@ export function classifySidecarCrash(stderrTail: unknown): SidecarCrash {
     if (text.includes(marker)) return { kind: "oom", marker };
   }
   return { kind: "crashed" };
+}
+
+/**
+ * The failure that rejects every pending request when the child dies: the
+ * original cause with the classified crash code attached, so a caller sees
+ * `AGENT_SIDECAR_OOM` instead of a generic `INTERNAL` carrying the child's bare
+ * exit message.
+ */
+export function sidecarExitError(
+  cause: Error | string,
+  stderrTail: unknown,
+  latchedMarker?: string,
+): Error & { errorCode: string } {
+  const error = cause instanceof Error ? cause : new Error(cause);
+  const crash = classifySidecarCrash(stderrTail, latchedMarker);
+  return Object.assign(error, { errorCode: sidecarCrashErrorCode(crash.kind) });
 }
