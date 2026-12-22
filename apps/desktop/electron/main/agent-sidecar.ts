@@ -71,7 +71,11 @@ export class AgentSidecar extends RuntimeAgentSidecar {
         // Windows and Linux the flag behaves as documented and stays.
         // Never bypass TLS verification.
         args: [
-          "--max-old-space-size=2048",
+          // The sidecar holds one runtime per open session, so the ceiling is
+          // per process, not per conversation. 2 GiB was reached on ordinary
+          // multi-session work and every hit lost a turn; 4 GiB moves the wall
+          // out while `session.memory.shape` measures what fills it.
+          "--max-old-space-size=4096",
           ...(process.platform === "darwin" ? [] : ["--use-system-ca"]),
           resolveSidecarEntry(),
         ],

@@ -5,6 +5,7 @@ import { parseMcpServerIds, parseMcpToolNames } from "./mcp-tool-selection.js";
  * Host access is proxied through main (single host-core process).
  */
 import { randomUUID } from "node:crypto";
+import { getHeapStatistics } from "node:v8";
 import { cleanupSessionResources, type ModelAuth } from "@earendil-works/pi-ai";
 import { ParentHostProxy } from "./parent-host-proxy.js";
 import { visionFromModelConfig } from "./model-capabilities.js";
@@ -87,6 +88,78 @@ const idleRuntimes = new IdleRuntimes(runtimes, {
   log: (message) => console.error(message),
 });
 setInterval(() => void idleRuntimes.release(), IDLE_RUNTIME_SWEEP_MS).unref();
+
+/**
+ * How often the sidecar reports what it holds. Five minutes keeps the log
+ * readable while still landing inside the window a heap crash builds up over.
+ */
+const MEMORY_SHAPE_INTERVAL_MS = 5 * 60_000;
+/** Sessions smaller than this are not worth a row of their own. */
+const MEMORY_SHAPE_SESSION_FLOOR_BYTES = 4 * 1024 * 1024;
+/** Rows per report; the point is which sessions dominate, not an inventory. */
+const MEMORY_SHAPE_MAX_SESSIONS = 5;
+
+/**
+ * Report what the process and its sessions hold.
+ *
+ * This is measurement only: it describes memory, it never evicts anything. The
+ * sidecar had no numbers at all before this, so a heap-limit crash could only be
+ * reported — the per-session split is what makes the cause visible (long
+ * history vs a few huge tool results vs images).
+ */
+function reportMemoryShape(): void {
+  const usage = process.memoryUsage();
+  const heapLimitBytes = getHeapStatistics().heap_size_limit;
+  const heapPressure = usage.heapUsed >= heapLimitBytes * 0.5;
+  const sessions = [...runtimes.entries()]
+    .map(([id, runtime]) => ({ id, ...runtime.memoryShape() }))
+    .filter((session) => session.bytes >= MEMORY_SHAPE_SESSION_FLOOR_BYTES)
+    .sort((a, b) => b.bytes - a.bytes)
+    .slice(0, MEMORY_SHAPE_MAX_SESSIONS);
+  if (sessions.length === 0 && !heapPressure) return;
+  const totals = {
+    heapUsedBytes: usage.heapUsed,
+    heapTotalBytes: usage.heapTotal,
+    externalBytes: usage.external,
+    rssBytes: usage.rss,
+    heapLimitBytes,
+    heapPressure,
+    runtimeCount: runtimes.size,
+  };
+  if (sessions.length === 0) {
+    // Nothing large is attributable to a session: report the process so a leak
+    // is visible as a heap that grows without a matching session.
+    notify("agent.diagnostic", {
+      kind: "memory_shape",
+      sessionId: "",
+      requestId: randomUUID(),
+      data: { scope: "process", ...totals },
+    });
+    return;
+  }
+  for (const session of sessions) {
+    notify("agent.diagnostic", {
+      kind: "memory_shape",
+      sessionId: session.id,
+      requestId: randomUUID(),
+      data: {
+        scope: "session",
+        ...totals,
+        session: {
+          bytes: session.bytes,
+          messages: session.messages,
+          totalMessages: session.totalMessages,
+          textBytes: session.textBytes,
+          thinkingBytes: session.thinkingBytes,
+          toolResultBytes: session.toolResultBytes,
+          imageBytes: session.imageBytes,
+          images: session.images,
+        },
+      },
+    });
+  }
+}
+setInterval(reportMemoryShape, MEMORY_SHAPE_INTERVAL_MS).unref();
 const hostProxy = new ParentHostProxy();
 const testRuntimeIds = new WeakMap<DesktopAgentRuntime, string>();
 function testRuntimeIdentity(sessionId: string) {

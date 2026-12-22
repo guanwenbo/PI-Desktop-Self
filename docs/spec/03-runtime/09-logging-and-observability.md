@@ -175,6 +175,15 @@ record.
   not clear its own threshold logs at warn: the token estimate it optimizes and
   the request's byte ceiling are separate meters, so clearing one does not mean
   the guarded request can be sent.
+- what the sidecar holds: one `session.memory.shape` record every five
+  minutes, either per session (the largest few, each with `messages`,
+  `totalMessages`, and `textBytes` / `thinkingBytes` / `toolResultBytes` /
+  `imageBytes`) or once for the process when no session accounts for the
+  footprint. Every record carries `heapUsedBytes`, `heapTotalBytes`,
+  `externalBytes`, `rssBytes`, `heapLimitBytes`, `runtimeCount`, and
+  `heapPressure` (true at half the heap ceiling, logged at warn). Sizes and
+  counts only, never message content. This is measurement: it never evicts a
+  runtime.
 - a provider request refused for size: one `session.request.too_large` record
   carrying provider/model identifiers and `requestBytes`/`limitBytes` when
   known. The same observation narrows the session's history-image budget by

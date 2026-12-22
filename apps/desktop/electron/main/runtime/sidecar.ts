@@ -316,7 +316,20 @@ export function createSidecarRuntime({
                     message: "provider request body refused for size",
                     event: "session.request.too_large",
                   }
-                : diagnostic.kind === "thinking_signature_repair"
+                : diagnostic.kind === "memory_shape"
+                  ? {
+                      // Pressure is a warning: the heap is at half its ceiling,
+                      // which is what precedes the crash this measures.
+                      level:
+                        diagnostic.data !== null &&
+                        typeof diagnostic.data === "object" &&
+                        (diagnostic.data as { heapPressure?: unknown }).heapPressure === true
+                          ? ("warn" as const)
+                          : ("info" as const),
+                      message: "agent sidecar memory shape",
+                      event: "session.memory.shape",
+                    }
+                  : diagnostic.kind === "thinking_signature_repair"
                   ? {
                       level: "info" as const,
                       message: "thinking signature rejected, history resent without thinking blocks",
