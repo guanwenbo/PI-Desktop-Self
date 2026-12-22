@@ -1,0 +1,14 @@
+apps/desktop/test/rpc-lifecycle-contract.test.mjs
+  h_b98c004121ae66 302-304,317-320
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "ac222f08f4694e7aa29b76f20fcd80731e803aed",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
