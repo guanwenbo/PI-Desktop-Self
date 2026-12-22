@@ -2,6 +2,14 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const ptBREntries: ChangelogEntry[] = [
   {
+    version: "0.33.5",
+    date: "2026-12-22",
+    highlights: [
+      "O tempo de execução de IA agora tem o dobro do limite de memória —4 GiB em vez de 2 GiB—, então conversas longas com várias sessões abertas param de morrer no meio da resposta.",
+      "Quando a memória acaba, o tempo de execução diz isso: em vez de um INTERNAL vazio, você é informado de que a conversa ultrapassou o tempo de execução, e a cada cinco minutos o app registra quanto cada conversa aberta ocupa.",
+    ],
+  },
+  {
     version: "0.31.0",
     date: "2026-12-14",
     highlights: [

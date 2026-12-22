@@ -2,6 +2,14 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const enEntries: ChangelogEntry[] = [
   {
+    version: "0.33.5",
+    date: "2026-12-22",
+    highlights: [
+      "The AI runtime now has twice the memory ceiling — 4 GiB instead of 2 GiB — so long conversations with several sessions open stop dying mid-reply.",
+      "A runtime that runs out of memory now says so: instead of a blank INTERNAL you are told the conversation outgrew the runtime, and every five minutes the app records what each open conversation holds.",
+    ],
+  },
+  {
     version: "0.31.0",
     date: "2026-12-14",
     highlights: [

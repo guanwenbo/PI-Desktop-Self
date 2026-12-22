@@ -2,6 +2,14 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const frEntries: ChangelogEntry[] = [
   {
+    version: "0.33.5",
+    date: "2026-12-22",
+    highlights: [
+      "Le runtime IA dispose désormais du double de mémoire —4 Gio au lieu de 2 Gio—, les longues conversations avec plusieurs sessions ouvertes ne meurent plus en pleine réponse.",
+      "Quand la mémoire du runtime est épuisée, il le dit : au lieu d'un INTERNAL vide, vous êtes informé que la conversation a dépassé le runtime, et toutes les cinq minutes l'application enregistre ce que pèse chaque conversation ouverte.",
+    ],
+  },
+  {
     version: "0.31.0",
     date: "2026-12-14",
     highlights: [

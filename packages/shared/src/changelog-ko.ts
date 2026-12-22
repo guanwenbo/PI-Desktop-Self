@@ -2,6 +2,14 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const koEntries: ChangelogEntry[] = [
   {
+    version: "0.33.5",
+    date: "2026-12-22",
+    highlights: [
+      "AI 런타임의 메모리 한도가 두 배(2 GiB → 4 GiB)로 늘어, 세션을 여러 개 열어 둔 긴 대화가 응답 도중 멈추지 않습니다.",
+      "런타임 메모리가 소진되면 이제 그대로 알려 줍니다. 빈 INTERNAL 대신 대화가 런타임 메모리를 넘었다고 안내하고, 5분마다 열린 대화별 점유량을 기록합니다.",
+    ],
+  },
+  {
     version: "0.31.0",
     date: "2026-12-14",
     highlights: [
