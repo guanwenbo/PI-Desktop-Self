@@ -870,8 +870,22 @@ in-scope models; launch resolves each CLI pin into a runtime provider binding
 with `apiStyle: antigravity_cli`, the backend's `cliBinaryPath`, and the
 scoped thinking ladder. At execution the `Task` tool does not start a pi-ai
 agent loop for a CLI provider: it runs the same black-box delegation as
-`DelegateCli` (one CLI process in the session workspace) with the subagent's
-prompt plus the task brief, returning the CLI report as the delegate result.
-Delegation semantics stay the same: background job, `TaskWait` convergence,
-`TaskStop` aborts the child. CLI subagents cannot be resumed, do not use
-definition `fallbackModels`, and never receive a delegate worktree.
+`DelegateCli` (one CLI process in the session workspace), returning the CLI
+report as the delegate result. The prompt is the composed subagent framing
+(`composeSubagentSystemPrompt`, which names the allowed tool list) plus the
+task brief. The definition's tool allowlist and `permission` scope are mapped
+onto CLI deny rules passed through `--settings`:
+
+- `Read`/`Glob`/`Grep` gate `read_file(*)`; `Bash` gates `command(*)`;
+  `Edit`/`Write` gate `write_file(*)`
+- `mcp(*)` and URL tools are denied unless the definition uses `tools: inherit`
+- `permission: ask` denies write/shell/MCP/URL tools; `accept-edits` denies
+  shell/MCP/URL tools; `inherit` and `auto` rely on the tool allowlist
+
+Deny rules are enforced by the CLI even with `--dangerously-skip-permissions`.
+The model pin and thinking level are passed as `--model`/`--effort`; the
+delegate worktree and `fallbackModels` are not forwarded. Delegation semantics
+stay the same: background job, `TaskWait` convergence, `TaskStop` aborts the
+child. CLI subagents cannot be resumed, and never receive a delegate worktree.
+`DelegateCli`'s description instructs the main model to delegate external CLI
+work through the tool instead of invoking the CLI binary directly from Bash.

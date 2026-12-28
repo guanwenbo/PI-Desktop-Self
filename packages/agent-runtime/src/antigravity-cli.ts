@@ -30,8 +30,54 @@ import {
   type CliDelegationRunResult,
   type MessageUsage,
   type ThinkingLevel,
+  type SubagentDefinition,
 } from "@pi-desktop/shared";
 import type { RuntimeProviderConfig } from "./provider-binding.js";
+
+const CLI_READ_TOOL_RULES = ["read_file(*)"];
+const CLI_WRITE_TOOL_RULES = ["write_file(*)"];
+const CLI_SHELL_TOOL_RULES = ["command(*)"];
+const CLI_PRIVILEGED_TOOL_RULES = ["mcp(*)", "read_url(*)", "execute_url(*)", "download_url(*)"];
+
+/**
+ * CLI deny rules for one subagent definition. The CLI's own tool names differ
+ * from PI-Desktop's, so the definition's tool allowlist and permission scope
+ * map onto CLI permission categories:
+ *
+ * - Read/Glob/Grep -> read_file, Bash -> command, Edit/Write -> write_file
+ * - MCP and URL tools are denied unless the definition inherits parent tools
+ * - `ask` denies every mutating/exec tool (no interactive prompt exists in
+ *   print mode); `accept-edits` keeps edits but denies command/MCP/URL tools
+ */
+export function antigravityCliSubagentDenyRules(
+  definition: Pick<SubagentDefinition, "tools" | "inheritTools" | "permission">,
+): string[] {
+  const inherited = definition.inheritTools === true;
+  const tools = new Set(definition.tools);
+  const canRead = inherited || tools.has("Read") || tools.has("Glob") || tools.has("Grep");
+  const canWrite = inherited || tools.has("Edit") || tools.has("Write");
+  const canShell = inherited || tools.has("Bash");
+  const deny = new Set<string>();
+  if (!canRead) for (const rule of CLI_READ_TOOL_RULES) deny.add(rule);
+  if (!canWrite) for (const rule of CLI_WRITE_TOOL_RULES) deny.add(rule);
+  if (!canShell) for (const rule of CLI_SHELL_TOOL_RULES) deny.add(rule);
+  if (!inherited) for (const rule of CLI_PRIVILEGED_TOOL_RULES) deny.add(rule);
+  const permission = definition.permission ?? "inherit";
+  if (permission === "ask") {
+    for (const rule of [
+      ...CLI_WRITE_TOOL_RULES,
+      ...CLI_SHELL_TOOL_RULES,
+      ...CLI_PRIVILEGED_TOOL_RULES,
+    ]) {
+      deny.add(rule);
+    }
+  } else if (permission === "accept-edits") {
+    for (const rule of [...CLI_SHELL_TOOL_RULES, ...CLI_PRIVILEGED_TOOL_RULES]) {
+      deny.add(rule);
+    }
+  }
+  return [...deny];
+}
 
 /** Per-run settings: deny every tool/action the CLI exposes. */
 export const ANTIGRAVITY_CLI_SANDBOX_SETTINGS = JSON.stringify({
@@ -442,6 +488,8 @@ export type AntigravityCliDelegationInput = {
   binaryPath?: string;
   signal?: AbortSignal;
   timeoutMs?: number;
+  /** CLI tool categories denied for this run (e.g. subagent tool restrictions). */
+  denyPermissions?: string[];
 };
 
 /**
@@ -468,6 +516,9 @@ export async function delegateWithAntigravityCli(
   if (input.signal?.aborted) {
     return { ok: false, output: "", error: "aborted", durationMs: Date.now() - started };
   }
+  const denySettings = input.denyPermissions?.length
+    ? JSON.stringify({ permissions: { deny: input.denyPermissions } })
+    : undefined;
   const args = [
     "--print",
     input.task,
@@ -477,11 +528,12 @@ export async function delegateWithAntigravityCli(
     "--disable-slash-commands",
     // Delegation runs non-interactively with stdio ignored, so a permission
     // prompt can never be answered. Grant the CLI its workspace directory and
-    // auto-approve its tool requests; the MoA one-shot path above keeps its
-    // deny-all sandbox settings.
+    // auto-approve its tool requests; deny rules still block disallowed tools.
+    // The MoA one-shot path above keeps its deny-all sandbox settings.
     "--add-dir",
     input.cwd,
     "--dangerously-skip-permissions",
+    ...(denySettings ? ["--settings", denySettings] : []),
     ...(input.modelId?.trim()
       ? antigravityCliModelArgs(input.modelId.trim(), input.thinkingLevel)
       : []),

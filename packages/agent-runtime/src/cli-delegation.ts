@@ -17,7 +17,13 @@ import { delegateWithAntigravityCli } from "./antigravity-cli.js";
 export type CliDelegationAdapter = {
   id: CliBackendId;
   displayName: string;
-  delegate: (input: CliDelegationRunInput & { binaryPath?: string; signal?: AbortSignal }) => Promise<CliDelegationRunResult>;
+  delegate: (
+    input: CliDelegationRunInput & {
+      binaryPath?: string;
+      signal?: AbortSignal;
+      denyPermissions?: string[];
+    },
+  ) => Promise<CliDelegationRunResult>;
   /** True when this backend can also serve MoA one-shot reference/decision calls. */
   supportsMoa: boolean;
   /** MoA one-shot deny-tools sandbox settings only apply to this backend. */
@@ -36,6 +42,7 @@ const ADAPTERS: readonly CliDelegationAdapter[] = [
         ...(input.thinkingLevel ? { thinkingLevel: input.thinkingLevel } : {}),
         ...(input.binaryPath ? { binaryPath: input.binaryPath } : {}),
         ...(input.signal ? { signal: input.signal } : {}),
+        ...(input.denyPermissions?.length ? { denyPermissions: input.denyPermissions } : {}),
         ...(input.timeoutMs ? { timeoutMs: input.timeoutMs } : {}),
       }),
   },
@@ -51,7 +58,11 @@ export function registeredCliBackends(): readonly CliDelegationAdapter[] {
 
 /** Validate and run one delegation through the registered adapter. */
 export async function runCliDelegation(
-  input: CliDelegationRunInput & { binaryPath?: string; signal?: AbortSignal },
+  input: CliDelegationRunInput & {
+    binaryPath?: string;
+    signal?: AbortSignal;
+    denyPermissions?: string[];
+  },
 ): Promise<CliDelegationRunResult> {
   const started = Date.now();
   const backend = cliBackendInfo(input.backendId);
