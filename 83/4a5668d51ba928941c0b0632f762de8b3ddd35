@@ -1,0 +1,102 @@
+apps/desktop/electron/main/antigravity-cli.ts
+  h_b98c004121ae66 1-172
+apps/desktop/electron/main/ipc/provider-ipc.ts
+  h_b98c004121ae66 23-27,342-400
+apps/desktop/electron/main/runtime/session-launch.ts
+  h_b98c004121ae66 34,992,1032
+apps/desktop/electron/main/runtime/session-moa.ts
+  h_b98c004121ae66 37-42,53-90,150-160,329-335
+apps/desktop/src/components/settings/CliDelegationPage.tsx
+  h_b98c004121ae66 1-651
+apps/desktop/src/components/settings/MoaSettingsDialog.tsx
+  h_b98c004121ae66 15,38-43,77,340
+apps/desktop/src/components/settings/MoaSettingsDialogView.tsx
+  h_b98c004121ae66 11-16,54-59,79,97-99,296,331-333
+apps/desktop/src/components/settings/MoaSettingsSection.tsx
+  h_b98c004121ae66 24-29,39,96
+apps/desktop/src/components/settings/ModelConfigPage.tsx
+  h_b98c004121ae66 13,16,152-171,361-366,369-373,381,384-385,401-428,686
+apps/desktop/src/components/settings/moa-settings.ts
+  h_b98c004121ae66 126-132,137,142-148
+apps/desktop/src/features/settings/SettingsPage.tsx
+  h_b98c004121ae66 34,46,237,478
+apps/desktop/src/lib/api.ts
+  h_b98c004121ae66 39-42,978-983
+apps/desktop/src/lib/settings-search.ts
+  h_b98c004121ae66 25,286-296
+apps/desktop/src/styles/moa-settings.css
+  h_b98c004121ae66 410-475
+apps/desktop/test/antigravity-cli-settings.test.mjs
+  h_b98c004121ae66 1-52
+apps/desktop/test/moa-session-launch.test.mjs
+  h_b98c004121ae66 482-567
+docs/adr/0352-antigravity-cli-moa-model-source.md
+  h_b98c004121ae66 1-55
+docs/adr/0353-cli-delegation-panel.md
+  h_b98c004121ae66 1-63
+docs/adr/README.md
+  h_b98c004121ae66 433-434
+docs/spec/03-runtime/11-provider-model-system.md
+  h_b98c004121ae66 828-860
+packages/agent-runtime/src/antigravity-cli.test.ts
+  h_b98c004121ae66 1-183
+packages/agent-runtime/src/antigravity-cli.ts
+  h_b98c004121ae66 1-452
+packages/agent-runtime/src/cli-delegation.ts
+  h_b98c004121ae66 1-73
+packages/agent-runtime/src/consult-runtime.ts
+  h_b98c004121ae66 37-40,549-562
+packages/agent-runtime/src/index.ts
+  h_b98c004121ae66 44-45
+packages/agent-runtime/src/provider-binding.ts
+  h_b98c004121ae66 70-71
+packages/agent-runtime/src/runtime.ts
+  h_b98c004121ae66 1-7,1259-1268,1304-1305,1415-1416,2287,2423,3173,4678-4680,4715,4730,5464-5568
+packages/agent-runtime/src/sidecar.ts
+  h_b98c004121ae66 33,228,272-320,399,435,523
+packages/host-runtime/src/launch-moa.ts
+  h_b98c004121ae66 25-35,40-77,156-166,273-279
+packages/host-runtime/src/launch-resolver.ts
+  h_b98c004121ae66 11,460,478
+packages/i18n/src/locales/de/index.ts
+  h_b98c004121ae66 983,1179,1837-1877
+packages/i18n/src/locales/en/index.ts
+  h_b98c004121ae66 995,1189,1852-1892
+packages/i18n/src/locales/es/index.ts
+  h_b98c004121ae66 983,1179,1837-1877
+packages/i18n/src/locales/fr/index.ts
+  h_b98c004121ae66 983,1179,1837-1877
+packages/i18n/src/locales/ko/index.ts
+  h_b98c004121ae66 992,1185,1848-1888
+packages/i18n/src/locales/pt-BR/index.ts
+  h_b98c004121ae66 982,1163,1810-1850
+packages/i18n/src/locales/tr/index.ts
+  h_b98c004121ae66 992,1185,1842-1882
+packages/i18n/src/locales/zh-CN/index.ts
+  h_b98c004121ae66 988,1176,1832-1872
+packages/i18n/src/locales/zh-TW/index.ts
+  h_b98c004121ae66 988,1176,1832-1872
+packages/shared/src/antigravity-cli.test.ts
+  h_b98c004121ae66 1-164
+packages/shared/src/antigravity-cli.ts
+  h_b98c004121ae66 1-169
+packages/shared/src/cli-delegation.ts
+  h_b98c004121ae66 1-177
+packages/shared/src/index.ts
+  h_b98c004121ae66 57-58
+packages/shared/src/protocol.ts
+  h_b98c004121ae66 365-367
+packages/shared/src/types/settings.ts
+  h_b98c004121ae66 2,89-90
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "834a5668d51ba928941c0b0632f762de8b3ddd35",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
