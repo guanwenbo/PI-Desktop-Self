@@ -2,6 +2,15 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const trEntries: ChangelogEntry[] = [
   {
+    version: "0.33.6",
+    date: "2026-12-28",
+    highlights: [
+      "Bir ağ geçidi isteği ayrıştıramadığında artık isteğin çok büyük olduğunu veya çok fazla görsel yapıştırdığınızı söylemiyor: ağ geçidinin isteği reddettiğini söylüyor ve kendi hata kodunu tanılama için saklıyor.",
+      "Beş dakikada bir yazılan bellek raporu artık her zaman bir satır yazıyor, böylece sessiz bir günlük ölü bir örnekleyiciyi saklayamaz; her kayıt yalnızca en büyükleri değil, açık tüm oturumları topluyor.",
+      "Yerel yardımcı taşıyan bir eklenti pakette çalıştırma bitini korur: \"Finder'da göster\" ve benzeri işlemler eklenti kurulur kurulmaz çalışır.",
+    ],
+  },
+  {
     version: "0.33.5",
     date: "2026-12-22",
     highlights: [

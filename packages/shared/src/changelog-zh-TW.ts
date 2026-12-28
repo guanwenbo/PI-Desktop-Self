@@ -2,6 +2,15 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const zhTWEntries: ChangelogEntry[] = [
   {
+    version: "0.33.6",
+    date: "2026-12-28",
+    highlights: [
+      "閘道解析不了請求時不再說成「請求體積超限」或「歷史圖片太多」，而是如實說明閘道沒能解析這次請求，並保留閘道自己的錯誤碼供排查。",
+      "每五分鐘的記憶體記錄現在總會寫一條，「日誌安靜」不再等同於正常；每條記錄同時合計所有開啟中的工作階段，而不只是最大的那幾個。",
+      "帶原生可執行檔的插件打包後會保留可執行位：「在 Finder 中顯示」這類操作裝上即可用。",
+    ],
+  },
+  {
     version: "0.33.5",
     date: "2026-12-22",
     highlights: [

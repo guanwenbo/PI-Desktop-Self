@@ -2,6 +2,15 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const ptBREntries: ChangelogEntry[] = [
   {
+    version: "0.33.6",
+    date: "2026-12-28",
+    highlights: [
+      "Quando um gateway não consegue interpretar uma solicitação, ele não diz mais que ela era grande demais ou que você colou imagens demais: agora diz que o gateway recusou a solicitação e mantém o próprio código para diagnóstico.",
+      "O relatório de memória a cada cinco minutos agora sempre grava uma linha, então um log silencioso não pode mais esconder um amostrador morto; cada registro soma também todas as sessões abertas, não só as maiores.",
+      "Um plugin que traz um auxiliar nativo mantém o bit de execução no pacote: \"revelar no Finder\" e ações semelhantes funcionam assim que o plugin é instalado.",
+    ],
+  },
+  {
     version: "0.33.5",
     date: "2026-12-22",
     highlights: [

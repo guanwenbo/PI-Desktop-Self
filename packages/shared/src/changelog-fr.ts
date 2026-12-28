@@ -2,6 +2,15 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const frEntries: ChangelogEntry[] = [
   {
+    version: "0.33.6",
+    date: "2026-12-28",
+    highlights: [
+      "Quand une passerelle n'arrive pas à interpréter une requête, elle ne prétend plus qu'elle est trop volumineuse ou que tu as collé trop d'images : elle dit que la passerelle a refusé la requête et conserve son propre code pour le diagnostic.",
+      "Le rapport mémoire toutes les cinq minutes écrit désormais toujours une ligne : un journal silencieux ne peut plus masquer un échantillonneur arrêté ; chaque enregistrement additionne aussi toutes les sessions ouvertes, pas seulement les plus grosses.",
+      "Un plugin livré avec un helper natif conserve son bit exécutable dans le paquet : « révéler dans le Finder » et actions similaires fonctionnent dès l'installation.",
+    ],
+  },
+  {
     version: "0.33.5",
     date: "2026-12-22",
     highlights: [

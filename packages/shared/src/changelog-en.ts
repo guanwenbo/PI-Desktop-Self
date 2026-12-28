@@ -2,6 +2,15 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const enEntries: ChangelogEntry[] = [
   {
+    version: "0.33.6",
+    date: "2026-12-28",
+    highlights: [
+      "A gateway that cannot parse a request no longer claims the request was too large or that you pasted too many images: it now says the gateway refused the request, with the gateway's own code kept for diagnosis.",
+      "The five-minute memory report now always writes a line, so a quiet log can no longer hide a dead sampler; each record also totals every open session, not just the largest ones.",
+      "A plugin that ships a native helper keeps its executable bit through the package: \"reveal in Finder\" and similar actions work as soon as the plugin is installed.",
+    ],
+  },
+  {
     version: "0.33.5",
     date: "2026-12-22",
     highlights: [
