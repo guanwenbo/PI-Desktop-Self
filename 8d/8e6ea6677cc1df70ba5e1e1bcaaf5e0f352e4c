@@ -1,0 +1,38 @@
+apps/desktop/electron/main/antigravity-cli.ts
+  h_b98c004121ae66 62-66
+apps/desktop/electron/main/ipc/provider-ipc.ts
+  h_b98c004121ae66 27,376-378,380,384-405,412
+apps/desktop/electron/main/runtime/session-moa.ts
+  h_b98c004121ae66 41,62
+apps/desktop/src/components/settings/CliDelegationPage.tsx
+  h_b98c004121ae66 45-56,92-96,99-106,214,487-492
+apps/desktop/src/components/settings/ModelConfigPage.tsx
+  h_b98c004121ae66 367-384,388-390,399,422,428,433-434,436,439,441-443,449
+packages/agent-runtime/src/antigravity-cli.test.ts
+  h_b98c004121ae66 27-37,177-203
+packages/agent-runtime/src/antigravity-cli.ts
+  h_b98c004121ae66 21,66-67,69,71-74,191-195
+packages/agent-runtime/src/consult-runtime.ts
+  h_b98c004121ae66 550-554
+packages/agent-runtime/src/runtime.ts
+  h_b98c004121ae66 4,6,5509-5513,5518,5521,5524-5539,5541-5542
+packages/host-runtime/src/launch-moa.test.ts
+  h_b98c004121ae66 1-122
+packages/host-runtime/src/launch-moa.ts
+  h_b98c004121ae66 30,49,207-210,212-220
+packages/shared/src/cli-delegation.test.ts
+  h_b98c004121ae66 1-80
+packages/shared/src/cli-delegation.ts
+  h_b98c004121ae66 149-205
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "8d8e6ea6677cc1df70ba5e1e1bcaaf5e0f352e4c",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
