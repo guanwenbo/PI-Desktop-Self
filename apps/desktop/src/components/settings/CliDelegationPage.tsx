@@ -200,6 +200,8 @@ export function CliDelegationPage() {
       : base;
   }, [delegateBackend, delegateModel, scopedDelegateModels]);
 
+  const [touchedEnabled, setTouchedEnabled] = useState<Record<string, boolean>>({});
+
   const updateDraft = (id: string, patch: Partial<BackendDraft>) => {
     setDrafts((current) => {
       const base = current[id];
@@ -211,7 +213,17 @@ export function CliDelegationPage() {
   const save = async (id: string) => {
     setSavingId(id);
     try {
-      const response = await api.cliBackendsSave(settingsFromDrafts(drafts, statuses, id));
+      const status = statuses.find((item) => item.id === id);
+      const draft = drafts[id];
+      const available =
+        status?.installed === true && status.signedIn === true && status.models.length > 0;
+      // Saving a configured, available backend turns it on unless the user
+      // explicitly flipped the switch off in this session.
+      const payloadDrafts =
+        draft && !draft.enabled && available && !touchedEnabled[id]
+          ? { ...drafts, [id]: { ...draft, enabled: true } }
+          : drafts;
+      const response = await api.cliBackendsSave(settingsFromDrafts(payloadDrafts, statuses, id));
       applyStatuses(response.backends);
       showToast(t("settings.cliDelegation.saved"), { variant: "success" });
     } catch (error) {
@@ -307,12 +319,18 @@ export function CliDelegationPage() {
                     {statusText(status)}
                   </div>
                 </div>
-                <SettingsToggle
-                  checked={draft.enabled}
-                  label={t("settings.cliDelegation.enabled")}
-                  disabled={saving}
-                  onChange={() => updateDraft(status.id, { enabled: !draft.enabled })}
-                />
+                <div className="settings-cli-enable">
+                  <span>{t("settings.cliDelegation.enabled")}</span>
+                  <SettingsToggle
+                    checked={draft.enabled}
+                    label={t("settings.cliDelegation.enabled")}
+                    disabled={saving}
+                    onChange={() => {
+                      setTouchedEnabled((current) => ({ ...current, [status.id]: true }));
+                      updateDraft(status.id, { enabled: !draft.enabled });
+                    }}
+                  />
+                </div>
               </div>
 
               {status.installed && !status.signedIn ? (
