@@ -38,6 +38,7 @@ import {
   ANTIGRAVITY_CLI_PROVIDER_ID,
   ANTIGRAVITY_CLI_VENDOR,
   isCliModelAllowed,
+  THINKING_LEVELS,
   type AntigravityCliSettings,
   type ThinkingLevel,
   OAUTH_AUTH_KIND,
@@ -50,15 +51,6 @@ import {
 import { catalogModelConfigFor, type ModelsDevCatalog } from "../models-dev-catalog";
 import type { RuntimeProvider } from "./provider-catalog";
 
-const ANTIGRAVITY_CLI_THINKING_LEVELS: ThinkingLevel[] = [
-  "off",
-  "low",
-  "medium",
-  "high",
-  "xhigh",
-  "max",
-];
-
 function antigravityCliProviderConfig(
   settings: unknown,
   modelId: string,
@@ -67,7 +59,7 @@ function antigravityCliProviderConfig(
   const cli = settings as AntigravityCliSettings;
   if (cli.enabled !== true) return undefined;
   if (!isCliModelAllowed(cli, modelId)) return undefined;
-  const scopedLevels = ANTIGRAVITY_CLI_THINKING_LEVELS.filter((level) =>
+  const scopedLevels = THINKING_LEVELS.filter((level) =>
     Array.isArray(cli.allowedThinkingLevels) && cli.allowedThinkingLevels.length > 0
       ? cli.allowedThinkingLevels.includes(level)
       : true,

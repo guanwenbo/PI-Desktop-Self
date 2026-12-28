@@ -24,13 +24,17 @@ beforeAll(() => {
     fakeBinary,
     `#!${process.execPath}
 const argv = process.argv.slice(2);
-const status = argv.includes("FAIL") ? "ERROR" : "SUCCESS";
-console.log(JSON.stringify({
-  status,
-  response: status === "SUCCESS" ? "PONG " + argv.join(" ") : "",
-  error: status === "SUCCESS" ? undefined : "model conflict",
-  usage: { input_tokens: 10, output_tokens: 5, thinking_tokens: 2, cache_read_tokens: 3, total_tokens: 20 },
-}));
+if (argv.some((arg) => arg.includes("SLOW"))) {
+  setTimeout(() => process.exit(0), 60000);
+} else {
+  const status = argv.includes("FAIL") ? "ERROR" : "SUCCESS";
+  console.log(JSON.stringify({
+    status,
+    response: status === "SUCCESS" ? "PONG " + argv.join(" ") : "",
+    error: status === "SUCCESS" ? undefined : "model conflict",
+    usage: { input_tokens: 10, output_tokens: 5, thinking_tokens: 2, cache_read_tokens: 3, total_tokens: 20 },
+  }));
+}
 `,
   );
   chmodSync(fakeBinary, 0o755);
@@ -168,6 +172,33 @@ describe("Antigravity CLI delegation", () => {
     });
     expect(result.ok).toBe(false);
     expect(result.error).toContain("unknown CLI backend");
+  });
+
+  it("kills the child on timeout and reports the timeout", async () => {
+    const started = Date.now();
+    const result = await delegateWithAntigravityCli({
+      task: "SLOW",
+      cwd: dir,
+      binaryPath: fakeBinary,
+      timeoutMs: 150,
+    });
+    expect(result.ok).toBe(false);
+    expect(result.error).toContain("timed out");
+    expect(Date.now() - started).toBeLessThan(3000);
+  });
+
+  it("kills the child when the abort signal fires mid-run", async () => {
+    const controller = new AbortController();
+    const pending = delegateWithAntigravityCli({
+      task: "SLOW",
+      cwd: dir,
+      binaryPath: fakeBinary,
+      signal: controller.signal,
+    });
+    setTimeout(() => controller.abort(), 100);
+    const result = await pending;
+    expect(result.ok).toBe(false);
+    expect(result.error).toContain("aborted");
   });
 
   it("dispatches the registered Antigravity adapter", async () => {

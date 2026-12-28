@@ -42,6 +42,18 @@ function allThinkingLevelsFor(status: CliBackendStatus): ThinkingLevel[] {
 
 function draftFor(status: CliBackendStatus): BackendDraft {
   const settings = status.settings;
+  if (status.models.length === 0) {
+    // Model discovery failed (missing binary / signed out). Preserve the stored
+    // selection and scope so a save still persists a corrected binary path.
+    return {
+      enabled: settings.enabled === true,
+      binaryPath: settings.binaryPath ?? "",
+      modelId: settings.modelId ?? "",
+      thinkingLevel: settings.thinkingLevel ?? "off",
+      allowedModels: [...(settings.allowedModels ?? [])],
+      allowedThinkingLevels: [...(settings.allowedThinkingLevels ?? [])],
+    };
+  }
   const allModels = status.models.map((item) => item.id);
   const allowedModels =
     settings.allowedModels && settings.allowedModels.length > 0
@@ -77,9 +89,21 @@ function draftsFromStatuses(statuses: CliBackendStatus[]): Record<string, Backen
   return Object.fromEntries(statuses.map((status) => [status.id, draftFor(status)]));
 }
 
-function settingsFromDrafts(drafts: Record<string, BackendDraft>): CliDelegationSettings {
+function settingsFromDrafts(
+  drafts: Record<string, BackendDraft>,
+  statuses: CliBackendStatus[],
+  editedId?: string,
+): CliDelegationSettings {
   const backends: Partial<Record<CliBackendId, CliBackendSettings>> = {};
   for (const backend of CLI_BACKENDS) {
+    const status = statuses.find((item) => item.id === backend.id);
+    if (!status) continue;
+    if (editedId && backend.id !== editedId) {
+      // Save only the backend that was edited; other backends keep their
+      // persisted settings untouched (their draft may lack discovery data).
+      if (Object.keys(status.settings).length > 0) backends[backend.id] = status.settings;
+      continue;
+    }
     const draft = drafts[backend.id];
     if (!draft) continue;
     backends[backend.id] = {
@@ -187,7 +211,7 @@ export function CliDelegationPage() {
   const save = async (id: string) => {
     setSavingId(id);
     try {
-      const response = await api.cliBackendsSave(settingsFromDrafts(drafts));
+      const response = await api.cliBackendsSave(settingsFromDrafts(drafts, statuses, id));
       applyStatuses(response.backends);
       showToast(t("settings.cliDelegation.saved"), { variant: "success" });
     } catch (error) {
@@ -460,8 +484,12 @@ export function CliDelegationPage() {
                   size="sm"
                   disabled={
                     saving ||
-                    draft.allowedModels.length === 0 ||
-                    draft.allowedThinkingLevels.length === 0
+                    // Only require an explicit scope when models were discovered
+                    // and rendered; an uninstalled/signed-out backend must still
+                    // allow saving a corrected binary path.
+                    (status.models.length > 0 &&
+                      (draft.allowedModels.length === 0 ||
+                        draft.allowedThinkingLevels.length === 0))
                   }
                   onClick={() => void save(status.id)}
                 >

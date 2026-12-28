@@ -24,7 +24,7 @@ import { normalizeCliDelegationSettings, probeCliBackends } from "../antigravity
 import { statSync } from "node:fs";
 import { isAbsolute } from "node:path";
 import { runCliDelegation } from "@pi-desktop/agent-runtime";
-import { isCliModelAllowed } from "@pi-desktop/shared";
+import { cliDelegationScopeError, THINKING_LEVELS, type ThinkingLevel } from "@pi-desktop/shared";
 import type { HostProcess } from "../host-process";
 import type { Logger } from "../logger";
 import type { IpcRegistrar } from "./types";
@@ -373,28 +373,43 @@ export function registerProviderIpc({
       throw new Error(`CLI backend "${backendId}" is disabled; enable it first`);
     }
     const modelId = typeof spec.modelId === "string" && spec.modelId.trim() ? spec.modelId.trim() : typeof backendSettings.modelId === "string" ? backendSettings.modelId : undefined;
-    if (
-      modelId &&
-      !isCliModelAllowed(
-        backendSettings as { allowedModels?: string[] },
-        modelId,
-      )
-    ) {
-      throw new Error(`model "${modelId}" is outside the allowed model scope`);
+    const rawThinking = typeof spec.thinkingLevel === "string" && spec.thinkingLevel ? spec.thinkingLevel : typeof backendSettings.thinkingLevel === "string" ? backendSettings.thinkingLevel : undefined;
+    if (rawThinking && !(THINKING_LEVELS as readonly string[]).includes(rawThinking)) {
+      throw new Error(`unknown thinking level "${rawThinking}"`);
     }
-    const thinkingLevel = typeof spec.thinkingLevel === "string" && spec.thinkingLevel ? spec.thinkingLevel : typeof backendSettings.thinkingLevel === "string" ? backendSettings.thinkingLevel : undefined;
+    const thinkingLevel = rawThinking;
     const allowedLevels = Array.isArray(backendSettings.allowedThinkingLevels)
       ? (backendSettings.allowedThinkingLevels as string[])
       : [];
-    if (thinkingLevel && allowedLevels.length > 0 && !allowedLevels.includes(thinkingLevel)) {
-      throw new Error(`thinking level "${thinkingLevel}" is outside the allowed scope`);
+    const scopeError = cliDelegationScopeError(
+      {
+        allowedModels: Array.isArray(backendSettings.allowedModels)
+          ? (backendSettings.allowedModels as string[])
+          : [],
+        allowedThinkingLevels: allowedLevels as ThinkingLevel[],
+      },
+      {
+        ...(modelId ? { modelId } : {}),
+        ...(thinkingLevel ? { thinkingLevel: thinkingLevel as ThinkingLevel } : {}),
+      },
+    );
+    if (scopeError) {
+      throw new Error(
+        scopeError === "model_required"
+          ? "model is required by the configured scope"
+          : scopeError === "model_not_allowed"
+            ? `model "${modelId}" is outside the allowed model scope`
+            : scopeError === "thinking_level_required"
+              ? "thinking level is required by the configured scope"
+              : `thinking level "${thinkingLevel}" is outside the allowed scope`,
+      );
     }
     return runCliDelegation({
       backendId: backendId as any,
       task,
       cwd,
       ...(modelId ? { modelId } : {}),
-      ...(thinkingLevel ? { thinkingLevel: thinkingLevel as any } : {}),
+      ...(thinkingLevel ? { thinkingLevel: thinkingLevel as ThinkingLevel } : {}),
       ...(typeof backendSettings.binaryPath === "string" && backendSettings.binaryPath ? { binaryPath: backendSettings.binaryPath } : {}),
     });
   });

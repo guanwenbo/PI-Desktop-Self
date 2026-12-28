@@ -59,8 +59,11 @@ export function normalizeCliBackendSettings(raw: unknown): CliBackendSettings {
     const trimmed = source.modelId.trim();
     if (trimmed) result.modelId = trimmed.slice(0, 200);
   }
-  if (typeof source.thinkingLevel === "string") {
-    result.thinkingLevel = source.thinkingLevel as CliBackendSettings["thinkingLevel"];
+  if (
+    typeof source.thinkingLevel === "string" &&
+    (THINKING_LEVELS as readonly string[]).includes(source.thinkingLevel)
+  ) {
+    result.thinkingLevel = source.thinkingLevel as ThinkingLevel;
   }
   if (Array.isArray(source.allowedModels)) {
     const models = [

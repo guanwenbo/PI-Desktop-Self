@@ -364,12 +364,30 @@ export function ModelConfigPage() {
     cliStatus.settings.enabled === true &&
     cliStatus.models.length > 0;
 
+  const cliScopedModels = useMemo(() => {
+    if (!cliStatus) return [];
+    const allowed = cliStatus.settings.allowedModels;
+    return allowed && allowed.length > 0
+      ? cliStatus.models.filter((model) => allowed.includes(model.id))
+      : cliStatus.models;
+  }, [cliStatus]);
+
+  const cliScopedThinkingLevels = useCallback(
+    (levels: ThinkingLevel[]): ThinkingLevel[] => {
+      const allowed = cliStatus?.settings.allowedThinkingLevels;
+      return allowed && allowed.length > 0
+        ? levels.filter((level) => allowed.includes(level))
+        : levels;
+    },
+    [cliStatus],
+  );
+
   const strategyReferenceThinkingLevelsFor = useCallback(
     (providerId: string, modelId: string): ThinkingLevel[] => {
       if (providerId === ANTIGRAVITY_CLI_PROVIDER_ID) {
-        return (
-          cliStatus?.models.find((model) => model.id === modelId)?.thinkingLevels ?? ["off"]
-        );
+        const model = cliStatus?.models.find((item) => item.id === modelId);
+        const levels = model ? cliScopedThinkingLevels(model.thinkingLevels) : [];
+        return levels.length > 0 ? levels : ["off"];
       }
       const provider = providers.find((item) => item.id === providerId);
       return strategyReferenceThinkingLevels(
@@ -378,7 +396,7 @@ export function ModelConfigPage() {
         provider ? providerModels?.[provider.id] : undefined,
       );
     },
-    [providers, providerModels, cliStatus],
+    [providers, providerModels, cliStatus, cliScopedThinkingLevels],
   );
 
   const strategyReferenceOptions = useMemo(() => {
@@ -401,31 +419,34 @@ export function ModelConfigPage() {
     });
     const cli =
       cliMoAReady && cliStatus
-        ? cliStatus.models.map((model) => ({
+        ? cliScopedModels.map((model) => ({
             id: `${ANTIGRAVITY_CLI_PROVIDER_ID}\u0000${model.id}`,
             label: `Antigravity CLI · ${model.displayName}`,
           }))
         : [];
     return [...base, ...cli];
-  }, [providers, imageGenerationCandidates, providerModels, cliMoAReady, cliStatus]);
+  }, [providers, imageGenerationCandidates, providerModels, cliMoAReady, cliStatus, cliScopedModels]);
 
   const cliDefaultRoute = useMemo(() => {
     if (!cliMoAReady || !cliStatus) return undefined;
     const model =
-      cliStatus.models.find((item) => item.id === cliStatus.settings.modelId) ??
-      cliStatus.models[0];
+      cliScopedModels.find((item) => item.id === cliStatus.settings.modelId) ??
+      cliScopedModels[0];
     if (!model) return undefined;
+    const levels = cliScopedThinkingLevels(model.thinkingLevels);
     const stored = cliStatus.settings.thinkingLevel;
     const thinkingLevel =
-      stored && model.thinkingLevels.includes(stored)
+      stored && levels.includes(stored)
         ? stored
-        : model.defaultThinkingLevel ?? model.thinkingLevels[0];
+        : model.defaultThinkingLevel && levels.includes(model.defaultThinkingLevel)
+          ? model.defaultThinkingLevel
+          : levels[0];
     return {
       providerId: ANTIGRAVITY_CLI_PROVIDER_ID,
       modelId: model.id,
       ...(thinkingLevel ? { thinkingLevel } : {}),
     };
-  }, [cliMoAReady, cliStatus]);
+  }, [cliMoAReady, cliStatus, cliScopedModels, cliScopedThinkingLevels]);
 
   const toggleEnabled = async (provider: ProviderPublic) => {
     if (!rowBusy.begin(provider.id)) return;

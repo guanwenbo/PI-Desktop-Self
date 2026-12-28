@@ -1,7 +1,9 @@
 import {
   appendLocalFileReferenceContext,
   CLI_DELEGATION_TOOL_NAME,
+  cliDelegationScopeError,
   parseThinkingLevel,
+  THINKING_LEVELS,
   type CliBackendId,
 } from "@pi-desktop/shared";
 import { runCliDelegation } from "./cli-delegation.js";
@@ -5504,38 +5506,42 @@ Do not invent objections or turn speculative risks into blockers. Stop when the 
         const allowedLevels = backend.allowedThinkingLevels ?? [];
         const modelId =
           typeof raw.model === "string" && raw.model.trim() ? raw.model.trim() : backend.modelId;
-        if (modelId && allowedModels.length > 0 && !allowedModels.includes(modelId)) {
-          return {
-            content: [
-              {
-                type: "text",
-                text: `Model "${modelId}" is outside the allowed model scope for backend ${backend.id} (allowed: ${allowedModels.join(", ")}).`,
-              },
-            ],
-            details: { ok: false, error: "model_not_allowed" },
-          };
-        }
-        const rawLevel =
+        const rawLevelInput =
           typeof raw.thinkingLevel === "string" && raw.thinkingLevel.trim()
-            ? (raw.thinkingLevel.trim() as ThinkingLevel)
+            ? raw.thinkingLevel.trim()
             : undefined;
-        if (rawLevel && allowedLevels.length > 0 && !allowedLevels.includes(rawLevel)) {
+        if (rawLevelInput && !(THINKING_LEVELS as readonly string[]).includes(rawLevelInput)) {
           return {
             content: [
               {
                 type: "text",
-                text: `Thinking level "${rawLevel}" is outside the allowed scope for backend ${backend.id} (allowed: ${allowedLevels.join(", ")}).`,
+                text: `Unknown thinking level "${rawLevelInput}". Use one of: ${THINKING_LEVELS.join(", ")}.`,
               },
             ],
-            details: { ok: false, error: "thinking_level_not_allowed" },
+            details: { ok: false, error: "invalid_thinking_level" },
           };
         }
-        const defaultLevel =
-          backend.thinkingLevel &&
-          (allowedLevels.length === 0 || allowedLevels.includes(backend.thinkingLevel))
-            ? backend.thinkingLevel
-            : undefined;
-        const thinkingLevel = rawLevel ?? defaultLevel;
+        const thinkingLevel =
+          (rawLevelInput as ThinkingLevel | undefined) ?? backend.thinkingLevel;
+        const scopeError = cliDelegationScopeError(
+          { allowedModels, allowedThinkingLevels: allowedLevels },
+          {
+            ...(modelId ? { modelId } : {}),
+            ...(thinkingLevel ? { thinkingLevel } : {}),
+          },
+        );
+        if (scopeError) {
+          const messages: Record<typeof scopeError, string> = {
+            model_required: `CLI backend ${backend.id} requires an allowed model (allowed: ${allowedModels.join(", ")}).`,
+            model_not_allowed: `Model "${modelId}" is outside the allowed model scope for backend ${backend.id} (allowed: ${allowedModels.join(", ")}).`,
+            thinking_level_required: `CLI backend ${backend.id} requires an allowed thinking level (allowed: ${allowedLevels.join(", ")}).`,
+            thinking_level_not_allowed: `Thinking level "${thinkingLevel}" is outside the allowed scope for backend ${backend.id} (allowed: ${allowedLevels.join(", ")}).`,
+          };
+          return {
+            content: [{ type: "text", text: messages[scopeError] }],
+            details: { ok: false, error: scopeError },
+          };
+        }
         const result = await runCliDelegation({
           backendId: backend.id as CliBackendId,
           task,

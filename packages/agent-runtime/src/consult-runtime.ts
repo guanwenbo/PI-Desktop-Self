@@ -547,6 +547,11 @@ function observeFirstOutput(
 
 const defaultMoaComplete: MoaCompletionFn = async (request) => {
   if (isAntigravityCliProvider(request.provider)) {
+    // `agy --print --output-format json` only emits its payload when the
+    // process exits, so there is no intermediate first-output signal. Clear
+    // the first-output watchdog at process start and let the total timeout
+    // bound the call.
+    request.onFirstOutput?.();
     const result = await completeWithAntigravityCli({
       modelId: request.provider.modelId,
       ...(request.provider.cliBinaryPath
@@ -557,7 +562,6 @@ const defaultMoaComplete: MoaCompletionFn = async (request) => {
       thinkingLevel: request.thinkingLevel,
       ...(request.signal ? { signal: request.signal } : {}),
     });
-    request.onFirstOutput?.();
     return { text: result.text, usage: result.usage };
   }
   const model = buildProviderModel(request.provider);

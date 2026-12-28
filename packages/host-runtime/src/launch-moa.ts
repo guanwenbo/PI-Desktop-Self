@@ -27,6 +27,7 @@ import {
   ANTIGRAVITY_CLI_PROVIDER_ID,
   ANTIGRAVITY_CLI_VENDOR,
   isCliModelAllowed,
+  THINKING_LEVELS,
   type AntigravityCliSettings,
   type MoaConfig,
   type MoaDecisionModel,
@@ -37,15 +38,6 @@ import {
 
 import type { HostProviderRecord } from "./launch-resolver.js";
 
-const ANTIGRAVITY_CLI_THINKING_LEVELS: ThinkingLevel[] = [
-  "off",
-  "low",
-  "medium",
-  "high",
-  "xhigh",
-  "max",
-];
-
 function antigravityCliProviderConfig(
   settings: unknown,
   modelId: string,
@@ -54,7 +46,7 @@ function antigravityCliProviderConfig(
   const cli = settings as AntigravityCliSettings;
   if (cli.enabled !== true) return undefined;
   if (!isCliModelAllowed(cli, modelId)) return undefined;
-  const scopedLevels = ANTIGRAVITY_CLI_THINKING_LEVELS.filter((level) =>
+  const scopedLevels = THINKING_LEVELS.filter((level) =>
     Array.isArray(cli.allowedThinkingLevels) && cli.allowedThinkingLevels.length > 0
       ? cli.allowedThinkingLevels.includes(level)
       : true,
@@ -212,7 +204,20 @@ export async function resolveHeadlessMoaLaunch(
   );
   if (!moaConfig) return undefined;
 
+  const cliBackendSettings = (
+    (settings.cliDelegation as { backends?: Record<string, unknown> } | undefined)?.backends ??
+    {}
+  )["antigravity-cli"];
   const capabilityFor = (route: { providerId: string; modelId: string }) => {
+    if (route.providerId === ANTIGRAVITY_CLI_PROVIDER_ID) {
+      const cliConfig = antigravityCliProviderConfig(cliBackendSettings, route.modelId);
+      return cliConfig
+        ? {
+            supportsReasoning: cliConfig.supportsReasoning === true,
+            supportedThinkingLevels: cliConfig.supportedThinkingLevels ?? ["off"],
+          }
+        : undefined;
+    }
     const row = providers.find(
       (item) => item.id === route.providerId && item.enabled !== false,
     );

@@ -146,6 +146,63 @@ export function cliAllowedThinkingLevels(
   return levels.filter((level) => allowed.includes(level));
 }
 
+const CLI_MODEL_EFFORT_SUFFIX = /^(.*)-(none|minimal|low|medium|high|xhigh|max)$/i;
+const CLI_EFFORT_SUFFIX_LEVEL: Record<string, ThinkingLevel> = {
+  none: "off",
+  minimal: "minimal",
+  low: "low",
+  medium: "medium",
+  high: "high",
+  xhigh: "xhigh",
+  max: "max",
+};
+
+/** Split a model id that embeds its effort suffix (e.g. `claude-opus-5-5-high`). */
+export function splitCliModelIdEffort(modelId: string): {
+  baseId: string;
+  thinkingLevel?: ThinkingLevel;
+} {
+  const trimmed = modelId.trim();
+  const match = trimmed.match(CLI_MODEL_EFFORT_SUFFIX);
+  if (!match) return { baseId: trimmed };
+  const level = CLI_EFFORT_SUFFIX_LEVEL[match[2]!.toLowerCase()];
+  return level ? { baseId: match[1]!, thinkingLevel: level } : { baseId: trimmed };
+}
+
+export type CliDelegationScopeError =
+  | "model_required"
+  | "model_not_allowed"
+  | "thinking_level_required"
+  | "thinking_level_not_allowed";
+
+/**
+ * Validate one effective (model, effort) target against the backend's explicit
+ * scope. A non-empty scope also rejects an unresolved target: letting the CLI
+ * fall back to its own default would silently bypass the configured scope.
+ */
+export function cliDelegationScopeError(
+  settings: Pick<CliBackendSettings, "allowedModels" | "allowedThinkingLevels"> | undefined,
+  target: { modelId?: string; thinkingLevel?: ThinkingLevel },
+): CliDelegationScopeError | undefined {
+  const trimmedModel = target.modelId?.trim() ?? "";
+  const split = trimmedModel ? splitCliModelIdEffort(trimmedModel) : undefined;
+  const effectiveLevel = split?.thinkingLevel ?? target.thinkingLevel;
+
+  const allowedModels = settings?.allowedModels ?? [];
+  if (allowedModels.length > 0) {
+    if (!split) return "model_required";
+    if (!allowedModels.includes(split.baseId) && !allowedModels.includes(trimmedModel)) {
+      return "model_not_allowed";
+    }
+  }
+  const allowedLevels = settings?.allowedThinkingLevels ?? [];
+  if (allowedLevels.length > 0) {
+    if (!effectiveLevel) return "thinking_level_required";
+    if (!allowedLevels.includes(effectiveLevel)) return "thinking_level_not_allowed";
+  }
+  return undefined;
+}
+
 /** Reduce settings.cliDelegation to the enabled backend list a launch carries. */
 export function cliDelegationLaunchBackends(raw: unknown): CliLaunchBackend[] {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return [];

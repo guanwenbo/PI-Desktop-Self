@@ -18,7 +18,7 @@ import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import {
   ANTIGRAVITY_CLI_API_STYLE,
   ANTIGRAVITY_CLI_VENDOR,
@@ -63,11 +63,15 @@ export function resolveAntigravityCliBinary(configured?: string): string | undef
     const expanded = expandHome(candidate);
     if (existsSync(expanded)) return expanded;
   }
+  const binaryNames =
+    process.platform === "win32" ? ["agy.exe", "agy.cmd", "agy.bat", "agy"] : ["agy"];
   const pathEnv = process.env["PATH"] ?? "";
-  for (const dir of pathEnv.split(":")) {
+  for (const dir of pathEnv.split(delimiter)) {
     if (!dir) continue;
-    const candidate = join(dir, "agy");
-    if (existsSync(candidate)) return candidate;
+    for (const name of binaryNames) {
+      const candidate = join(dir, name);
+      if (existsSync(candidate)) return candidate;
+    }
   }
   return undefined;
 }
@@ -184,6 +188,11 @@ export async function completeWithAntigravityCli(
   ];
   const cwd = await mkdtemp(join(tmpdir(), "pi-antigravity-cli-"));
   try {
+    if (input.signal?.aborted) {
+      const error = new Error("Antigravity CLI call aborted");
+      error.name = "AbortError";
+      throw error;
+    }
     const stdout = await new Promise<string>((resolve, reject) => {
       const child = spawn(binary, args, {
         cwd,
