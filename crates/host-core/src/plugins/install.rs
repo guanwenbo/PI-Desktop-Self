@@ -463,10 +463,74 @@ impl PluginManager {
     }
 }
 
+/// Executable file modes recorded in a package's central directory.
+///
+/// `plugin-devkit` writes each file's Unix mode into the central directory's
+/// external attributes with the "version made by" host set to Unix (3), the
+/// convention `unzip` and `tar` follow. A package from an older tool, or one
+/// built on Windows, carries no mode and the file keeps the permissions
+/// `fs::write` gives it — restoring this is best effort, not a requirement.
+fn zip_executable_modes(bytes: &[u8]) -> std::collections::HashMap<String, u32> {
+    let mut modes = std::collections::HashMap::new();
+    // Find the end-of-central-directory record and walk the central directory
+    // from it, rather than scanning the whole file for signatures.
+    let eocd = (0..bytes.len().saturating_sub(21))
+        .rev()
+        .find(|&at| read_u32(bytes, at).ok() == Some(0x06054b50));
+    let Some(eocd) = eocd else { return modes };
+    let entry_count = read_u16(bytes, eocd + 10).unwrap_or(0) as usize;
+    let mut offset = read_u32(bytes, eocd + 16).unwrap_or(0) as usize;
+    for _ in 0..entry_count {
+        if read_u32(bytes, offset).ok() != Some(0x02014b50) {
+            break;
+        }
+        let made_by = read_u16(bytes, offset + 4).unwrap_or(0);
+        let name_len = read_u16(bytes, offset + 28).unwrap_or(0) as usize;
+        let extra_len = read_u16(bytes, offset + 30).unwrap_or(0) as usize;
+        let comment_len = read_u16(bytes, offset + 32).unwrap_or(0) as usize;
+        let external = read_u32(bytes, offset + 38).unwrap_or(0);
+        let name_start = offset + 46;
+        let name_end = name_start + name_len;
+        if name_end > bytes.len() {
+            break;
+        }
+        // Host 3 is Unix; other hosts give the attribute a meaning of their own.
+        if made_by >> 8 == 3 {
+            let mode = (external >> 16) & 0o7777;
+            if mode & 0o111 != 0 {
+                if let Ok(name) = std::str::from_utf8(&bytes[name_start..name_end]) {
+                    modes.insert(name.to_string(), mode);
+                }
+            }
+        }
+        offset = name_end + extra_len + comment_len;
+    }
+    modes
+}
+
+/// Give an extracted file the executable mode its package recorded.
+///
+/// Only Unix has permission bits; elsewhere this is a no-op and a native binary
+/// stays non-executable, which is why the installer's package path was failing
+/// with EACCES even on a package the author had marked executable.
+#[cfg(unix)]
+fn apply_package_mode(path: &Path, mode: Option<u32>) -> Result<()> {
+    use std::os::unix::fs::PermissionsExt;
+    let Some(mode) = mode else { return Ok(()) };
+    fs::set_permissions(path, fs::Permissions::from_mode(mode & 0o777))?;
+    Ok(())
+}
+
+#[cfg(not(unix))]
+fn apply_package_mode(_path: &Path, _mode: Option<u32>) -> Result<()> {
+    Ok(())
+}
+
 pub(crate) fn extract_zip_bytes(bytes: &[u8], dest: &Path) -> Result<()> {
     if bytes.len() < 22 {
         bail!("PLUGIN_INVALID: zip too small");
     }
+    let modes = zip_executable_modes(bytes);
     let mut file_count = 0usize;
     let mut total_bytes = 0u64;
     let mut offset = 0usize;
@@ -512,7 +576,8 @@ pub(crate) fn extract_zip_bytes(bytes: &[u8], dest: &Path) -> Result<()> {
             if let Some(parent) = path.parent() {
                 fs::create_dir_all(parent)?;
             }
-            fs::write(path, data)?;
+            fs::write(&path, data)?;
+            apply_package_mode(&path, modes.get(name).copied())?;
         }
         offset = data_end;
     }

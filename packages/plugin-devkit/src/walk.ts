@@ -25,6 +25,14 @@ export type WalkedFile = {
   path: string;
   absolutePath: string;
   size: number;
+  /**
+   * Unix permission bits of the file, as `lstat` reports them.
+   *
+   * Only POSIX hosts know whether a file is executable; on Windows Node reports
+   * no execute bit for anything, so a native binary packed there ships without
+   * permissions and the installer leaves it non-executable.
+   */
+  mode: number;
 };
 
 export type WalkResult = {
@@ -120,7 +128,7 @@ export async function walkPluginDir(root: string): Promise<WalkResult> {
       }
       const stats = await lstat(absolutePath);
       totalBytes += stats.size;
-      files.push({ path: rel, absolutePath, size: stats.size });
+      files.push({ path: rel, absolutePath, size: stats.size, mode: stats.mode & 0o777 });
     }
   };
 

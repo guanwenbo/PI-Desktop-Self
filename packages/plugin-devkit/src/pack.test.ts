@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -46,6 +46,27 @@ function readZipLikeHostCore(bytes: Buffer): ReadEntry[] {
     const dataEnd = dataStart + compSize;
     entries.push({ name, method, data: bytes.subarray(dataStart, dataEnd) });
     offset = dataEnd;
+  }
+  return entries;
+}
+
+/** Read the central directory: host OS, mode and name of each entry. */
+function readCentralDirectory(bytes: Buffer): Array<{ name: string; host: number; mode: number }> {
+  const eocd = bytes.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
+  expect(eocd).toBeGreaterThanOrEqual(0);
+  const count = bytes.readUInt16LE(eocd + 10);
+  let offset = bytes.readUInt32LE(eocd + 16);
+  const entries: Array<{ name: string; host: number; mode: number }> = [];
+  for (let i = 0; i < count; i += 1) {
+    expect(bytes.readUInt32LE(offset)).toBe(0x02014b50);
+    const madeBy = bytes.readUInt16LE(offset + 4);
+    const nameLen = bytes.readUInt16LE(offset + 28);
+    const extraLen = bytes.readUInt16LE(offset + 30);
+    const commentLen = bytes.readUInt16LE(offset + 32);
+    const external = bytes.readUInt32LE(offset + 38);
+    const name = bytes.subarray(offset + 46, offset + 46 + nameLen).toString("utf8");
+    entries.push({ name, host: madeBy >> 8, mode: (external >>> 16) & 0o7777 });
+    offset += 46 + nameLen + extraLen + commentLen;
   }
   return entries;
 }
@@ -178,4 +199,27 @@ describe("pack", () => {
     await writeFile(manifestPath, JSON.stringify(manifest), "utf8");
     await expect(pack(dir)).rejects.toThrow(/manifest\.id|plugin id/);
   });
+
+  it.skipIf(process.platform === "win32")(
+    "records a file's unix mode so the installer can restore it",
+    async () => {
+      const dir = join(await tempDir(), "modes");
+      await scaffold({ dir, template: "panel-basic" });
+      await writeFile(join(dir, "native-open"), "#!/bin/sh\n", "utf8");
+      await chmod(join(dir, "native-open"), 0o755);
+
+      const bytes = await readFile((await pack(dir)).packagePath);
+      const central = readCentralDirectory(bytes);
+      const executable = central.find((entry) => entry.name === "native-open")!;
+      // Host 3 is Unix; without it the external attributes carry no mode the
+      // extractor may read, which is why a packed binary arrived non-executable.
+      expect(executable.host).toBe(3);
+      expect(executable.mode & 0o111).toBe(0o111);
+
+      const plain = central.find((entry) => entry.name === "main.js")!;
+      expect(plain.host).toBe(3);
+      expect(plain.mode & 0o111).toBe(0);
+    },
+  );
+
 });

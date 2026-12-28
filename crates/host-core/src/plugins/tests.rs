@@ -2800,3 +2800,63 @@ fn detail_carries_readme_safety_notes_and_publisher() {
     );
     assert_eq!(detail.summary.publisher_id.as_deref(), Some("tioit-wang"));
 }
+
+#[cfg(unix)]
+#[test]
+fn extract_zip_restores_executable_bits_from_the_central_directory() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let mut bytes = make_zip(&[
+        ("native-open", b"#!/bin/sh\n"),
+        ("main.js", b"module.exports = {};\n"),
+    ]);
+    // Mark native-open executable the way plugin-devkit's packer does: Unix host
+    // in "version made by", the mode in the high half of external attributes.
+    let central = bytes
+        .windows(4)
+        .position(|w| w == 0x02014b50u32.to_le_bytes())
+        .expect("central directory entry");
+    let name_len = u16::from_le_bytes([bytes[central + 28], bytes[central + 29]]) as usize;
+    let name = std::str::from_utf8(&bytes[central + 46..central + 46 + name_len]).unwrap();
+    assert_eq!(name, "native-open");
+    bytes[central + 4..central + 6].copy_from_slice(&0x031eu16.to_le_bytes());
+    bytes[central + 38..central + 42].copy_from_slice(&((0o100755u32) << 16).to_le_bytes());
+
+    let dir = tempdir().unwrap();
+    extract_zip_bytes(&bytes, dir.path()).unwrap();
+    let executable = fs::metadata(dir.path().join("native-open"))
+        .unwrap()
+        .permissions()
+        .mode();
+    assert_eq!(
+        executable & 0o111,
+        0o111,
+        "an executable in the package stays executable"
+    );
+    let plain = fs::metadata(dir.path().join("main.js"))
+        .unwrap()
+        .permissions()
+        .mode();
+    assert_eq!(
+        plain & 0o111,
+        0,
+        "a regular file does not gain execute bits"
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn extract_zip_leaves_a_dos_hosted_package_non_executable() {
+    use std::os::unix::fs::PermissionsExt;
+
+    // An older package has no Unix host and no mode: nothing to restore, and
+    // nothing may be invented.
+    let bytes = make_zip(&[("native-open", b"#!/bin/sh\n")]);
+    let dir = tempdir().unwrap();
+    extract_zip_bytes(&bytes, dir.path()).unwrap();
+    let mode = fs::metadata(dir.path().join("native-open"))
+        .unwrap()
+        .permissions()
+        .mode();
+    assert_eq!(mode & 0o111, 0);
+}
