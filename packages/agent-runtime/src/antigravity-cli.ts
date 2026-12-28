@@ -475,6 +475,13 @@ export async function delegateWithAntigravityCli(
     "json",
     "--no-server",
     "--disable-slash-commands",
+    // Delegation runs non-interactively with stdio ignored, so a permission
+    // prompt can never be answered. Grant the CLI its workspace directory and
+    // auto-approve its tool requests; the MoA one-shot path above keeps its
+    // deny-all sandbox settings.
+    "--add-dir",
+    input.cwd,
+    "--dangerously-skip-permissions",
     ...(input.modelId?.trim()
       ? antigravityCliModelArgs(input.modelId.trim(), input.thinkingLevel)
       : []),

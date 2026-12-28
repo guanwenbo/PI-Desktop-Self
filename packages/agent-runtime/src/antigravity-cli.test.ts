@@ -57,6 +57,8 @@ describe("completeWithAntigravityCli", () => {
     expect(result.text).toContain("--print");
     expect(result.text).toContain("--no-server");
     expect(result.text).toContain("system prompt");
+    expect(result.text).toContain("--settings");
+    expect(result.text).not.toContain("--dangerously-skip-permissions");
     expect(result.usage).toEqual({
       inputTokens: 10,
       outputTokens: 5,
@@ -143,6 +145,8 @@ describe("Antigravity CLI delegation", () => {
     expect(result.ok).toBe(true);
     expect(result.output).toContain("--print Fix the bug in app.ts");
     expect(result.output).toContain("--model claude-opus-5-5 --effort low");
+    expect(result.output).toContain(`--add-dir ${dir}`);
+    expect(result.output).toContain("--dangerously-skip-permissions");
     expect(result.output).not.toContain("--settings");
     expect(result.usage).toEqual({
       inputTokens: 10,

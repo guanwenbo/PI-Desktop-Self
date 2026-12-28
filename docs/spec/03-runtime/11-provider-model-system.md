@@ -856,8 +856,10 @@ keep Antigravity CLI as one pluggable implementation. Enabled backends are
 passed to the sidecar launch as `cliDelegation`; the runtime then exposes the
 `DelegateCli` tool so the main agent can hand a self-contained task to a CLI
 backend running in the session workspace. Delegation keeps the CLI's own tool
-loop and permission preset; unlike MoA one-shot calls it does not apply the
-deny-all tool settings. See ADR 0353.
+loop and, because the child runs non-interactively (stdio is not a TTY), passes
+`--add-dir <cwd>` and `--dangerously-skip-permissions` so the CLI's tool
+permission requests are auto-approved instead of blocking. MoA one-shot calls
+keep the deny-all tool settings. See ADR 0353.
 
 ### 22.1 CLI models as subagent models
 
