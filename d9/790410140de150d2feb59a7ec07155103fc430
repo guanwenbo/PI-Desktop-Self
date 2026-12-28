@@ -1,0 +1,24 @@
+crates/host-core/src/plugins/install.rs
+  h_b98c004121ae66 466-528,533,579-580
+crates/host-core/src/plugins/tests.rs
+  h_b98c004121ae66 2803-2862
+docs/spec/07-plugins/06-plugin-packaging.md
+  h_b98c004121ae66 39
+packages/plugin-devkit/src/pack.test.ts
+  h_b98c004121ae66 1,53-73,202-224
+packages/plugin-devkit/src/pack.ts
+  h_b98c004121ae66 40,76-79,93-94,149-153
+packages/plugin-devkit/src/walk.ts
+  h_b98c004121ae66 28-35,131
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "d9790410140de150d2feb59a7ec07155103fc430",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
