@@ -3422,6 +3422,7 @@ importConfirm: "İçe aktarılan uzantılar ajan sürecinde, ajanın kendi araç
       "Aynı düzenleme üç kez başarısız oldu, bu yüzden körü körüne yeniden denemek yerine tur durdu. Devam etmek için yeniden sorun.",
     CONTEXT_TOO_LARGE: "Bağlam kurtarmadan sonra bu sohbet hâlâ çok uzun. İletinizi kısaltın veya yeni sohbet açın.",
     REQUEST_TOO_LARGE: "Bu istek sağlayıcı için çok büyük; genellikle geçmişte çok fazla görsel olduğundan. Yeni bir sohbet başlatın veya bazı ekleri kaldırın.",
+    PROVIDER_REQUEST_REJECTED: "Sağlayıcı ağ geçidi bu isteği ayrıştıramadı. Genellikle istek o ağ geçidinin gövde sınırını aşıyor ya da beklenen biçimle eşleşmiyor demektir. Yeni bir sohbet veya başka bir model deneyin.",
     CONTEXT_COMPACTION_FAILED: "Bu sohbetin model bağlamı sıkıştırılamadı.",
     SUBAGENT_CONTEXT_OVERFLOW:
       "Bir alt ajanın görevi, modelinin bağlam sınırını aştı. Görevi daraltın, alt ajana daha büyük bağlam penceresi olan bir model verin veya bir defada daha az okumasını sağlayın.",

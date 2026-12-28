@@ -1477,15 +1477,19 @@ describe("request body ceiling", () => {
     });
   });
 
-  it("maps a gateway body-parser rejection to the same terminal code", () => {
+  it("keeps a gateway parse rejection separate from a size verdict", () => {
+    // The same 4014 arrives for a 263 KB request (37 messages, no images) and
+    // for a 4.4 MB one. Mapping it to REQUEST_TOO_LARGE told every user to
+    // trim images that were never the problem.
     const classified = classifyAgentError(
       new Error('400: {"code":4014,"message":"客户端请求反序列化失败"}'),
     );
     expect(classified).toMatchObject({
-      code: "REQUEST_TOO_LARGE",
+      code: "PROVIDER_REQUEST_REJECTED",
       retriable: false,
       details: { providerStatus: 400, providerCode: 4014 },
     });
+    expect(classified.details).not.toHaveProperty("origin");
   });
 
   it("keeps a 400 that is not about the body as PROVIDER_ERROR", () => {

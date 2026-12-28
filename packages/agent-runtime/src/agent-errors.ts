@@ -719,7 +719,15 @@ export function classifyAgentError(err: unknown): ClassifiedAgentError {
     const local =
       isRequestBodyTooLargeError(err) ||
       rawMessage.includes(REQUEST_BODY_TOO_LARGE_CODE);
-    return result(ErrorCodes.REQUEST_TOO_LARGE, false, {
+    // Only a body this runtime refused is a size verdict. A gateway that fails
+    // to parse what it received says nothing about size: the same 4014 arrives
+    // for a 263 KB request and for a 4.4 MB one, so calling it "too large" (and
+    // blaming images) misdiagnosed every occurrence of a different problem.
+    return result(
+      local
+        ? ErrorCodes.REQUEST_TOO_LARGE
+        : ErrorCodes.PROVIDER_REQUEST_REJECTED,
+      false, {
       ...(local ? { origin: "local" } : {}),
       ...bodyTooLarge,
       // The marker is our own code, which `extractErrorCode` reads off the raw
@@ -727,7 +735,8 @@ export function classifyAgentError(err: unknown): ClassifiedAgentError {
       ...(providerCode === REQUEST_BODY_TOO_LARGE_CODE
         ? { providerCode: undefined }
         : {}),
-    });
+    },
+    );
   }
   // Network failures never carry an HTTP status; probe before status logic so
   // "fetch failed" causes don't fall through to the generic bucket. The cause

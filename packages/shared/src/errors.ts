@@ -143,6 +143,13 @@ export const ErrorCodes = {
    * `4014`). Terminal — resending the identical body fails identically.
    */
   REQUEST_TOO_LARGE: "REQUEST_TOO_LARGE",
+  /**
+   * The provider gateway received the request and could not parse it. Distinct
+   * from `REQUEST_TOO_LARGE`, which only this runtime raises: a gateway 4014
+   * arrives for requests of any size, so treating it as a size verdict
+   * misdiagnoses a shape or gateway mismatch as "too many images".
+   */
+  PROVIDER_REQUEST_REJECTED: "PROVIDER_REQUEST_REJECTED",
   CONTEXT_COMPACTION_FAILED: "CONTEXT_COMPACTION_FAILED",
   STREAM_FAILED: "STREAM_FAILED",
   EMPTY_MODEL_RESPONSE: "EMPTY_MODEL_RESPONSE",

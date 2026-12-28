@@ -3387,6 +3387,7 @@ sklm: {
     "MUTATION_RETRY_BUDGET_EXHAUSTED": "La même modification a échoué trois fois, donc ce tour s'est arrêté au lieu de réessayer en aveugle. Demandez à nouveau pour continuer.",
     "CONTEXT_TOO_LARGE": "Ce chat est encore trop long après la récupération du contexte. Raccourcissez votre message ou démarrez une nouvelle discussion.",
     "REQUEST_TOO_LARGE": "Cette requête est trop volumineuse pour le fournisseur, généralement à cause de trop d'images dans l'historique. Ouvre une nouvelle conversation ou retire des pièces jointes.",
+    "PROVIDER_REQUEST_REJECTED": "La passerelle du fournisseur n'a pas pu interpréter cette requête. Cela signifie généralement qu'elle dépasse la limite de corps de cette passerelle ou ne correspond pas au format attendu. Essaie une nouvelle conversation ou un autre modèle.",
     "CONTEXT_COMPACTION_FAILED": "Impossible de compacter le contexte du modèle de cette conversation.",
     "SUBAGENT_CONTEXT_OVERFLOW": "La tâche d'un sous-agent a dépassé la limite de contexte de son modèle. Réduisez la tâche, confiez au sous-agent un modèle doté d'une fenêtre de contexte plus grande, ou faites-lui lire moins de choses à la fois.",
     "AGENT_BUSY": "Ce chat fonctionne déjà. Attendez qu'il se termine ou arrêtez-le d'abord.",
