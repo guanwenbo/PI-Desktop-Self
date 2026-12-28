@@ -13,6 +13,8 @@ import {
   isSubagentAssignableTool,
   isSubagentMutatingTool,
   resolveScope,
+  ANTIGRAVITY_CLI_PROVIDER_ID,
+  type CliBackendStatus,
   type ActivationScope,
   type SubagentDefinition,
   type SubagentPreset,
@@ -20,10 +22,12 @@ import {
   type ProviderPublic,
   type UserSubagentRecord,
 } from "@pi-desktop/shared";
+import { api } from "../../lib/api";
 import { useAppStore } from "../../stores/app-store";
 import { Button, Field, HelpIcon, Input, SettingsToggle, Textarea, TooltipButton, cx, portalOverlay } from "../ui";
 import { IconChevronRight, IconFolderOpen, IconX } from "../icons";
 import {
+  antigravityCliSubagentChoices,
   groupSubagentModelChoices,
   subagentModelChoices,
   subagentModelOrphanPin,
@@ -597,6 +601,24 @@ export function SubagentEditorSheet({
   // the catalog slice swaps providerModels without replacing the providers
   // array, so a getState() read here kept stale metadata while the sheet
   // stayed open (e.g. image-only metadata arriving after mount).
+  const [cliStatus, setCliStatus] = useState<CliBackendStatus | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const response = await api.cliBackendsStatus();
+        if (cancelled) return;
+        setCliStatus(
+          response.backends.find((item) => item.id === ANTIGRAVITY_CLI_PROVIDER_ID) ?? null,
+        );
+      } catch {
+        if (!cancelled) setCliStatus(null);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
   const imageGenerationBindingsFromSettings = useMemo(
     () => imageGenerationBindings(
       settings?.imageGenerationModels,
@@ -605,8 +627,11 @@ export function SubagentEditorSheet({
     [settings?.imageGenerationModels, settings?.imageGeneration],
   );
   const modelChoices = useMemo(
-    () => subagentModelChoices(providers, imageGenerationBindingsFromSettings, providerModels),
-    [providers, imageGenerationBindingsFromSettings, providerModels],
+    () => [
+      ...subagentModelChoices(providers, imageGenerationBindingsFromSettings, providerModels),
+      ...antigravityCliSubagentChoices(cliStatus),
+    ],
+    [providers, imageGenerationBindingsFromSettings, providerModels, cliStatus],
   );
   const modelGroups = useMemo(
     () => groupSubagentModelChoices(modelChoices),

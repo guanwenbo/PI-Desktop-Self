@@ -21,12 +21,17 @@ import { homedir, tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import {
   ANTIGRAVITY_CLI_API_STYLE,
+  ANTIGRAVITY_CLI_PROVIDER_ID,
   ANTIGRAVITY_CLI_VENDOR,
   antigravityCliModelArgs,
+  isCliModelAllowed,
+  THINKING_LEVELS,
+  type AntigravityCliSettings,
   type CliDelegationRunResult,
   type MessageUsage,
   type ThinkingLevel,
 } from "@pi-desktop/shared";
+import type { RuntimeProviderConfig } from "./provider-binding.js";
 
 /** Per-run settings: deny every tool/action the CLI exposes. */
 export const ANTIGRAVITY_CLI_SANDBOX_SETTINGS = JSON.stringify({
@@ -85,6 +90,74 @@ export function isAntigravityCliProvider(provider: {
     provider.apiStyle === ANTIGRAVITY_CLI_API_STYLE ||
     provider.vendorKey === ANTIGRAVITY_CLI_VENDOR
   );
+}
+
+/** Extract the Antigravity CLI backend settings from raw `settings.cliDelegation`. */
+export function antigravityCliBackendSettings(raw: unknown): AntigravityCliSettings | undefined {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+  const backends = (raw as { backends?: unknown }).backends;
+  if (!backends || typeof backends !== "object" || Array.isArray(backends)) return undefined;
+  const entry = (backends as Record<string, unknown>)[ANTIGRAVITY_CLI_PROVIDER_ID];
+  if (!entry || typeof entry !== "object" || Array.isArray(entry)) return undefined;
+  return entry as AntigravityCliSettings;
+}
+
+/** True when a subagent pin's provider part names the Antigravity CLI backend. */
+export function isAntigravityCliProviderId(providerId: string): boolean {
+  const alias = providerId.trim().toLowerCase().replace(/[^a-z0-9]+/g, "");
+  return alias === "antigravitycli";
+}
+
+/**
+ * Runtime provider binding for one Antigravity CLI model, honoring the
+ * backend's enabled flag, allowed-model scope and allowed-thinking scope.
+ */
+export function antigravityCliRuntimeProvider(
+  settings: unknown,
+  modelId: string,
+): RuntimeProviderConfig | undefined {
+  if (!settings || typeof settings !== "object" || Array.isArray(settings)) return undefined;
+  const cli = settings as AntigravityCliSettings;
+  if (cli.enabled !== true) return undefined;
+  const target = modelId.trim();
+  if (!target || !isCliModelAllowed(cli, target)) return undefined;
+  const scopedLevels = THINKING_LEVELS.filter((level) =>
+    Array.isArray(cli.allowedThinkingLevels) && cli.allowedThinkingLevels.length > 0
+      ? cli.allowedThinkingLevels.includes(level)
+      : true,
+  );
+  return {
+    id: ANTIGRAVITY_CLI_PROVIDER_ID,
+    name: "Antigravity CLI",
+    vendorKey: ANTIGRAVITY_CLI_VENDOR,
+    modelId: target,
+    apiKey: "",
+    authKind: "none",
+    apiStyle: ANTIGRAVITY_CLI_API_STYLE,
+    supportsReasoning: true,
+    supportedThinkingLevels: scopedLevels.length > 0 ? [...scopedLevels] : ["off"],
+    ...(typeof cli.binaryPath === "string" && cli.binaryPath.trim()
+      ? { cliBinaryPath: cli.binaryPath.trim() }
+      : {}),
+  };
+}
+
+/**
+ * Every allowed Antigravity CLI model as a subagent delegation provider, keyed
+ * by the same `antigravity-cli/<model>` pin the subagent picker writes.
+ */
+export function antigravityCliSubagentBindings(
+  rawDelegation: unknown,
+): Record<string, RuntimeProviderConfig> {
+  const settings = antigravityCliBackendSettings(rawDelegation);
+  if (!settings || settings.enabled !== true) return {};
+  const allowed = Array.isArray(settings.allowedModels) ? settings.allowedModels : [];
+  const bindings: Record<string, RuntimeProviderConfig> = {};
+  for (const modelId of allowed) {
+    const config = antigravityCliRuntimeProvider(settings, modelId);
+    if (config) bindings[`${ANTIGRAVITY_CLI_VENDOR}/${modelId}`] = config;
+  }
+  return bindings;
 }
 
 type CliJsonResult = {

@@ -858,3 +858,18 @@ passed to the sidecar launch as `cliDelegation`; the runtime then exposes the
 backend running in the session workspace. Delegation keeps the CLI's own tool
 loop and permission preset; unlike MoA one-shot calls it does not apply the
 deny-all tool settings. See ADR 0353.
+
+### 22.1 CLI models as subagent models
+
+Subagent definitions may pin an allowed Antigravity CLI model with the pin
+`antigravity-cli/<modelId>` (the same `antigravity-cli/<model>` keys the main
+agent sees as `Task.model` options). The picker lists the enabled backend's
+in-scope models; launch resolves each CLI pin into a runtime provider binding
+with `apiStyle: antigravity_cli`, the backend's `cliBinaryPath`, and the
+scoped thinking ladder. At execution the `Task` tool does not start a pi-ai
+agent loop for a CLI provider: it runs the same black-box delegation as
+`DelegateCli` (one CLI process in the session workspace) with the subagent's
+prompt plus the task brief, returning the CLI report as the delegate result.
+Delegation semantics stay the same: background job, `TaskWait` convergence,
+`TaskStop` aborts the child. CLI subagents cannot be resumed, do not use
+definition `fallbackModels`, and never receive a delegate worktree.

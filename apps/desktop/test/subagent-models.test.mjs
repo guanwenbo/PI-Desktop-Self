@@ -14,6 +14,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const here = dirname(fileURLToPath(import.meta.url));
 register(pathToFileURL(join(here, "helpers/ts-import-hooks.mjs")));
 const {
+  antigravityCliSubagentChoices,
   groupSubagentModelChoices,
   isSubagentModelProvider,
   subagentModelChoices,
@@ -392,11 +393,11 @@ test("model choices recompute when image metadata arrives while the sheet stays 
   const memoBlock = editorSource.slice(start, end);
   // The memo reads every input reactively: no getState() snapshot inside the
   // block, and the dependency array covers providers, the settings-derived
-  // image bindings, and the discovered catalog.
+  // image bindings, the discovered catalog and the CLI backend status.
   assert.doesNotMatch(memoBlock, /useAppStore\.getState\(\)/);
   assert.match(
     memoBlock,
-    /\[providers, imageGenerationBindingsFromSettings, providerModels\]/,
+    /\[providers, imageGenerationBindingsFromSettings, providerModels, cliStatus\]/,
   );
   // The settings-derived bindings memo subscribes to the image settings slices.
   assert.match(
@@ -411,16 +412,25 @@ test("model choices recompute when image metadata arrives while the sheet stays 
   // metadata arriving late (unknown -> output:["image"]) must change the memo
   // result when the reactive inputs change. The memo callback is extracted
   // verbatim from the component source and re-run against each store state.
-  const arrow = memoBlock.match(/useMemo\(\s*(\(\) => subagentModelChoices[\s\S]*?),\s*\[/);
+  const arrow = memoBlock.match(/useMemo\(\s*(\(\) =>[\s\S]*?),\s*\[/);
   assert.ok(arrow, "memo callback not extractable");
   const runMemo = (imageGenerationBindingsFromSettings, providerModels) =>
     new Function(
       "subagentModelChoices",
+      "antigravityCliSubagentChoices",
       "providers",
       "imageGenerationBindingsFromSettings",
       "providerModels",
+      "cliStatus",
       `return (${arrow[1]})();`,
-    )(subagentModelChoices, providers, imageGenerationBindingsFromSettings, providerModels);
+    )(
+      subagentModelChoices,
+      antigravityCliSubagentChoices,
+      providers,
+      imageGenerationBindingsFromSettings,
+      providerModels,
+      null,
+    );
 
   const lateProvider = provider({
     id: "p2",
@@ -463,4 +473,35 @@ test("the editor exposes the no-pass thinking option", async () => {
   assert.match(thinkingField, /id: "omit"/);
   assert.match(thinkingField, /extensions\.subagents\.thinkingOmit/);
   assert.match(thinkingField, /SUBAGENT_THINKING_LEVELS/);
+});
+
+test("Antigravity CLI choices appear only for an enabled, signed-in backend within scope", async () => {
+  const status = {
+    id: "antigravity-cli",
+    displayName: "Antigravity CLI",
+    installed: true,
+    signedIn: true,
+    models: [
+      { id: "gemini-4-neon", displayName: "Gemini 4 Neon", thinkingLevels: ["low", "high"] },
+      { id: "claude-opus-5-5", displayName: "Claude Opus 5.5", thinkingLevels: ["high"] },
+    ],
+    settings: {
+      enabled: true,
+      allowedModels: ["gemini-4-neon"],
+      allowedThinkingLevels: ["low"],
+    },
+  };
+  const choices = antigravityCliSubagentChoices(status);
+  assert.deepEqual(choices, [
+    {
+      value: "antigravity-cli/gemini-4-neon",
+      modelId: "gemini-4-neon",
+      providerId: "antigravity-cli",
+      providerName: "Antigravity CLI",
+      vendorKey: "antigravity-cli",
+    },
+  ]);
+  assert.deepEqual(antigravityCliSubagentChoices({ ...status, settings: { ...status.settings, enabled: false } }), []);
+  assert.deepEqual(antigravityCliSubagentChoices({ ...status, signedIn: false }), []);
+  assert.deepEqual(antigravityCliSubagentChoices(null), []);
 });

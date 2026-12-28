@@ -6,7 +6,10 @@
  * Composer rather than asking the user to type that string.
  */
 import {
+  ANTIGRAVITY_CLI_PROVIDER_ID,
+  ANTIGRAVITY_CLI_VENDOR,
   modelWireIdsEqual as sameComposerModelId,
+  type CliBackendStatus,
   type ModelInfo,
   type ProviderPublic,
 } from "@pi-desktop/shared";
@@ -231,4 +234,36 @@ export function subagentModelOrphanPin(
   if (!trimmed) return null;
   if (choices.some((choice) => pinMatchesChoice(trimmed, choice))) return null;
   return trimmed;
+}
+
+/**
+ * Antigravity CLI models the subagent picker may pin, as
+ * `antigravity-cli/<model>` keys. Only an installed, signed-in, enabled
+ * backend with discovered models qualifies, and the explicit model scope is
+ * honored the same way as in the MoA picker.
+ */
+export function antigravityCliSubagentChoices(
+  status: CliBackendStatus | null | undefined,
+): SubagentModelChoice[] {
+  if (
+    !status ||
+    status.id !== ANTIGRAVITY_CLI_PROVIDER_ID ||
+    status.installed !== true ||
+    status.signedIn !== true ||
+    status.settings.enabled !== true
+  ) {
+    return [];
+  }
+  const allowed = status.settings.allowedModels;
+  const models =
+    allowed && allowed.length > 0
+      ? status.models.filter((model) => allowed.includes(model.id))
+      : status.models;
+  return models.map((model) => ({
+    value: `${ANTIGRAVITY_CLI_VENDOR}/${model.id}`,
+    modelId: model.id,
+    providerId: ANTIGRAVITY_CLI_PROVIDER_ID,
+    providerName: "Antigravity CLI",
+    vendorKey: ANTIGRAVITY_CLI_VENDOR,
+  }));
 }

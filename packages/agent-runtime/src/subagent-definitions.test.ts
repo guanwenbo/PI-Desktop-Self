@@ -440,3 +440,62 @@ it("never resolves a disabled fallback provider", async () => {
   expect(resolved.providers).toEqual({});
   expect(resolved.diagnostics).toHaveLength(1);
 });
+
+describe("Antigravity CLI subagent pins", () => {
+  const cliDelegation = {
+    backends: {
+      "antigravity-cli": {
+        enabled: true,
+        binaryPath: "/custom/agy",
+        allowedModels: ["gemini-4-neon"],
+        allowedThinkingLevels: ["low", "high"],
+      },
+    },
+  };
+  const definitionWithPin = (modelId: string) => ({
+    name: "worker",
+    description: "Fixture",
+    tools: ["Read"],
+    prompt: "Finish",
+    source: "user" as const,
+    model: { providerId: "antigravity-cli", modelId },
+  });
+
+  it("resolves an allowed CLI pin into the CLI provider binding with its scope", async () => {
+    const { providers: resolved, diagnostics } = await resolveSubagentProviders({
+      definitions: [definitionWithPin("gemini-4-neon")],
+      providers: [],
+      getSecret: async () => undefined,
+      cliDelegation,
+    });
+
+    expect(diagnostics).toEqual([]);
+    const binding = resolved["antigravity-cli/gemini-4-neon"];
+    expect(binding?.apiStyle).toBe("antigravity_cli");
+    expect(binding?.vendorKey).toBe("antigravity-cli");
+    expect(binding?.cliBinaryPath).toBe("/custom/agy");
+    expect(binding?.supportedThinkingLevels).toEqual(["low", "high"]);
+  });
+
+  it("refuses a CLI pin outside the allowed model scope or when the backend is disabled", async () => {
+    const disallowed = await resolveSubagentProviders({
+      definitions: [definitionWithPin("claude-opus-5-5")],
+      providers: [],
+      getSecret: async () => undefined,
+      cliDelegation,
+    });
+    expect(disallowed.providers).toEqual({});
+    expect(disallowed.diagnostics[0]).toContain("outside the allowed scope");
+
+    const disabled = await resolveSubagentProviders({
+      definitions: [definitionWithPin("gemini-4-neon")],
+      providers: [],
+      getSecret: async () => undefined,
+      cliDelegation: {
+        backends: { "antigravity-cli": { ...cliDelegation.backends["antigravity-cli"], enabled: false } },
+      },
+    });
+    expect(disabled.providers).toEqual({});
+    expect(disabled.diagnostics[0]).toContain("disabled");
+  });
+});
