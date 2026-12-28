@@ -2,6 +2,15 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const esEntries: ChangelogEntry[] = [
   {
+    version: "0.33.6",
+    date: "2026-12-28",
+    highlights: [
+      "Cuando una pasarela no puede interpretar una petición, ya no dice que era demasiado grande ni que pegaste demasiadas imágenes: ahora dice que la pasarela rechazó la petición y conserva su propio código para diagnosticarla.",
+      "El informe de memoria cada cinco minutos ahora escribe siempre una línea, así que un registro silencioso ya no puede ocultar un muestreo detenido; además cada registro suma todas las sesiones abiertas, no solo las mayores.",
+      "Un plugin que incluye un ayudante nativo conserva el bit de ejecución dentro del paquete: «mostrar en Finder» y acciones similares funcionan nada más instalarlo.",
+    ],
+  },
+  {
     version: "0.33.5",
     date: "2026-12-22",
     highlights: [

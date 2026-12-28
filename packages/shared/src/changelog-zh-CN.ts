@@ -2,6 +2,15 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const zhCNEntries: ChangelogEntry[] = [
   {
+    version: "0.33.6",
+    date: "2026-12-28",
+    highlights: [
+      "网关解析不了请求时不再说成「请求体积超限」或「历史图片太多」，而是如实说明网关没能解析这次请求，并保留网关自己的错误码供排查。",
+      "每五分钟的内存记录现在总会写一条，「日志安静」不再等同于正常；每条记录同时合计所有打开的会话，而不只是最大的那几个。",
+      "带原生可执行文件的插件打包后会保留可执行位：「在 Finder 中显示」这类操作装上即可用。",
+    ],
+  },
+  {
     version: "0.33.5",
     date: "2026-12-22",
     highlights: [

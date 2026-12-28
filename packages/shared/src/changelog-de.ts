@@ -2,6 +2,15 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const deEntries: ChangelogEntry[] = [
   {
+    version: "0.33.6",
+    date: "2026-12-28",
+    highlights: [
+      "Kann ein Gateway eine Anfrage nicht verarbeiten, heißt es nicht mehr, die Anfrage sei zu groß oder du habest zu viele Bilder eingefügt: es sagt jetzt, dass das Gateway die Anfrage abgelehnt hat, und behält den eigenen Code des Gateways für die Diagnose.",
+      "Der Speicherbericht alle fünf Minuten schreibt jetzt immer eine Zeile, sodass ein stilles Protokoll keinen toten Sampler mehr verbergen kann; jeder Datensatz summiert alle offenen Sitzungen, nicht nur die größten.",
+      "Ein Plugin mit nativem Helfer behält sein Ausführbar-Bit in der Paketdatei: „Im Finder anzeigen“ und ähnliche Aktionen funktionieren sofort nach der Installation.",
+    ],
+  },
+  {
     version: "0.33.5",
     date: "2026-12-22",
     highlights: [
