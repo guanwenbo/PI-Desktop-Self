@@ -175,15 +175,18 @@ record.
   not clear its own threshold logs at warn: the token estimate it optimizes and
   the request's byte ceiling are separate meters, so clearing one does not mean
   the guarded request can be sent.
-- what the sidecar holds: one `session.memory.shape` record every five
-  minutes, either per session (the largest few, each with `messages`,
-  `totalMessages`, and `textBytes` / `thinkingBytes` / `toolResultBytes` /
-  `imageBytes`) or once for the process when no session accounts for the
-  footprint. Every record carries `heapUsedBytes`, `heapTotalBytes`,
-  `externalBytes`, `rssBytes`, `heapLimitBytes`, `runtimeCount`, and
-  `heapPressure` (true at half the heap ceiling, logged at warn). Sizes and
-  counts only, never message content. This is measurement: it never evicts a
-  runtime.
+- what the sidecar holds: one `session.memory.shape` process record every five
+  minutes, unconditionally, plus one record per named session (the largest five
+  at or above 1 MiB, each with `messages`, `totalMessages`, and `textBytes` /
+  `thinkingBytes` / `toolResultBytes` / `imageBytes`). Every record carries
+  `heapUsedBytes`, `heapTotalBytes`, `externalBytes`, `arrayBuffersBytes`,
+  `rssBytes`, `heapLimitBytes`, `heapUsedRatio`, `heapPressure` (true at 75% of
+  the heap ceiling, logged at warn), `runtimeCount`, `sessionCount`,
+  `accountedBytes` (the sum over *all* sessions, not just the named rows) and
+  `accountedMessages`. The process row is unconditional on purpose: a report
+  that only speaks up above a floor cannot be told apart from a dead sampler.
+  Sizes and counts only, never message content. This is measurement: it never
+  evicts a runtime.
 - a provider request refused for size: one `session.request.too_large` record
   carrying provider/model identifiers and `requestBytes`/`limitBytes` when
   known. The same observation narrows the session's history-image budget by
