@@ -870,22 +870,31 @@ in-scope models; launch resolves each CLI pin into a runtime provider binding
 with `apiStyle: antigravity_cli`, the backend's `cliBinaryPath`, and the
 scoped thinking ladder. At execution the `Task` tool does not start a pi-ai
 agent loop for a CLI provider: it runs the same black-box delegation as
-`DelegateCli` (one CLI process in the session workspace), returning the CLI
-report as the delegate result. The prompt is the composed subagent framing
-(`composeSubagentSystemPrompt`, which names the allowed tool list) plus the
-task brief. The definition's tool allowlist and `permission` scope are mapped
-onto CLI deny rules passed through `--settings`:
+`DelegateCli` (one CLI process), returning the CLI report as the delegate
+result. Inputs mirror a traditional `SubagentRun`:
 
-- `Read`/`Glob`/`Grep` gate `read_file(*)`; `Bash` gates `command(*)`;
-  `Edit`/`Write` gate `write_file(*)`
-- `mcp(*)` and URL tools are denied unless the definition uses `tools: inherit`
-- `permission: ask` denies write/shell/MCP/URL tools; `accept-edits` denies
-  shell/MCP/URL tools; `inherit` and `auto` rely on the tool allowlist
+- the prompt is the same composed system prompt
+  (`composeSubagentSystemPrompt` with `subagentGuidance`, which includes the
+  allowed tool list, project instructions and scratch guidance) plus the task
+  brief; `maxTokens`, when set, is passed as a report-length instruction
+  (the CLI has no token-cap flag);
+- the definition's tool allowlist and `permission` scope are mapped onto CLI
+  deny rules passed through `--settings`: `Read`/`Glob`/`Grep` gate
+  `read_file(*)`, `Bash` gates `command(*)`, `Edit`/`Write` gate
+  `write_file(*)`, and `mcp(*)`/URL tools are denied unless the definition
+  uses `tools: inherit`; `permission: ask` denies write/shell/MCP/URL tools
+  and `accept-edits` denies shell/MCP/URL tools;
+- the model pin and thinking level are passed as `--model`/`--effort`;
+- `fallbackModels` pins that resolve to Antigravity CLI providers are tried
+  in order after a failed CLI call;
+- in an isolated session a Write/Edit delegate gets its own worktree like a
+  traditional delegate: the CLI runs with that worktree as cwd (and
+  `--add-dir`), and the normal settlement merges it back on completion.
 
 Deny rules are enforced by the CLI even with `--dangerously-skip-permissions`.
-The model pin and thinking level are passed as `--model`/`--effort`; the
-delegate worktree and `fallbackModels` are not forwarded. Delegation semantics
-stay the same: background job, `TaskWait` convergence, `TaskStop` aborts the
-child. CLI subagents cannot be resumed, and never receive a delegate worktree.
-`DelegateCli`'s description instructs the main model to delegate external CLI
-work through the tool instead of invoking the CLI binary directly from Bash.
+Delegation semantics stay the same: background job, `TaskWait` convergence,
+`TaskStop` aborts the child. CLI subagents cannot be resumed (no persisted
+conversation to seed) and mid-run project-instruction updates cannot be
+re-injected into a running CLI process. `DelegateCli`'s description instructs
+the main model to delegate external CLI work through the tool instead of
+invoking the CLI binary directly from Bash.
