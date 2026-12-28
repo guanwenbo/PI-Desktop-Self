@@ -1,0 +1,38 @@
+docs/spec/03-runtime/08-error-codes.md
+  h_b98c004121ae66 117-118,439,479-494
+packages/agent-runtime/src/agent-errors.test.ts
+  h_b98c004121ae66 1480-1483,1488,1492
+packages/agent-runtime/src/agent-errors.ts
+  h_b98c004121ae66 722-730,738-739
+packages/i18n/src/locales/de/index.ts
+  h_b98c004121ae66 3392
+packages/i18n/src/locales/en/index.ts
+  h_b98c004121ae66 3534
+packages/i18n/src/locales/es/index.ts
+  h_b98c004121ae66 3390
+packages/i18n/src/locales/fr/index.ts
+  h_b98c004121ae66 3390
+packages/i18n/src/locales/ko/index.ts
+  h_b98c004121ae66 3432
+packages/i18n/src/locales/pt-BR/index.ts
+  h_b98c004121ae66 3361
+packages/i18n/src/locales/tr/index.ts
+  h_b98c004121ae66 3425
+packages/i18n/src/locales/zh-CN/index.ts
+  h_b98c004121ae66 3463
+packages/i18n/src/locales/zh-TW/index.ts
+  h_b98c004121ae66 3413
+packages/shared/src/errors.ts
+  h_b98c004121ae66 146-152
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "15d5f8e5a403c7d96585517e915360be2778e75a",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
