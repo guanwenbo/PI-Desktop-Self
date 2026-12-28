@@ -8,6 +8,7 @@ import {
   isActiveInProject,
   isCommandShellCatalog,
   normalizeMode,
+  cliDelegationLaunchBackends,
   parseThinkingLevel,
   resolveBindingLimits,
   trustedExtensionAgentKeyFromProviderId,
@@ -456,6 +457,7 @@ export function createHeadlessLaunchResolver(options: HeadlessLaunchResolverOpti
         log,
       });
     }
+    const cliDelegation = cliDelegationLaunchBackends(settings.cliDelegation);
     return {
       providerId: provider.id,
       modelId,
@@ -473,6 +475,7 @@ export function createHeadlessLaunchResolver(options: HeadlessLaunchResolverOpti
           ? { strategyConsultLog: join(dataDir, "logs", "moa-consult.jsonl") }
           : {}),
         ...(moa ? { moa } : {}),
+        ...(cliDelegation.length ? { cliDelegation } : {}),
         ...(overrides.turnId ? { turnId: overrides.turnId } : {}),
         thinkingLevel,
         infiniteProviderRetry: settings.infiniteProviderRetry === true,

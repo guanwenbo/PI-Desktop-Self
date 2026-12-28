@@ -22,6 +22,7 @@ export type SettingsTabId =
   | "skills"
   | "mcp"
   | "subagents"
+  | "cliDelegation"
   | "modes"
   | "projects"
   | "system"
@@ -280,6 +281,17 @@ export const SETTINGS_NAV: SettingsNavEntry[] = [
       "settings.capabilityFilterProject",
       "extensions.mcp.test",
       "extensions.mcp.remove",
+    ],
+  },
+  {
+    id: "cliDelegation",
+    labelKey: "settings.nav.cliDelegation",
+    titleKey: "settings.cliDelegationTitle",
+    group: "agent",
+    keywordKeys: [
+      "settings.cliDelegation.subtitle",
+      "settings.cliDelegation.delegateTitle",
+      "settings.cliDelegation.defaultModel",
     ],
   },
   {

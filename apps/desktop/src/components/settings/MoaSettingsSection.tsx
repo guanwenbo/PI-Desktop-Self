@@ -21,6 +21,12 @@ export type MoaSettingsSectionProps = {
   modelOptions: ReadonlyArray<{ id: string; label: string }>;
   /** Thinking ladder for one model, clamped by the caller's provider data. */
   thinkingLevelsFor: (providerId: string, modelId: string) => ThinkingLevel[];
+  /** Prefill for a newly added reference route (for example the Antigravity CLI default). */
+  defaultRoute?: {
+    providerId: string;
+    modelId: string;
+    thinkingLevel?: ThinkingLevel;
+  };
   /** A legacy `settings.strategyReference` still exists for migration input. */
   hasLegacyStrategyReference: boolean;
   /** Opens the MoA insights panel; omitted until the panel is mounted. */
@@ -30,6 +36,7 @@ export type MoaSettingsSectionProps = {
 export function MoaSettingsSection({
   modelOptions,
   thinkingLevelsFor,
+  defaultRoute,
   hasLegacyStrategyReference,
   onOpenPanel,
 }: MoaSettingsSectionProps) {
@@ -86,6 +93,7 @@ export function MoaSettingsSection({
           open={dialogOpen}
           modelOptions={modelOptions}
           thinkingLevelsFor={thinkingLevelsFor}
+          {...(defaultRoute ? { defaultRoute } : {})}
           hasLegacyStrategyReference={hasLegacyStrategyReference}
           onClose={() => setDialogOpen(false)}
           onSaved={(nextConfig, nextRevision) => {

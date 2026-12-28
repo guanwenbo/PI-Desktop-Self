@@ -1,4 +1,12 @@
-import { appendLocalFileReferenceContext, parseThinkingLevel } from "@pi-desktop/shared";
+import {
+  appendLocalFileReferenceContext,
+  CLI_DELEGATION_TOOL_NAME,
+  cliDelegationScopeError,
+  parseThinkingLevel,
+  THINKING_LEVELS,
+  type CliBackendId,
+} from "@pi-desktop/shared";
+import { runCliDelegation } from "./cli-delegation.js";
 import { buildJobTools } from "./background-job-tools.js";
 import {
   MAX_MUTATION_RECOVERY_FAILURES, BASH_PATCH_FAILURE_KEY,
@@ -1250,6 +1258,16 @@ function moaInjectionMessage(injection: MoaInjection): {
   };
 }
 
+export type RuntimeCliDelegationBackend = {
+  id: string;
+  displayName: string;
+  binaryPath?: string;
+  modelId?: string;
+  thinkingLevel?: ThinkingLevel;
+  allowedModels?: string[];
+  allowedThinkingLevels?: ThinkingLevel[];
+};
+
 export type AgentRuntimeOptions = {
   host: RuntimeHost;
   sessionId: string;
@@ -1285,6 +1303,8 @@ export type AgentRuntimeOptions = {
   strategyConsultLog?: string;
   /** Resolved MoA configuration for the `strategy` mode (T-17). */
   moa?: RuntimeMoaConfig;
+  /** Enabled external CLI backends available to the DelegateCli tool. */
+  cliDelegation?: RuntimeCliDelegationBackend[];
   /**
    * Whether the `Computer` tool is offered at all (ADR 0342). Resolved by
    * Electron main from settings, so a disabled feature is absent from the
@@ -1394,6 +1414,8 @@ export type RuntimeMatchConfig = {
   strategyConsultLog?: string;
   /** Resolved MoA configuration for the `strategy` mode (T-17). */
   moa?: RuntimeMoaConfig;
+  /** Enabled external CLI backends available to the DelegateCli tool. */
+  cliDelegation?: RuntimeCliDelegationBackend[];
   computerUseEnabled?: boolean;
   pluginTools?: PluginToolDef[];
   pluginSkills?: PluginSkillDef[];
@@ -2264,6 +2286,7 @@ export class DesktopAgentRuntime {
   private strategyConsultLog?: string;
   private strategyConsult?: ConsultBridge;
   private moaConfig?: RuntimeMoaConfig;
+  private cliDelegationBackends: RuntimeCliDelegationBackend[] = [];
   /** Built lazily at the first `strategy` request boundary; null otherwise. */
   private moaSession?: MoaConsultSession;
   /** Seams for the paid MoA calls; tests replace them at the edge. */
@@ -2399,6 +2422,7 @@ export class DesktopAgentRuntime {
     this.strategyReferenceThinkingLevel = parseThinkingLevel(opts.strategyReferenceThinkingLevel);
     this.strategyConsultLog = opts.strategyConsultLog;
     this.moaConfig = opts.moa;
+    this.cliDelegationBackends = opts.cliDelegation ?? [];
     this.computerUseEnabled = opts.computerUseEnabled === true;
     this.host = opts.host;
     this.batchPlanner = new BatchPlanner(this.host, this.sessionId);
@@ -3148,6 +3172,7 @@ Do not invent objections or turn speculative risks into blockers. Stop when the 
       ["strategyReferenceThinkingLevel", this.strategyReferenceThinkingLevel === parseThinkingLevel(config.strategyReferenceThinkingLevel)],
       ["strategyConsultLog", (this.strategyConsultLog ?? "") === (config.strategyConsultLog ?? "")],
       ["moa", safeJson(this.moaConfig ?? null) === safeJson(config.moa ?? null)],
+      ["cliDelegation", safeJson(this.cliDelegationBackends) === safeJson(config.cliDelegation ?? [])],
       // Turning computer use on or off changes the tool list, so the runtime
       // is retired rather than left advertising a stale set.
       ["computerUseEnabled", this.computerUseEnabled === (config.computerUseEnabled === true)],
@@ -4652,6 +4677,9 @@ Do not invent objections or turn speculative risks into blockers. Stop when the 
     ];
     // Job controls are available without subagents. Contract modes retain
     // declarations for history but reject execution before these handlers.
+    const cliDelegationTools: AgentTool[] = this.cliDelegationBackends.length
+      ? [this.buildCliDelegationTool()]
+      : [];
     const subagentTools = [
       ...(this.subagents.length ? [this.buildSubagentTool()] : []),
       ...buildJobTools({
@@ -4686,6 +4714,7 @@ Do not invent objections or turn speculative risks into blockers. Stop when the 
       }),
     ];
     for (const tool of subagentTools) this.builtinTools.add(tool);
+    for (const tool of cliDelegationTools) this.builtinTools.add(tool);
     const contextTools = this.compactionEnabled
       ? [this.buildContextCompactionTool()]
       : [];
@@ -4700,6 +4729,7 @@ Do not invent objections or turn speculative risks into blockers. Stop when the 
       ...skillTools,
       ...modeTools,
       ...subagentTools,
+      ...cliDelegationTools,
       ...contextTools,
       ...extensionTools,
     ];
@@ -5433,6 +5463,115 @@ Do not invent objections or turn speculative risks into blockers. Stop when the 
    * the system prompt, because the two change together: a project adding an
    * agent file changes the tool, and nothing else about the prompt.
    */
+  private buildCliDelegationTool(): AgentTool {
+    const backends = this.cliDelegationBackends;
+    const catalog = backends
+      .map((backend) => {
+        const model = backend.modelId ? `; default model ${backend.modelId}` : "";
+        const effort = backend.thinkingLevel ? `; default effort ${backend.thinkingLevel}` : "";
+        return `- ${backend.id} (${backend.displayName}${model}${effort})`;
+      })
+      .join("\n");
+    const ids = backends.map((backend) => backend.id).join(", ");
+    return {
+      name: CLI_DELEGATION_TOOL_NAME,
+      label: "Delegate CLI",
+      description: `Delegate one self-contained task to an external CLI agent that runs in the session workspace with its own tools. It works synchronously and returns the CLI's final report; prefer doing the work yourself unless an external CLI is specifically useful.\n\nAvailable backends:\n${catalog}`,
+      parameters: Type.Object({
+        backend: Type.String({ description: `CLI backend id: ${ids}.` }),
+        task: Type.String({ description: "Complete self-contained task instructions for the CLI." }),
+        model: Type.Optional(Type.String({ description: "Optional model id override." })),
+        thinkingLevel: Type.Optional(
+          Type.String({ description: "Optional reasoning effort override (off|low|medium|high|xhigh|max)." }),
+        ),
+      }),
+      execute: async (_toolCallId, params, signal) => {
+        const raw = isRecord(params) ? params : {};
+        const backendId = typeof raw.backend === "string" ? raw.backend.trim() : "";
+        const backend = backends.find((item) => item.id === backendId);
+        if (!backend) {
+          return {
+            content: [{ type: "text", text: `Unknown CLI backend "${backendId}". Available: ${ids}.` }],
+            details: { ok: false, error: "unknown_backend" },
+          };
+        }
+        const task = typeof raw.task === "string" ? raw.task.trim() : "";
+        if (!task) {
+          return {
+            content: [{ type: "text", text: "DelegateCli requires a non-empty task." }],
+            details: { ok: false, error: "empty_task" },
+          };
+        }
+        const allowedModels = backend.allowedModels ?? [];
+        const allowedLevels = backend.allowedThinkingLevels ?? [];
+        const modelId =
+          typeof raw.model === "string" && raw.model.trim() ? raw.model.trim() : backend.modelId;
+        const rawLevelInput =
+          typeof raw.thinkingLevel === "string" && raw.thinkingLevel.trim()
+            ? raw.thinkingLevel.trim()
+            : undefined;
+        if (rawLevelInput && !(THINKING_LEVELS as readonly string[]).includes(rawLevelInput)) {
+          return {
+            content: [
+              {
+                type: "text",
+                text: `Unknown thinking level "${rawLevelInput}". Use one of: ${THINKING_LEVELS.join(", ")}.`,
+              },
+            ],
+            details: { ok: false, error: "invalid_thinking_level" },
+          };
+        }
+        const thinkingLevel =
+          (rawLevelInput as ThinkingLevel | undefined) ?? backend.thinkingLevel;
+        const scopeError = cliDelegationScopeError(
+          { allowedModels, allowedThinkingLevels: allowedLevels },
+          {
+            ...(modelId ? { modelId } : {}),
+            ...(thinkingLevel ? { thinkingLevel } : {}),
+          },
+        );
+        if (scopeError) {
+          const messages: Record<typeof scopeError, string> = {
+            model_required: `CLI backend ${backend.id} requires an allowed model (allowed: ${allowedModels.join(", ")}).`,
+            model_not_allowed: `Model "${modelId}" is outside the allowed model scope for backend ${backend.id} (allowed: ${allowedModels.join(", ")}).`,
+            thinking_level_required: `CLI backend ${backend.id} requires an allowed thinking level (allowed: ${allowedLevels.join(", ")}).`,
+            thinking_level_not_allowed: `Thinking level "${thinkingLevel}" is outside the allowed scope for backend ${backend.id} (allowed: ${allowedLevels.join(", ")}).`,
+          };
+          return {
+            content: [{ type: "text", text: messages[scopeError] }],
+            details: { ok: false, error: scopeError },
+          };
+        }
+        const result = await runCliDelegation({
+          backendId: backend.id as CliBackendId,
+          task,
+          cwd: this.extensionCwd(),
+          ...(modelId ? { modelId } : {}),
+          ...(thinkingLevel ? { thinkingLevel } : {}),
+          ...(backend.binaryPath ? { binaryPath: backend.binaryPath } : {}),
+          ...(signal ? { signal } : {}),
+        });
+        return {
+          content: [
+            {
+              type: "text",
+              text: result.ok
+                ? result.output || "(CLI finished with an empty report)"
+                : `CLI delegation failed: ${result.error ?? "unknown error"}`,
+            },
+          ],
+          details: {
+            backend: backend.id,
+            ok: result.ok,
+            durationMs: result.durationMs,
+            ...(result.usage ? { usage: result.usage } : {}),
+            ...(result.exitCode !== undefined ? { exitCode: result.exitCode } : {}),
+          },
+        };
+      },
+    };
+  }
+
   private buildSubagentTool(): AgentTool {
     const names = this.subagents.map((definition) => definition.name);
     const catalog = this.subagents

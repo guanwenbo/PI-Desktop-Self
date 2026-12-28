@@ -1,0 +1,214 @@
+import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { ANTIGRAVITY_CLI_API_STYLE, ANTIGRAVITY_CLI_VENDOR } from "@pi-desktop/shared";
+import {
+  completeWithAntigravityCli,
+  delegateWithAntigravityCli,
+  isAntigravityCliProvider,
+  resolveAntigravityCliBinary,
+} from "./antigravity-cli.js";
+import { runCliDelegation } from "./cli-delegation.js";
+import { callMoaReference } from "./consult-runtime.js";
+
+let dir = "";
+let fakeBinary = "";
+
+beforeAll(() => {
+  dir = mkdtempSync(join(tmpdir(), "pi-agy-test-"));
+  fakeBinary = join(dir, "agy");
+  // Mimics `agy --print ... --output-format json`: prints JSON whose response
+  // echoes the received arguments so tests can assert the invocation.
+  writeFileSync(
+    fakeBinary,
+    `#!${process.execPath}
+const argv = process.argv.slice(2);
+if (argv.some((arg) => arg.includes("SLOW"))) {
+  setTimeout(() => process.exit(0), 60000);
+} else {
+  const status = argv.includes("FAIL") ? "ERROR" : "SUCCESS";
+  console.log(JSON.stringify({
+    status,
+    response: status === "SUCCESS" ? "PONG " + argv.join(" ") : "",
+    error: status === "SUCCESS" ? undefined : "model conflict",
+    usage: { input_tokens: 10, output_tokens: 5, thinking_tokens: 2, cache_read_tokens: 3, total_tokens: 20 },
+  }));
+}
+`,
+  );
+  chmodSync(fakeBinary, 0o755);
+});
+
+afterAll(() => {
+  if (dir) rmSync(dir, { recursive: true, force: true });
+});
+
+describe("completeWithAntigravityCli", () => {
+  it("invokes the CLI with model/effort and sandbox settings, mapping usage", async () => {
+    const result = await completeWithAntigravityCli({
+      modelId: "claude-opus-5-5",
+      cliBinaryPath: fakeBinary,
+      systemPrompt: "system prompt",
+      prompt: "user prompt",
+      thinkingLevel: "high",
+    });
+    expect(result.text).toContain("--model claude-opus-5-5 --effort high");
+    expect(result.text).toContain("--print");
+    expect(result.text).toContain("--no-server");
+    expect(result.text).toContain("system prompt");
+    expect(result.usage).toEqual({
+      inputTokens: 10,
+      outputTokens: 5,
+      reasoningTokens: 2,
+      cacheReadTokens: 3,
+      totalTokens: 20,
+    });
+  });
+
+  it("rejects with AbortError when the signal is already aborted", async () => {
+    const controller = new AbortController();
+    controller.abort();
+    await expect(
+      completeWithAntigravityCli({
+        modelId: "claude-opus-5-5",
+        cliBinaryPath: fakeBinary,
+        systemPrompt: "",
+        prompt: "hi",
+        thinkingLevel: "off",
+        signal: controller.signal,
+      }),
+    ).rejects.toMatchObject({ name: "AbortError" });
+  });
+
+  it("throws when the CLI reports an error status", async () => {
+    await expect(
+      completeWithAntigravityCli({
+        modelId: "claude-opus-5-5-high",
+        cliBinaryPath: fakeBinary,
+        systemPrompt: "",
+        prompt: "FAIL",
+        thinkingLevel: "high",
+      }),
+    ).rejects.toThrow("Antigravity CLI failed: model conflict");
+  });
+
+  it("detects the CLI provider by apiStyle or vendorKey", () => {
+    expect(isAntigravityCliProvider({ apiStyle: ANTIGRAVITY_CLI_API_STYLE })).toBe(true);
+    expect(isAntigravityCliProvider({ vendorKey: ANTIGRAVITY_CLI_VENDOR })).toBe(true);
+    expect(isAntigravityCliProvider({ apiStyle: "anthropic_messages" })).toBe(false);
+  });
+
+  it("prefers an explicit binary path that exists", () => {
+    expect(resolveAntigravityCliBinary(fakeBinary)).toBe(fakeBinary);
+  });
+});
+
+describe("MoA reference call through the CLI provider", () => {
+  it("uses the CLI transport instead of pi-ai when apiStyle is antigravity_cli", async () => {
+    const outcome = await callMoaReference(
+      {
+        provider: {
+          id: "antigravity-cli",
+          name: "Antigravity CLI",
+          vendorKey: ANTIGRAVITY_CLI_VENDOR,
+          modelId: "gemini-4-neon",
+          apiKey: "",
+          authKind: "none",
+          apiStyle: ANTIGRAVITY_CLI_API_STYLE,
+          supportsReasoning: true,
+          supportedThinkingLevels: ["off", "low", "medium", "high", "xhigh"],
+          cliBinaryPath: fakeBinary,
+        },
+        thinkingLevel: "high",
+      },
+      { systemPrompt: "be brief", prompt: "say hi" },
+      { limits: { transientMaxAttempts: 1 } },
+    );
+    expect(outcome.status).toBe("ok");
+    expect(outcome.text).toContain("--model gemini-4-neon --effort high");
+    expect(outcome.usage?.inputTokens).toBe(10);
+  });
+});
+
+describe("Antigravity CLI delegation", () => {
+  it("runs in the workspace with tools enabled (no deny-all settings) and returns output/usage", async () => {
+    const result = await delegateWithAntigravityCli({
+      task: "Fix the bug in app.ts",
+      cwd: dir,
+      modelId: "claude-opus-5-5",
+      thinkingLevel: "low",
+      binaryPath: fakeBinary,
+    });
+    expect(result.ok).toBe(true);
+    expect(result.output).toContain("--print Fix the bug in app.ts");
+    expect(result.output).toContain("--model claude-opus-5-5 --effort low");
+    expect(result.output).not.toContain("--settings");
+    expect(result.usage).toEqual({
+      inputTokens: 10,
+      outputTokens: 5,
+      thinkingTokens: 2,
+      cacheReadTokens: 3,
+      totalTokens: 20,
+    });
+  });
+
+  it("reports failure status as ok:false with the CLI error", async () => {
+    const result = await delegateWithAntigravityCli({
+      task: "FAIL",
+      cwd: dir,
+      binaryPath: fakeBinary,
+    });
+    expect(result.ok).toBe(false);
+    expect(result.error).toBe("model conflict");
+  });
+
+  it("rejects an unknown backend through the delegation registry", async () => {
+    const result = await runCliDelegation({
+      backendId: "nope" as never,
+      task: "hi",
+      cwd: dir,
+      binaryPath: fakeBinary,
+    });
+    expect(result.ok).toBe(false);
+    expect(result.error).toContain("unknown CLI backend");
+  });
+
+  it("kills the child on timeout and reports the timeout", async () => {
+    const started = Date.now();
+    const result = await delegateWithAntigravityCli({
+      task: "SLOW",
+      cwd: dir,
+      binaryPath: fakeBinary,
+      timeoutMs: 150,
+    });
+    expect(result.ok).toBe(false);
+    expect(result.error).toContain("timed out");
+    expect(Date.now() - started).toBeLessThan(3000);
+  });
+
+  it("kills the child when the abort signal fires mid-run", async () => {
+    const controller = new AbortController();
+    const pending = delegateWithAntigravityCli({
+      task: "SLOW",
+      cwd: dir,
+      binaryPath: fakeBinary,
+      signal: controller.signal,
+    });
+    setTimeout(() => controller.abort(), 100);
+    const result = await pending;
+    expect(result.ok).toBe(false);
+    expect(result.error).toContain("aborted");
+  });
+
+  it("dispatches the registered Antigravity adapter", async () => {
+    const result = await runCliDelegation({
+      backendId: "antigravity-cli",
+      task: "Reply PONG",
+      cwd: dir,
+      binaryPath: fakeBinary,
+    });
+    expect(result.ok).toBe(true);
+    expect(result.output).toContain("--print Reply PONG");
+  });
+});

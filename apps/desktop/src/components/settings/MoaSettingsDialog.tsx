@@ -12,7 +12,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { MoaConfig, MoaModelGroup } from "@pi-desktop/shared";
+import type { MoaConfig, MoaModelGroup, ThinkingLevel } from "@pi-desktop/shared";
 import { api } from "../../lib/api";
 import { Button, OverlayBackdrop, portalOverlay } from "../ui";
 import { MoaSettingsDialogView } from "./MoaSettingsDialogView";
@@ -35,6 +35,12 @@ export type MoaSettingsDialogProps = {
   open: boolean;
   modelOptions: ReadonlyArray<{ id: string; label: string }>;
   thinkingLevelsFor: ThinkingLevelsFor;
+  /** Prefill for a newly added reference route. */
+  defaultRoute?: {
+    providerId: string;
+    modelId: string;
+    thinkingLevel?: ThinkingLevel;
+  };
   /** A legacy `settings.strategyReference` still exists for migration input. */
   hasLegacyStrategyReference: boolean;
   onClose: () => void;
@@ -68,6 +74,7 @@ export function MoaSettingsDialog({
   open,
   modelOptions,
   thinkingLevelsFor,
+  defaultRoute,
   onClose,
   onSaved,
 }: MoaSettingsDialogProps) {
@@ -330,6 +337,7 @@ export function MoaSettingsDialog({
       selectedGroupId={selectedGroupId}
       modelOptions={modelOptions}
       thinkingLevelsFor={thinkingLevelsFor}
+      {...(defaultRoute ? { defaultRoute } : {})}
       errorKey={errorKey}
       conflict={conflict}
       saving={saving}

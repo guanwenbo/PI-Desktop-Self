@@ -36,6 +36,10 @@ import type {
   PendingInteractiveRequests,
   AgentInstructionFile,
   AppSettings,
+  CliBackendStatus,
+  CliDelegationRunInput,
+  CliDelegationRunResult,
+  CliDelegationSettings,
   StartupAnimationDescriptor,
   StartupAnimationStatus,
   JevKeyCheckResult,
@@ -971,6 +975,12 @@ export const api = {
     invoke<void>(IPC.invoke.storageRemoveBackup, input),
   setSettings: (settings: AppSettings) =>
     invoke(IPC.invoke.settingsSet, validateSettingsWrite(settings)),
+  cliBackendsStatus: () =>
+    invoke<{ backends: CliBackendStatus[] }>(IPC.invoke.cliBackendsStatus),
+  cliBackendsSave: (settings: CliDelegationSettings) =>
+    invoke<{ backends: CliBackendStatus[] }>(IPC.invoke.cliBackendsSave, settings),
+  cliDelegationRun: (input: CliDelegationRunInput) =>
+    invoke<CliDelegationRunResult>(IPC.invoke.cliDelegationRun, input),
   /** MoA config, experience and policy RPCs (design 6.3). */
   moa: {
     getConfig: () => invoke<MoaConfigGetResult>(IPC.invoke.moaConfigGet),

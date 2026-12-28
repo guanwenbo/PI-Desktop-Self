@@ -1,0 +1,461 @@
+/**
+ * One-shot Antigravity CLI (`agy`) model calls for MoA reference/decision
+ * routes.
+ *
+ * `agy` is a full agent harness, so this transport is intentionally narrow:
+ *
+ *  - `--print` + `--output-format json` (single final answer plus usage),
+ *  - every tool action denied through a per-run `--settings` document, so the
+ *    reference model cannot read, write, or execute anything,
+ *  - an isolated empty temp directory as cwd, removed afterwards,
+ *  - the child is killed when the caller's AbortSignal fires.
+ *
+ * `--model` takes the base model id and effort is passed via `--effort`; an id
+ * that already carries an effort suffix is passed through unchanged (the CLI
+ * rejects a conflicting `--effort`).
+ */
+import { spawn } from "node:child_process";
+import { existsSync } from "node:fs";
+import { mkdtemp, rm } from "node:fs/promises";
+import { homedir, tmpdir } from "node:os";
+import { delimiter, join } from "node:path";
+import {
+  ANTIGRAVITY_CLI_API_STYLE,
+  ANTIGRAVITY_CLI_VENDOR,
+  antigravityCliModelArgs,
+  type CliDelegationRunResult,
+  type MessageUsage,
+  type ThinkingLevel,
+} from "@pi-desktop/shared";
+
+/** Per-run settings: deny every tool/action the CLI exposes. */
+export const ANTIGRAVITY_CLI_SANDBOX_SETTINGS = JSON.stringify({
+  permissions: {
+    deny: [
+      "read_file(*)",
+      "write_file(*)",
+      "command(*)",
+      "mcp(*)",
+      "read_url(*)",
+      "execute_url(*)",
+      "download_url(*)",
+    ],
+  },
+  disableSlashCommands: true,
+});
+
+const CLI_CANDIDATES = ["~/.local/bin/agy", "/opt/homebrew/bin/agy", "/usr/local/bin/agy", "/usr/bin/agy"];
+
+function expandHome(path: string): string {
+  return path.startsWith("~/") ? join(homedir(), path.slice(2)) : path;
+}
+
+/** Resolve the `agy` binary: explicit setting, env override, known paths, PATH. */
+export function resolveAntigravityCliBinary(configured?: string): string | undefined {
+  const explicit = configured?.trim();
+  if (explicit) {
+    const expanded = expandHome(explicit);
+    if (existsSync(expanded)) return expanded;
+  }
+  const env = process.env["PI_ANTIGRAVITY_CLI_BINARY"]?.trim();
+  if (env && existsSync(env)) return env;
+  for (const candidate of CLI_CANDIDATES) {
+    const expanded = expandHome(candidate);
+    if (existsSync(expanded)) return expanded;
+  }
+  const binaryNames =
+    process.platform === "win32" ? ["agy.exe", "agy.cmd", "agy.bat", "agy"] : ["agy"];
+  const pathEnv = process.env["PATH"] ?? "";
+  for (const dir of pathEnv.split(delimiter)) {
+    if (!dir) continue;
+    for (const name of binaryNames) {
+      const candidate = join(dir, name);
+      if (existsSync(candidate)) return candidate;
+    }
+  }
+  return undefined;
+}
+
+/** True when a resolved provider binding is the Antigravity CLI one-shot source. */
+export function isAntigravityCliProvider(provider: {
+  vendorKey?: string;
+  apiStyle?: string;
+}): boolean {
+  return (
+    provider.apiStyle === ANTIGRAVITY_CLI_API_STYLE ||
+    provider.vendorKey === ANTIGRAVITY_CLI_VENDOR
+  );
+}
+
+type CliJsonResult = {
+  status?: string;
+  response?: string;
+  error?: string;
+  structured_output?: unknown;
+  usage?: {
+    input_tokens?: number;
+    output_tokens?: number;
+    thinking_tokens?: number;
+    cache_read_tokens?: number;
+    total_tokens?: number;
+  };
+};
+
+function parseCliJsonResult(stdout: string): CliJsonResult {
+  const trimmed = stdout.trim();
+  if (!trimmed) throw new Error("Antigravity CLI returned no output");
+  try {
+    return JSON.parse(trimmed) as CliJsonResult;
+  } catch {
+    // Tolerate leading/trailing log lines: locate the last JSON object line.
+    const lines = trimmed.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+    for (let index = lines.length - 1; index >= 0; index -= 1) {
+      const line = lines[index];
+      if (!line.startsWith("{")) continue;
+      try {
+        return JSON.parse(line) as CliJsonResult;
+      } catch {
+        // keep scanning
+      }
+    }
+  }
+  throw new Error("Antigravity CLI returned invalid JSON");
+}
+
+function usageFromCli(payload: CliJsonResult): MessageUsage | undefined {
+  const raw = payload.usage;
+  if (!raw) return undefined;
+  const inputTokens = Number(raw.input_tokens) || 0;
+  const outputTokens = Number(raw.output_tokens) || 0;
+  const reasoningTokens = Number(raw.thinking_tokens) || 0;
+  const cacheReadTokens = Number(raw.cache_read_tokens) || 0;
+  const totalTokens =
+    Number(raw.total_tokens) || inputTokens + outputTokens + reasoningTokens + cacheReadTokens;
+  return {
+    inputTokens,
+    outputTokens,
+    ...(cacheReadTokens > 0 ? { cacheReadTokens } : {}),
+    ...(reasoningTokens > 0 ? { reasoningTokens } : {}),
+    totalTokens,
+  };
+}
+
+export type AntigravityCliCompletionInput = {
+  modelId: string;
+  cliBinaryPath?: string;
+  systemPrompt: string;
+  prompt: string;
+  thinkingLevel: ThinkingLevel;
+  signal?: AbortSignal;
+};
+
+export type AntigravityCliCompletionResult = {
+  text: string;
+  usage?: MessageUsage;
+};
+
+/**
+ * Run one `agy --print` completion. Throws a normal Error on failure; an
+ * aborted signal rejects with an `AbortError`.
+ */
+export async function completeWithAntigravityCli(
+  input: AntigravityCliCompletionInput,
+): Promise<AntigravityCliCompletionResult> {
+  const binary = resolveAntigravityCliBinary(input.cliBinaryPath);
+  if (!binary) {
+    throw new Error(
+      "Antigravity CLI binary not found; install the Antigravity CLI (agy) or configure its path",
+    );
+  }
+  if (input.signal?.aborted) {
+    const error = new Error("Antigravity CLI call aborted");
+    error.name = "AbortError";
+    throw error;
+  }
+  const combinedPrompt = input.systemPrompt.trim()
+    ? `${input.systemPrompt.trim()}\n\n${input.prompt}`
+    : input.prompt;
+  const args = [
+    "--print",
+    combinedPrompt,
+    "--output-format",
+    "json",
+    "--no-server",
+    "--disable-slash-commands",
+    "--settings",
+    ANTIGRAVITY_CLI_SANDBOX_SETTINGS,
+    ...antigravityCliModelArgs(input.modelId, input.thinkingLevel),
+  ];
+  const cwd = await mkdtemp(join(tmpdir(), "pi-antigravity-cli-"));
+  try {
+    if (input.signal?.aborted) {
+      const error = new Error("Antigravity CLI call aborted");
+      error.name = "AbortError";
+      throw error;
+    }
+    const stdout = await new Promise<string>((resolve, reject) => {
+      const child = spawn(binary, args, {
+        cwd,
+        env: { ...process.env, AGY_CLI_GRAPHICS: "off" },
+        stdio: ["ignore", "pipe", "pipe"],
+      });
+      let out = "";
+      let err = "";
+      let settled = false;
+      const MAX_BUFFER = 4 * 1024 * 1024;
+      const finish = (error: Error | null, value?: string) => {
+        if (settled) return;
+        settled = true;
+        input.signal?.removeEventListener("abort", onAbort);
+        if (error) reject(error);
+        else resolve(value ?? "");
+      };
+      const killChild = () => {
+        if (child.exitCode !== null || child.killed) return;
+        child.kill("SIGTERM");
+        const timer = setTimeout(() => {
+          try {
+            child.kill("SIGKILL");
+          } catch {
+            // process already gone
+          }
+        }, 2000);
+        timer.unref?.();
+      };
+      const onAbort = () => {
+        killChild();
+        const error = new Error("Antigravity CLI call aborted");
+        error.name = "AbortError";
+        finish(error);
+      };
+      input.signal?.addEventListener("abort", onAbort, { once: true });
+      child.stdout?.on("data", (chunk: Buffer) => {
+        out += chunk.toString("utf8");
+        if (out.length > MAX_BUFFER) {
+          killChild();
+          finish(new Error("Antigravity CLI output exceeded the size limit"));
+        }
+      });
+      child.stderr?.on("data", (chunk: Buffer) => {
+        err += chunk.toString("utf8");
+        if (err.length > 64 * 1024) err = err.slice(-64 * 1024);
+      });
+      child.on("error", (error) => finish(error));
+      child.on("close", (code) => {
+        if (settled) return;
+        if (code !== 0) {
+          finish(
+            new Error(
+              `Antigravity CLI exited with code ${code}${err.trim() ? `: ${err.trim().slice(0, 500)}` : ""}`,
+            ),
+          );
+          return;
+        }
+        finish(null, out);
+      });
+    });
+    let payload: CliJsonResult;
+    try {
+      payload = parseCliJsonResult(stdout);
+    } catch (error) {
+      throw new Error(
+        `Antigravity CLI returned unreadable output: ${(error as Error).message}`,
+      );
+    }
+    if (payload.status && payload.status.toUpperCase() !== "SUCCESS") {
+      throw new Error(
+        payload.error?.trim()
+          ? `Antigravity CLI failed: ${payload.error.trim().slice(0, 500)}`
+          : `Antigravity CLI failed with status ${payload.status}`,
+      );
+    }
+    const text =
+      typeof payload.response === "string"
+        ? payload.response
+        : payload.structured_output !== undefined
+          ? JSON.stringify(payload.structured_output)
+          : "";
+    const usage = usageFromCli(payload);
+    return { text, ...(usage ? { usage } : {}) };
+  } finally {
+    await rm(cwd, { recursive: true, force: true }).catch(() => undefined);
+  }
+}
+
+const DEFAULT_DELEGATION_TIMEOUT_MS = 30 * 60 * 1000;
+
+function runProcess(
+  binary: string,
+  args: string[],
+  options: { cwd: string; signal?: AbortSignal; timeoutMs: number },
+): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const child = spawn(binary, args, {
+      cwd: options.cwd,
+      env: { ...process.env, AGY_CLI_GRAPHICS: "off" },
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    let out = "";
+    let err = "";
+    let settled = false;
+    let timedOut = false;
+    const MAX_BUFFER = 8 * 1024 * 1024;
+    const finish = (error: Error | null, value?: string) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timeoutTimer);
+      options.signal?.removeEventListener("abort", onAbort);
+      if (error) reject(error);
+      else resolve(value ?? "");
+    };
+    const killChild = () => {
+      if (child.exitCode !== null || child.killed) return;
+      child.kill("SIGTERM");
+      const timer = setTimeout(() => {
+        try {
+          child.kill("SIGKILL");
+        } catch {
+          // process already gone
+        }
+      }, 2000);
+      timer.unref?.();
+    };
+    const onAbort = () => {
+      killChild();
+      const error = new Error("CLI delegation aborted");
+      error.name = "AbortError";
+      finish(error);
+    };
+    const timeoutTimer = setTimeout(() => {
+      timedOut = true;
+      killChild();
+      finish(new Error(`CLI delegation timed out after ${options.timeoutMs}ms`));
+    }, options.timeoutMs);
+    timeoutTimer.unref?.();
+    options.signal?.addEventListener("abort", onAbort, { once: true });
+    child.stdout?.on("data", (chunk: Buffer) => {
+      out += chunk.toString("utf8");
+      if (out.length > MAX_BUFFER) {
+        killChild();
+        finish(new Error("CLI delegation output exceeded the size limit"));
+      }
+    });
+    child.stderr?.on("data", (chunk: Buffer) => {
+      err += chunk.toString("utf8");
+      if (err.length > 64 * 1024) err = err.slice(-64 * 1024);
+    });
+    child.on("error", (error) => finish(error));
+    child.on("close", (code) => {
+      if (settled) return;
+      if (timedOut) return;
+      if (code !== 0) {
+        finish(
+          new Error(
+            `Antigravity CLI exited with code ${code}${err.trim() ? `: ${err.trim().slice(0, 500)}` : ""}`,
+          ),
+        );
+        return;
+      }
+      finish(null, out);
+    });
+  });
+}
+
+export type AntigravityCliDelegationInput = {
+  task: string;
+  cwd: string;
+  modelId?: string;
+  thinkingLevel?: ThinkingLevel;
+  binaryPath?: string;
+  signal?: AbortSignal;
+  timeoutMs?: number;
+};
+
+/**
+ * Delegate one task to Antigravity CLI as a black-box worker: tools stay
+ * enabled (the CLI's own permission preset governs them), cwd is the caller's
+ * workspace, and the shell is killed on abort or timeout.
+ */
+export async function delegateWithAntigravityCli(
+  input: AntigravityCliDelegationInput,
+): Promise<CliDelegationRunResult> {
+  const started = Date.now();
+  const binary = resolveAntigravityCliBinary(input.binaryPath);
+  if (!binary) {
+    return {
+      ok: false,
+      output: "",
+      error: "Antigravity CLI binary not found; install it or configure its path",
+      durationMs: Date.now() - started,
+    };
+  }
+  if (!input.task.trim()) {
+    return { ok: false, output: "", error: "task is empty", durationMs: 0 };
+  }
+  if (input.signal?.aborted) {
+    return { ok: false, output: "", error: "aborted", durationMs: Date.now() - started };
+  }
+  const args = [
+    "--print",
+    input.task,
+    "--output-format",
+    "json",
+    "--no-server",
+    "--disable-slash-commands",
+    ...(input.modelId?.trim()
+      ? antigravityCliModelArgs(input.modelId.trim(), input.thinkingLevel)
+      : []),
+  ];
+  const timeoutMs =
+    input.timeoutMs && input.timeoutMs > 0 ? input.timeoutMs : DEFAULT_DELEGATION_TIMEOUT_MS;
+  try {
+    const stdout = await runProcess(binary, args, {
+      cwd: input.cwd,
+      ...(input.signal ? { signal: input.signal } : {}),
+      timeoutMs,
+    });
+    const payload = parseCliJsonResult(stdout);
+    if (payload.status && payload.status.toUpperCase() !== "SUCCESS") {
+      return {
+        ok: false,
+        output: "",
+        error: payload.error?.trim() || `Antigravity CLI failed with status ${payload.status}`,
+        durationMs: Date.now() - started,
+      };
+    }
+    const output =
+      typeof payload.response === "string"
+        ? payload.response
+        : payload.structured_output !== undefined
+          ? JSON.stringify(payload.structured_output)
+          : "";
+    const usage = usageFromCli(payload);
+    return {
+      ok: true,
+      output: output.trim(),
+      ...(usage
+        ? {
+            usage: {
+              inputTokens: usage.inputTokens,
+              outputTokens: usage.outputTokens,
+              ...(usage.reasoningTokens !== undefined
+                ? { thinkingTokens: usage.reasoningTokens }
+                : {}),
+              ...(usage.cacheReadTokens !== undefined
+                ? { cacheReadTokens: usage.cacheReadTokens }
+                : {}),
+              totalTokens: usage.totalTokens,
+            },
+          }
+        : {}),
+      durationMs: Date.now() - started,
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      output: "",
+      error: error instanceof Error ? error.message : String(error),
+      durationMs: Date.now() - started,
+    };
+  }
+}

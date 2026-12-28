@@ -22,15 +22,50 @@ import {
   type RuntimeMoaConfig,
   type RuntimeProviderConfig,
 } from "@pi-desktop/agent-runtime";
-import type {
-  MoaConfig,
-  MoaDecisionModel,
-  MoaModelGroup,
-  MoaRoute,
-  ThinkingLevel,
+import {
+  ANTIGRAVITY_CLI_API_STYLE,
+  ANTIGRAVITY_CLI_PROVIDER_ID,
+  ANTIGRAVITY_CLI_VENDOR,
+  isCliModelAllowed,
+  THINKING_LEVELS,
+  type AntigravityCliSettings,
+  type MoaConfig,
+  type MoaDecisionModel,
+  type MoaModelGroup,
+  type MoaRoute,
+  type ThinkingLevel,
 } from "@pi-desktop/shared";
 
 import type { HostProviderRecord } from "./launch-resolver.js";
+
+function antigravityCliProviderConfig(
+  settings: unknown,
+  modelId: string,
+): RuntimeProviderConfig | undefined {
+  if (!settings || typeof settings !== "object" || Array.isArray(settings)) return undefined;
+  const cli = settings as AntigravityCliSettings;
+  if (cli.enabled !== true) return undefined;
+  if (!isCliModelAllowed(cli, modelId)) return undefined;
+  const scopedLevels = THINKING_LEVELS.filter((level) =>
+    Array.isArray(cli.allowedThinkingLevels) && cli.allowedThinkingLevels.length > 0
+      ? cli.allowedThinkingLevels.includes(level)
+      : true,
+  );
+  return {
+    id: ANTIGRAVITY_CLI_PROVIDER_ID,
+    name: "Antigravity CLI",
+    vendorKey: ANTIGRAVITY_CLI_VENDOR,
+    modelId,
+    apiKey: "",
+    authKind: "none",
+    apiStyle: ANTIGRAVITY_CLI_API_STYLE,
+    supportsReasoning: true,
+    supportedThinkingLevels: scopedLevels.length > 0 ? [...scopedLevels] : ["off"],
+    ...(typeof cli.binaryPath === "string" && cli.binaryPath.trim()
+      ? { cliBinaryPath: cli.binaryPath.trim() }
+      : {}),
+  };
+}
 
 export type MoaLaunchLog = (
   level: "info" | "warn",
@@ -110,6 +145,17 @@ async function resolveTargetProvider(
     modelId: target.modelId,
     role: target.role,
   };
+  if (target.providerId === ANTIGRAVITY_CLI_PROVIDER_ID) {
+    const cliConfig = antigravityCliProviderConfig(
+      (((input.settings.cliDelegation as { backends?: Record<string, unknown> } | undefined)?.backends ?? {})["antigravity-cli"]),
+      target.modelId,
+    );
+    if (!cliConfig) {
+      log("warn", "moa route uses Antigravity CLI but it is disabled", base);
+      return undefined;
+    }
+    return cliConfig;
+  }
   const row = providers.find(
     (item) => item.id === target.providerId && item.enabled !== false,
   );
@@ -158,7 +204,20 @@ export async function resolveHeadlessMoaLaunch(
   );
   if (!moaConfig) return undefined;
 
+  const cliBackendSettings = (
+    (settings.cliDelegation as { backends?: Record<string, unknown> } | undefined)?.backends ??
+    {}
+  )["antigravity-cli"];
   const capabilityFor = (route: { providerId: string; modelId: string }) => {
+    if (route.providerId === ANTIGRAVITY_CLI_PROVIDER_ID) {
+      const cliConfig = antigravityCliProviderConfig(cliBackendSettings, route.modelId);
+      return cliConfig
+        ? {
+            supportsReasoning: cliConfig.supportsReasoning === true,
+            supportedThinkingLevels: cliConfig.supportedThinkingLevels ?? ["off"],
+          }
+        : undefined;
+    }
     const row = providers.find(
       (item) => item.id === route.providerId && item.enabled !== false,
     );
@@ -216,6 +275,13 @@ export async function resolveHeadlessMoaLaunch(
     ...resolvedGroup.references.map((route) => ({ route, role: "reference" as const })),
   ];
   for (const { route, role } of orderedRoutes) {
+    if (role === "primary" && route.providerId === ANTIGRAVITY_CLI_PROVIDER_ID) {
+      log("warn", "moa primary route cannot be Antigravity CLI; MoA is disabled for this session", {
+        sessionId,
+        routeId: route.id,
+      });
+      return undefined;
+    }
     const binding = await resolveTargetProvider(input, {
       providerId: route.providerId,
       modelId: route.modelId,

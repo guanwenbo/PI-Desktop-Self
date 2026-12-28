@@ -20,6 +20,11 @@ import {
   modelConfigFromModelsDev,
   type ModelsDevCatalog,
 } from "../models-dev-catalog";
+import { normalizeCliDelegationSettings, probeCliBackends } from "../antigravity-cli";
+import { statSync } from "node:fs";
+import { isAbsolute } from "node:path";
+import { runCliDelegation } from "@pi-desktop/agent-runtime";
+import { cliDelegationScopeError, THINKING_LEVELS, type ThinkingLevel } from "@pi-desktop/shared";
 import type { HostProcess } from "../host-process";
 import type { Logger } from "../logger";
 import type { IpcRegistrar } from "./types";
@@ -333,6 +338,80 @@ export function registerProviderIpc({
     }
     await vendorOAuth.deleteAccount(providerId);
     return { ok: true };
+  });
+  handle(IPC.invoke.cliBackendsStatus, async () => {
+    if (!host) throw new Error("host unavailable");
+    const settings = await host.call<{ cliDelegation?: unknown }>("settings.get");
+    return { backends: await probeCliBackends(settings?.cliDelegation) };
+  });
+  handle(IPC.invoke.cliBackendsSave, async (input: unknown) => {
+    if (!host) throw new Error("host unavailable");
+    const cliDelegation = normalizeCliDelegationSettings(input);
+    await host.call("settings.set", { cliDelegation });
+    return { backends: await probeCliBackends(cliDelegation) };
+  });
+  handle(IPC.invoke.cliDelegationRun, async (input: unknown) => {
+    if (!host) throw new Error("host unavailable");
+    const spec = (input && typeof input === "object" ? input : {}) as Record<string, unknown>;
+    const backendId = typeof spec.backendId === "string" ? spec.backendId : "";
+    const task = typeof spec.task === "string" ? spec.task.trim() : "";
+    const cwd = typeof spec.cwd === "string" ? spec.cwd.trim() : "";
+    if (!backendId) throw new Error("backendId required");
+    if (!task) throw new Error("task required");
+    if (task.length > 60000) throw new Error("task is too long");
+    if (!cwd || !isAbsolute(cwd)) throw new Error("cwd must be an absolute path");
+    try {
+      if (!statSync(cwd).isDirectory()) throw new Error("cwd is not a directory");
+    } catch {
+      throw new Error("cwd does not exist");
+    }
+    const settings = await host.call<{ cliDelegation?: unknown }>("settings.get");
+    const normalized = normalizeCliDelegationSettings(settings?.cliDelegation);
+    const backends = (normalized.backends ?? {}) as Record<string, Record<string, unknown>>;
+    const backendSettings = backends[backendId] ?? {};
+    if (backendSettings.enabled !== true) {
+      throw new Error(`CLI backend "${backendId}" is disabled; enable it first`);
+    }
+    const modelId = typeof spec.modelId === "string" && spec.modelId.trim() ? spec.modelId.trim() : typeof backendSettings.modelId === "string" ? backendSettings.modelId : undefined;
+    const rawThinking = typeof spec.thinkingLevel === "string" && spec.thinkingLevel ? spec.thinkingLevel : typeof backendSettings.thinkingLevel === "string" ? backendSettings.thinkingLevel : undefined;
+    if (rawThinking && !(THINKING_LEVELS as readonly string[]).includes(rawThinking)) {
+      throw new Error(`unknown thinking level "${rawThinking}"`);
+    }
+    const thinkingLevel = rawThinking;
+    const allowedLevels = Array.isArray(backendSettings.allowedThinkingLevels)
+      ? (backendSettings.allowedThinkingLevels as string[])
+      : [];
+    const scopeError = cliDelegationScopeError(
+      {
+        allowedModels: Array.isArray(backendSettings.allowedModels)
+          ? (backendSettings.allowedModels as string[])
+          : [],
+        allowedThinkingLevels: allowedLevels as ThinkingLevel[],
+      },
+      {
+        ...(modelId ? { modelId } : {}),
+        ...(thinkingLevel ? { thinkingLevel: thinkingLevel as ThinkingLevel } : {}),
+      },
+    );
+    if (scopeError) {
+      throw new Error(
+        scopeError === "model_required"
+          ? "model is required by the configured scope"
+          : scopeError === "model_not_allowed"
+            ? `model "${modelId}" is outside the allowed model scope`
+            : scopeError === "thinking_level_required"
+              ? "thinking level is required by the configured scope"
+              : `thinking level "${thinkingLevel}" is outside the allowed scope`,
+      );
+    }
+    return runCliDelegation({
+      backendId: backendId as any,
+      task,
+      cwd,
+      ...(modelId ? { modelId } : {}),
+      ...(thinkingLevel ? { thinkingLevel: thinkingLevel as ThinkingLevel } : {}),
+      ...(typeof backendSettings.binaryPath === "string" && backendSettings.binaryPath ? { binaryPath: backendSettings.binaryPath } : {}),
+    });
   });
   handle(
     IPC.invoke.providersListModels,

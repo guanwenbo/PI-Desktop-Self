@@ -8,7 +8,12 @@
  */
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { MoaConfig, MoaModelGroup, ThinkingLevel } from "@pi-desktop/shared";
+import {
+  isAntigravityCliOptionId,
+  type MoaConfig,
+  type MoaModelGroup,
+  type ThinkingLevel,
+} from "@pi-desktop/shared";
 import { clampedStrategyReferenceThinking } from "../../lib/strategy-reference";
 import { Button, Field, Input, OverlayBackdrop, SettingsToggle, Textarea, cx, portalOverlay } from "../ui";
 import { IconPlus } from "../icons";
@@ -46,6 +51,12 @@ export type MoaSettingsDialogViewProps = {
   selectedGroupId: string | null;
   modelOptions: ReadonlyArray<{ id: string; label: string }>;
   thinkingLevelsFor: ThinkingLevelsFor;
+  /** Prefill for a newly added reference route (for example the Antigravity CLI default). */
+  defaultRoute?: {
+    providerId: string;
+    modelId: string;
+    thinkingLevel?: ThinkingLevel;
+  };
   errorKey: string | null;
   conflict: boolean;
   saving: boolean;
@@ -65,6 +76,7 @@ export function MoaSettingsDialogView({
   selectedGroupId,
   modelOptions,
   thinkingLevelsFor,
+  defaultRoute,
   errorKey,
   conflict,
   saving,
@@ -82,6 +94,9 @@ export function MoaSettingsDialogView({
   const translate: MoaTranslate = (key, options) => t(key, options);
   const selectedGroup = draft.modelGroups.find((group) => group.id === selectedGroupId) ?? null;
   const primary = selectedGroup ? primaryRoute(selectedGroup) : undefined;
+  const primaryModelOptions = modelOptions.filter(
+    (option) => !isAntigravityCliOptionId(option.id),
+  );
   const references = selectedGroup ? referenceRoutes(selectedGroup) : [];
   const decision = decisionModelOf(draft);
   const followedDecision = effectiveDecisionModel(draft);
@@ -278,7 +293,7 @@ export function MoaSettingsDialogView({
                         groupId={selectedGroup.id}
                         route={primary}
                         primary
-                        modelOptions={modelOptions}
+                        modelOptions={primaryModelOptions}
                         thinkingLevelsFor={thinkingLevelsFor}
                         saving={saving}
                         onEdit={onEdit}
@@ -313,7 +328,9 @@ export function MoaSettingsDialogView({
                     size="sm"
                     variant="secondary"
                     disabled={saving}
-                    onClick={() => onEdit((current) => addRoute(current, selectedGroup.id).config)}
+                    onClick={() =>
+                      onEdit((current) => addRoute(current, selectedGroup.id, defaultRoute).config)
+                    }
                   >
                     <span className="model-config-btn-inner">
                       <IconPlus size={13} />

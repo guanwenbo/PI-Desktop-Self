@@ -825,3 +825,36 @@ exact origins and paths, never display names or model substrings.
 The resolved adapter remains authoritative for search extraction and replay.
 Unknown connection formats are described as not integrated by this app rather
 than unsupported by the vendor. See the provider configuration specification.
+
+## 21. Local Antigravity CLI MoA source
+
+An installed Antigravity CLI (`agy`) can serve MoA one-shot calls without
+storing Google credentials in PI-Desktop: `settings.cliDelegation.backends["antigravity-cli"]`
+stores `enabled`, an optional `binaryPath`, a default base model id and a
+default reasoning effort. Model configuration shows a card with CLI install/login
+status (`agy --version`, `agy login --status`, `agy models`) and the
+model/effort pickers. The models appear in MoA reference and decision-model
+pickers only; they are never offered as the primary route, because the CLI is
+a full agent harness and cannot run PI-Desktop's session loop. Runtime calls
+invoke `agy --print --output-format json --no-server --disable-slash-commands
+--settings <deny-all-tools>` in an isolated temp directory, pass the base model
+with `--effort` (or a suffixed id unchanged), and map the returned `usage`.
+See ADR 0352.
+
+
+## 22. CLI delegation
+
+External CLI backends are configured under `settings.cliDelegation.backends`:
+`enabled`, optional `binaryPath`, default `modelId`, default `thinkingLevel`,
+and the optional `allowedModels` / `allowedThinkingLevels` scope (empty or
+absent means unrestricted). MoA routing, the delegation form and the
+`DelegateCli` tool enforce that scope. The Settings "CLI Delegation" page probes each registered
+backend (install, version, sign-in, model list), saves these settings and can
+run one task directly in a chosen working directory. The backend registry in
+`@pi-desktop/shared` and the adapter registry in `@pi-desktop/agent-runtime`
+keep Antigravity CLI as one pluggable implementation. Enabled backends are
+passed to the sidecar launch as `cliDelegation`; the runtime then exposes the
+`DelegateCli` tool so the main agent can hand a self-contained task to a CLI
+backend running in the session workspace. Delegation keeps the CLI's own tool
+loop and permission preset; unlike MoA one-shot calls it does not apply the
+deny-all tool settings. See ADR 0353.

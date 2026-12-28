@@ -10,8 +10,10 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
+  ANTIGRAVITY_CLI_PROVIDER_ID,
   isImageOnlyChatModel,
   vendorAccountImageCandidates,
+  type AntigravityCliStatus,
   type ImageGenerationBinding,
   type ModelBinding,
   type ModelInfo,
@@ -147,6 +149,26 @@ export function ModelConfigPage() {
     saveAccount,
   } = useVendorAccounts();
   const [editingAccountId, setEditingAccountId] = useState<string | null>(null);
+  const [cliStatus, setCliStatus] = useState<AntigravityCliStatus | null>(null);
+  const [cliLoading, setCliLoading] = useState(true);
+
+  const loadCliStatus = useCallback(async () => {
+    setCliLoading(true);
+    try {
+      const response = await api.cliBackendsStatus();
+      setCliStatus(
+        response.backends.find((item) => item.id === ANTIGRAVITY_CLI_PROVIDER_ID) ?? null,
+      );
+    } catch {
+      setCliStatus(null);
+    } finally {
+      setCliLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadCliStatus();
+  }, [loadCliStatus]);
 
   useEffect(() => {
     void (async () => {
@@ -336,8 +358,37 @@ export function ModelConfigPage() {
     }
   };
 
+  const cliMoAReady =
+    cliStatus?.installed === true &&
+    cliStatus.signedIn === true &&
+    cliStatus.settings.enabled === true &&
+    cliStatus.models.length > 0;
+
+  const cliScopedModels = useMemo(() => {
+    if (!cliStatus) return [];
+    const allowed = cliStatus.settings.allowedModels;
+    return allowed && allowed.length > 0
+      ? cliStatus.models.filter((model) => allowed.includes(model.id))
+      : cliStatus.models;
+  }, [cliStatus]);
+
+  const cliScopedThinkingLevels = useCallback(
+    (levels: ThinkingLevel[]): ThinkingLevel[] => {
+      const allowed = cliStatus?.settings.allowedThinkingLevels;
+      return allowed && allowed.length > 0
+        ? levels.filter((level) => allowed.includes(level))
+        : levels;
+    },
+    [cliStatus],
+  );
+
   const strategyReferenceThinkingLevelsFor = useCallback(
     (providerId: string, modelId: string): ThinkingLevel[] => {
+      if (providerId === ANTIGRAVITY_CLI_PROVIDER_ID) {
+        const model = cliStatus?.models.find((item) => item.id === modelId);
+        const levels = model ? cliScopedThinkingLevels(model.thinkingLevels) : [];
+        return levels.length > 0 ? levels : ["off"];
+      }
       const provider = providers.find((item) => item.id === providerId);
       return strategyReferenceThinkingLevels(
         provider,
@@ -345,12 +396,11 @@ export function ModelConfigPage() {
         provider ? providerModels?.[provider.id] : undefined,
       );
     },
-    [providers, providerModels],
+    [providers, providerModels, cliStatus, cliScopedThinkingLevels],
   );
 
-
-  const strategyReferenceOptions = useMemo(
-    () => chatModelOptions(
+  const strategyReferenceOptions = useMemo(() => {
+    const base = chatModelOptions(
       providers.filter(
         (provider) =>
           provider.enabled !== false &&
@@ -366,9 +416,37 @@ export function ModelConfigPage() {
         id: `${provider.id}\u0000${modelId}`,
         label: `${provider.name} · ${modelName}`,
       };
-    }),
-    [providers, imageGenerationCandidates, providerModels],
-  );
+    });
+    const cli =
+      cliMoAReady && cliStatus
+        ? cliScopedModels.map((model) => ({
+            id: `${ANTIGRAVITY_CLI_PROVIDER_ID}\u0000${model.id}`,
+            label: `Antigravity CLI · ${model.displayName}`,
+          }))
+        : [];
+    return [...base, ...cli];
+  }, [providers, imageGenerationCandidates, providerModels, cliMoAReady, cliStatus, cliScopedModels]);
+
+  const cliDefaultRoute = useMemo(() => {
+    if (!cliMoAReady || !cliStatus) return undefined;
+    const model =
+      cliScopedModels.find((item) => item.id === cliStatus.settings.modelId) ??
+      cliScopedModels[0];
+    if (!model) return undefined;
+    const levels = cliScopedThinkingLevels(model.thinkingLevels);
+    const stored = cliStatus.settings.thinkingLevel;
+    const thinkingLevel =
+      stored && levels.includes(stored)
+        ? stored
+        : model.defaultThinkingLevel && levels.includes(model.defaultThinkingLevel)
+          ? model.defaultThinkingLevel
+          : levels[0];
+    return {
+      providerId: ANTIGRAVITY_CLI_PROVIDER_ID,
+      modelId: model.id,
+      ...(thinkingLevel ? { thinkingLevel } : {}),
+    };
+  }, [cliMoAReady, cliStatus, cliScopedModels, cliScopedThinkingLevels]);
 
   const toggleEnabled = async (provider: ProviderPublic) => {
     if (!rowBusy.begin(provider.id)) return;
@@ -626,6 +704,7 @@ export function ModelConfigPage() {
       <MoaSettingsSection
         modelOptions={strategyReferenceOptions}
         thinkingLevelsFor={strategyReferenceThinkingLevelsFor}
+        {...(cliDefaultRoute ? { defaultRoute: cliDefaultRoute } : {})}
         hasLegacyStrategyReference={!!settings.strategyReference}
         onOpenPanel={() => setMoaPanelOpen((open) => !open)}
       />

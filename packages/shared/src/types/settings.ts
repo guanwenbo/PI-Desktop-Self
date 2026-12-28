@@ -1,4 +1,5 @@
 /** Shared public types grouped by the owning application domain. */
+import type { CliDelegationSettings } from "../cli-delegation.js";
 import type { CommandShellId } from "../command-shells.js";
 import type { KeybindingOverrides } from "../keyboard-shortcuts.js";
 import type { NetworkProxySettings } from "../network-proxy.js";
@@ -85,6 +86,8 @@ export type AppSettings = {
    * path strips the key — and `moa.revision` is its optimistic-lock counter.
    */
   moa?: MoaConfig;
+  /** External CLI backends for delegation and Antigravity MoA one-shot calls. */
+  cliDelegation?: CliDelegationSettings;
   /** Per-install update behavior; absent uses the package's safe default. */
   updatePreference?: UpdatePreference;
   /** Last manually announced release; kept local to avoid repeating notices. */

@@ -31,6 +31,7 @@ import {
   canonicalThinkingLevel,
   normalizeJevEndpoint,
   normalizeMode,
+  cliDelegationLaunchBackends,
   parseThinkingLevel,
   type Risk,
   type SessionThinkingLevel,
@@ -988,6 +989,7 @@ export function createSessionLaunchRuntime({
         },
       });
     }
+    const cliDelegation = cliDelegationLaunchBackends(settings.cliDelegation);
     return {
       providerId: launchProviderId,
       modelId: launchModelId,
@@ -1027,6 +1029,7 @@ export function createSessionLaunchRuntime({
           ? { strategyConsultLog: join(dataDir, "logs", "moa-consult.jsonl") }
           : {}),
         ...(moa ? { moa } : {}),
+        ...(cliDelegation.length ? { cliDelegation } : {}),
         ...(remoteWorkspace ? { remoteWorkspace } : {}),
         ...(workspaceRoot ? { workspaceRoot } : {}),
         customSystemPrompt,
