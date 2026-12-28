@@ -461,6 +461,15 @@
   font-size: var(--text-sm);
 }
 
+.settings-cli-enable {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+  color: var(--ds-text-secondary);
+  font-size: var(--text-sm);
+}
+
 .cli-delegation-output {
   margin: 8px 0 0;
   max-height: 320px;
