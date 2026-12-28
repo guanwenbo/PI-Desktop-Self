@@ -21,6 +21,7 @@ import {
   type UserSubagentRecord,
 } from "@pi-desktop/shared";
 import {
+  antigravityCliSubagentBindings,
   capabilitiesFromModelConfig,
   clampThinkingLevel,
   genericModelConfig,
@@ -317,6 +318,7 @@ export function createHeadlessLaunchResolver(options: HeadlessLaunchResolverOpti
     const subagentBindings = await resolveSubagentProviders({
       definitions: subagentCatalog.definitions,
       providers: providers.providers,
+      cliDelegation: settings.cliDelegation,
       getSecret,
       resolveModel: async (pinned, pinnedModelId) => {
         const row = providers.providers.find((candidate) => candidate.id === pinned.id);
@@ -364,6 +366,13 @@ export function createHeadlessLaunchResolver(options: HeadlessLaunchResolverOpti
         };
         subagentModelKeys.push(key);
       }
+    }
+    // Antigravity CLI models are opt-in delegation targets too: expose every
+    // allowed CLI model as `antigravity-cli/<model>`.
+    const cliSubagentBindings = antigravityCliSubagentBindings(settings.cliDelegation);
+    for (const [key, binding] of Object.entries(cliSubagentBindings)) {
+      if (!subagentBindings.providers[key]) subagentBindings.providers[key] = binding;
+      if (!subagentModelKeys.includes(key)) subagentModelKeys.push(key);
     }
     const subagentDiagnostics = [...subagentCatalog.diagnostics, ...subagentBindings.diagnostics];
     if (subagentDiagnostics.length > 0) {

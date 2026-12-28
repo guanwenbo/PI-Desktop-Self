@@ -1,5 +1,6 @@
 import { join } from "node:path";
 import {
+  antigravityCliSubagentBindings,
   capabilitiesFromModelConfig,
   clampThinkingLevel,
   loadCustomSystemPrompt,
@@ -605,6 +606,7 @@ export function createSessionLaunchRuntime({
     const subagentBindings = await resolveSubagentProviders({
       definitions: subagentCatalog.definitions,
       providers: providers.providers,
+      cliDelegation: settings.cliDelegation,
       getSecret: async (id: string) =>
         (await runtimeState.host!.call<{ value?: string }>("providers.getSecret", { id })).value,
       resolveVendorBinding: (pinned, pinnedModelId) =>
@@ -711,6 +713,15 @@ export function createSessionLaunchRuntime({
         };
         subagentModelKeys.push(key);
       }
+    }
+
+    // Antigravity CLI models are opt-in delegation targets too: expose every
+    // allowed CLI model as `antigravity-cli/<model>` and keep definition pins
+    // resolvable even when the model is outside the advertised list.
+    const cliSubagentBindings = antigravityCliSubagentBindings(settings.cliDelegation);
+    for (const [key, binding] of Object.entries(cliSubagentBindings)) {
+      if (!subagentBindings.providers[key]) subagentBindings.providers[key] = binding;
+      if (!subagentModelKeys.includes(key)) subagentModelKeys.push(key);
     }
 
     const subagentDiagnostics = [

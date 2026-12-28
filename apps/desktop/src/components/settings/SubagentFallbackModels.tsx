@@ -6,6 +6,7 @@ import { Button, Field } from "../ui";
 import { SubagentModelPicker } from "./SubagentModelPicker";
 import {
   groupSubagentModelChoices,
+  pinMatchesChoice,
   subagentModelDisplay,
   subagentModelSelectValue,
   type SubagentModelChoice,
@@ -35,7 +36,15 @@ export function SubagentFallbackModels({ primary, values, choices, providers, on
   const selected = new Set([primary, ...values].map((pin) => subagentModelSelectValue(pin, choices)));
   const available = choices.filter((choice) => !selected.has(choice.value));
   const rows = values.map((pin) => {
-    const choice = subagentModelDisplay(pin, providers, images, providerModels);
+    const known = choices.find((candidate) => pinMatchesChoice(pin, candidate));
+    const choice = known
+      ? {
+          providerId: known.providerId,
+          providerName: known.providerName,
+          modelId: known.modelId,
+          status: "available" as const,
+        }
+      : subagentModelDisplay(pin, providers, images, providerModels);
     return { choice, text: choice ? `${choice.providerName}/${choice.modelId}` : pin };
   });
   const move = (index: number, delta: number) => {

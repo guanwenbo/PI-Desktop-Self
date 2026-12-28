@@ -25,6 +25,11 @@ import {
   type SubagentDefinition,
 } from "@pi-desktop/shared";
 import {
+  antigravityCliBackendSettings,
+  antigravityCliRuntimeProvider,
+  isAntigravityCliProviderId,
+} from "./antigravity-cli.js";
+import {
   capabilitiesFromModelConfig,
   genericModelConfig,
 } from "./model-capabilities.js";
@@ -450,6 +455,8 @@ export async function resolveSubagentProviders(input: {
     provider: SubagentProviderSource,
     modelId: string,
   ) => Promise<{ modelConfig: ModelConfig; capabilities: ThinkingCapabilitySet } | undefined>;
+  /** Raw `settings.cliDelegation`, used to resolve Antigravity CLI pins. */
+  cliDelegation?: unknown;
 }): Promise<{
   providers: Record<string, RuntimeProviderConfig>;
   diagnostics: string[];
@@ -470,6 +477,18 @@ export async function resolveSubagentProviders(input: {
       diagnostics.push(
         `${name}: too many pinned providers, ignoring "${key}"`,
       );
+      continue;
+    }
+    if (isAntigravityCliProviderId(pin.providerId)) {
+      const cliSettings = antigravityCliBackendSettings(input.cliDelegation);
+      const cliProvider = antigravityCliRuntimeProvider(cliSettings, pin.modelId);
+      if (!cliProvider) {
+        diagnostics.push(
+          `${name}: Antigravity CLI backend is disabled or model "${pin.modelId}" is outside the allowed scope`,
+        );
+        continue;
+      }
+      resolved[key] = cliProvider;
       continue;
     }
     const provider = findSubagentProviderSource(pin.providerId, input.providers);

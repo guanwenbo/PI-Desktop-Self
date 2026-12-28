@@ -7,6 +7,7 @@ import {
   type CliBackendId,
 } from "@pi-desktop/shared";
 import { runCliDelegation } from "./cli-delegation.js";
+import { isAntigravityCliProvider } from "./antigravity-cli.js";
 import { buildJobTools } from "./background-job-tools.js";
 import {
   MAX_MUTATION_RECOVERY_FAILURES, BASH_PATCH_FAILURE_KEY,
@@ -5740,6 +5741,13 @@ Do not invent objections or turn speculative risks into blockers. Stop when the 
             );
           }
         }
+        const isCliProvider = isAntigravityCliProvider(provider);
+        if (isCliProvider && resume) {
+          return this.subagentToolError(
+            toolCallId,
+            `The ${definition.name} subagent runs through Antigravity CLI and cannot be resumed; start a new delegation instead.`,
+          );
+        }
         const declaredToolNames = resolveSubagentToolNames(
           definition,
           [...this.toolCatalog.keys()],
@@ -5747,7 +5755,7 @@ Do not invent objections or turn speculative risks into blockers. Stop when the 
         const tools = declaredToolNames
           .map((name) => this.toolCatalog.get(name))
           .filter((tool): tool is AgentTool => tool !== undefined);
-        if (tools.length === 0) {
+        if (!isCliProvider && tools.length === 0) {
           return this.subagentToolError(
             toolCallId,
             `The ${definition.name} subagent declares no tool available in this session.`,
@@ -5815,7 +5823,7 @@ Do not invent objections or turn speculative risks into blockers. Stop when the 
         const delegationId = randomUUID();
         // ADR 0329: in an isolated session a delegate that can write files gets
         // its own worktree, keyed by its chain so a resume reuses it.
-        const worktreeKey = this.delegateNeedsWorktree(declaredToolNames)
+        const worktreeKey = !isCliProvider && this.delegateNeedsWorktree(declaredToolNames)
           ? resumedChain?.delegateSessionId ?? delegationId
           : undefined;
         if (worktreeKey) {
@@ -5905,6 +5913,57 @@ Do not invent objections or turn speculative risks into blockers. Stop when the 
           agent: record.agentName,
           at: record.startedAt,
         });
+        let runPromise: Promise<SubagentRunResult>;
+        if (isCliProvider) {
+          const cliThinkingLevel = (thinkingLevel === "omit"
+            ? clampThinkingLevel(provider, "medium")
+            : thinkingLevel) as ThinkingLevel;
+          const cliPrompt = definition.prompt.trim()
+            ? `${definition.prompt.trim()}\n\n${task}`
+            : task;
+          runPromise = runCliDelegation({
+            backendId: "antigravity-cli",
+            task: cliPrompt,
+            cwd: this.extensionCwd(),
+            modelId: provider.modelId,
+            thinkingLevel: cliThinkingLevel,
+            ...(provider.cliBinaryPath ? { binaryPath: provider.cliBinaryPath } : {}),
+            signal: abortSignal,
+          }).then((result): SubagentRunResult => ({
+            agentName: definition.name,
+            modelId: provider.modelId,
+            thinkingLevel,
+            status: result.ok ? "completed" : "failed",
+            report: result.ok
+              ? result.output
+              : result.error ?? "Antigravity CLI delegation failed",
+            turns: 1,
+            toolCalls: 0,
+            ...(result.usage
+              ? {
+                  usage: {
+                    inputTokens: result.usage.inputTokens,
+                    outputTokens: result.usage.outputTokens,
+                    ...(result.usage.thinkingTokens !== undefined
+                      ? { reasoningTokens: result.usage.thinkingTokens }
+                      : {}),
+                    ...(result.usage.cacheReadTokens !== undefined
+                      ? { cacheReadTokens: result.usage.cacheReadTokens }
+                      : {}),
+                    totalTokens: result.usage.totalTokens,
+                  },
+                }
+              : {}),
+            ...(result.ok
+              ? {}
+              : {
+                  error: {
+                    code: "CLI_DELEGATION_FAILED",
+                    message: result.error ?? "Antigravity CLI delegation failed",
+                  },
+                }),
+          }));
+        } else {
         let subagentRun: SubagentRun;
         try {
           const delegatePrompt = (instructions: ProjectInstructions | undefined) => composeSubagentSystemPrompt({
@@ -5991,11 +6050,11 @@ Do not invent objections or turn speculative risks into blockers. Stop when the 
           );
         }
 
-        let runPromise: Promise<SubagentRunResult>;
         try {
           runPromise = subagentRun.run();
         } catch (error) {
           runPromise = Promise.reject(error);
+        }
         }
         void runPromise
           .then((result) => this.finishDelegation(record, result))
