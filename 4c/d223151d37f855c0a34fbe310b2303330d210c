@@ -1,0 +1,20 @@
+docs/spec/03-runtime/09-logging-and-observability.md
+  h_b98c004121ae66 178-189
+packages/agent-runtime/src/memory-shape.test.ts
+  h_b98c004121ae66 2-9,86-147
+packages/agent-runtime/src/memory-shape.ts
+  h_b98c004121ae66 134-180
+packages/agent-runtime/src/sidecar.ts
+  h_b98c004121ae66 19-23,107-111,116-119,124,127-128,130-132,134-140
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "4cd223151d37f855c0a34fbe310b2303330d210c",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
