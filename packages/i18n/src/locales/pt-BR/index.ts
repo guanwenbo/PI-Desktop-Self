@@ -3358,6 +3358,7 @@ export const ptBR = {
     MUTATION_RETRY_BUDGET_EXHAUSTED: "A mesma edição falhou três vezes seguidas. A rodada foi interrompida para evitar novas tentativas às cegas. Peça para continuar.",
     CONTEXT_TOO_LARGE: "Esta conversa ainda é longa demais após a recuperação de contexto. Encurte sua mensagem ou inicie uma nova conversa.",
     REQUEST_TOO_LARGE: "Esta solicitação é grande demais para o provedor, normalmente por excesso de imagens no histórico. Inicie uma nova conversa ou remova alguns anexos.",
+    PROVIDER_REQUEST_REJECTED: "O gateway do provedor não conseguiu interpretar esta solicitação. Normalmente significa que ela excede o limite de corpo desse gateway ou não corresponde ao formato esperado. Tente uma nova conversa ou outro modelo.",
     CONTEXT_COMPACTION_FAILED: "Não foi possível compactar o contexto do modelo desta conversa.",
     SUBAGENT_CONTEXT_OVERFLOW: "A tarefa de um subagente ultrapassou o limite de contexto do modelo. Reduza o escopo, escolha para ele um modelo com uma janela de contexto maior ou peça que leia menos conteúdo por vez.",
     AGENT_BUSY: "Já há uma tarefa em andamento nesta conversa. Aguarde a conclusão ou interrompa-a primeiro.",
