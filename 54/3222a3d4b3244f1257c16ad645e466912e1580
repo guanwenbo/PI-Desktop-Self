@@ -1,0 +1,18 @@
+crates/host-core/src/rpc/worktree_rpc.rs
+  h_b98c004121ae66 174-179
+docs/spec/03-runtime/11-provider-model-system.md
+  h_b98c004121ae66 873-892,895-900
+packages/agent-runtime/src/runtime.ts
+  h_b98c004121ae66 5826,5829,5832,5836-5838,5847-5853,5929,5932,5938-5940,5944-5981,5983-6033
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "543222a3d4b3244f1257c16ad645e466912e1580",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
