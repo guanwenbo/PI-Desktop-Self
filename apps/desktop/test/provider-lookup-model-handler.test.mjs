@@ -68,6 +68,8 @@ function harness(realCatalog) {
     "@pi-desktop/shared": {
       IPC,
       ErrorCodes,
+      THINKING_LEVELS: [],
+      cliDelegationScopeError: () => undefined,
       inferEndpointProfile: () => undefined,
       normalizeApiStyle: (value) => value ?? "chat_completions",
       resolveBindingLimits: () => ({}),
@@ -86,6 +88,12 @@ function harness(realCatalog) {
       },
     },
     "@pi-desktop/agent-runtime": {},
+    "../antigravity-cli": {
+      normalizeCliDelegationSettings: (value) => value ?? {},
+      probeCliBackends: async () => [],
+    },
+    "node:fs": { statSync: () => ({ isDirectory: () => true }) },
+    "node:path": { isAbsolute: (value) => typeof value === "string" && value.startsWith("/") },
     "../models-dev-catalog": modelsDev,
     "../host-process": {},
     "../logger": { app: () => {} },
