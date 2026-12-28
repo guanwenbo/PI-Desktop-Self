@@ -1,0 +1,16 @@
+apps/desktop/src/components/settings/CliDelegationPage.tsx
+  h_b98c004121ae66 203-204,216-226,322-333
+apps/desktop/src/styles/moa-settings.css
+  h_b98c004121ae66 464-472
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "d58612164b2e48ade742698c008ec1c6c360421d",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
