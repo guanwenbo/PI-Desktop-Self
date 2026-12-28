@@ -216,3 +216,61 @@ describe("Antigravity CLI delegation", () => {
     expect(result.output).toContain("--print Reply PONG");
   });
 });
+
+describe("Antigravity CLI subagent restriction mapping", () => {
+  const readOnly = {
+    tools: ["Read", "Glob", "Grep"],
+    inheritTools: false,
+    permission: "inherit" as const,
+  };
+
+  it("denies write, shell and privileged CLI tools for a read-only definition", async () => {
+    const { antigravityCliSubagentDenyRules } = await import("./antigravity-cli.js");
+    const deny = antigravityCliSubagentDenyRules(readOnly);
+    expect(deny).not.toContain("read_file(*)");
+    expect(deny).toEqual(
+      expect.arrayContaining(["write_file(*)", "command(*)", "mcp(*)", "read_url(*)", "execute_url(*)", "download_url(*)"]),
+    );
+  });
+
+  it("allows declared tools while still denying unmapped privileged tools", async () => {
+    const { antigravityCliSubagentDenyRules } = await import("./antigravity-cli.js");
+    const deny = antigravityCliSubagentDenyRules({
+      tools: ["Read", "Bash", "Edit"],
+      inheritTools: false,
+      permission: "inherit",
+    });
+    expect(deny).not.toContain("read_file(*)");
+    expect(deny).not.toContain("command(*)");
+    expect(deny).not.toContain("write_file(*)");
+    expect(deny).toEqual(expect.arrayContaining(["mcp(*)", "read_url(*)"]));
+  });
+
+  it("maps permission ask and accept-edits to denies the non-interactive CLI can honor", async () => {
+    const { antigravityCliSubagentDenyRules } = await import("./antigravity-cli.js");
+    const allTools = ["Read", "Glob", "Grep", "Bash", "Edit", "Write"];
+    const ask = antigravityCliSubagentDenyRules({ tools: allTools, inheritTools: false, permission: "ask" });
+    expect(ask).toEqual(expect.arrayContaining(["write_file(*)", "command(*)"]));
+    expect(ask).not.toContain("read_file(*)");
+    const acceptEdits = antigravityCliSubagentDenyRules({ tools: allTools, inheritTools: false, permission: "accept-edits" });
+    expect(acceptEdits).not.toContain("write_file(*)");
+    expect(acceptEdits).toContain("command(*)");
+    const inherited = antigravityCliSubagentDenyRules({ tools: allTools, inheritTools: true, permission: "inherit" });
+    expect(inherited).toEqual([]);
+  });
+
+  it("passes deny rules through --settings while keeping skip-permissions", async () => {
+    const { antigravityCliSubagentDenyRules } = await import("./antigravity-cli.js");
+    const result = await delegateWithAntigravityCli({
+      task: "Review the diff",
+      cwd: dir,
+      binaryPath: fakeBinary,
+      denyPermissions: antigravityCliSubagentDenyRules(readOnly),
+    });
+    expect(result.ok).toBe(true);
+    expect(result.output).toContain("--dangerously-skip-permissions");
+    expect(result.output).toContain("--settings");
+    expect(result.output).toContain('"deny":["write_file(*)","command(*)"');
+    expect(result.output).not.toContain("read_file(*)");
+  });
+});

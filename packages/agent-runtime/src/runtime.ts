@@ -7,7 +7,7 @@ import {
   type CliBackendId,
 } from "@pi-desktop/shared";
 import { runCliDelegation } from "./cli-delegation.js";
-import { isAntigravityCliProvider } from "./antigravity-cli.js";
+import { antigravityCliSubagentDenyRules, isAntigravityCliProvider } from "./antigravity-cli.js";
 import { buildJobTools } from "./background-job-tools.js";
 import {
   MAX_MUTATION_RECOVERY_FAILURES, BASH_PATCH_FAILURE_KEY,
@@ -5477,7 +5477,7 @@ Do not invent objections or turn speculative risks into blockers. Stop when the 
     return {
       name: CLI_DELEGATION_TOOL_NAME,
       label: "Delegate CLI",
-      description: `Delegate one self-contained task to an external CLI agent that runs in the session workspace with its own tools. It works synchronously and returns the CLI's final report; prefer doing the work yourself unless an external CLI is specifically useful.\n\nAvailable backends:\n${catalog}`,
+      description: `Delegate one self-contained task to an external CLI agent that runs in the session workspace with its own tools. It works synchronously and returns the CLI's final report; prefer doing the work yourself unless an external CLI is specifically useful. Always use this tool for external CLI work: never invoke the CLI binary directly from Bash, because direct Bash invocation bypasses the configured backend default model, model/thinking scope, and permission handling.\\n\\nAvailable backends:\\n${catalog}`,
       parameters: Type.Object({
         backend: Type.String({ description: `CLI backend id: ${ids}.` }),
         task: Type.String({ description: "Complete self-contained task instructions for the CLI." }),
@@ -5918,15 +5918,24 @@ Do not invent objections or turn speculative risks into blockers. Stop when the 
           const cliThinkingLevel = (thinkingLevel === "omit"
             ? clampThinkingLevel(provider, "medium")
             : thinkingLevel) as ThinkingLevel;
-          const cliPrompt = definition.prompt.trim()
-            ? `${definition.prompt.trim()}\n\n${task}`
-            : task;
+          const cliFraming = composeSubagentSystemPrompt({
+            definition,
+            guidance: [],
+            toolNames: declaredToolNames,
+          });
+          const cliPrompt = [
+            cliFraming,
+            "You are running as an external Antigravity CLI delegate. Tools outside your allowed list are blocked by CLI permission rules.",
+            "Task:",
+            task,
+          ].join("\n\n");
           runPromise = runCliDelegation({
             backendId: "antigravity-cli",
             task: cliPrompt,
             cwd: this.extensionCwd(),
             modelId: provider.modelId,
             thinkingLevel: cliThinkingLevel,
+            denyPermissions: antigravityCliSubagentDenyRules(definition),
             ...(provider.cliBinaryPath ? { binaryPath: provider.cliBinaryPath } : {}),
             signal: abortSignal,
           }).then((result): SubagentRunResult => ({
