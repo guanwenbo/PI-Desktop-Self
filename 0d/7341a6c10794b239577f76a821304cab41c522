@@ -1,0 +1,14 @@
+apps/desktop/test/provider-lookup-model-handler.test.mjs
+  h_b98c004121ae66 71-72,91-96
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "0d7341a6c10794b239577f76a821304cab41c522",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
