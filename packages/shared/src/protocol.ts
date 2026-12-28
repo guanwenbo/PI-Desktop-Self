@@ -362,6 +362,9 @@ export const IPC = {
     providersOauthRespond: "pi-desktop/providers/oauth/respond",
     providersOauthCancel: "pi-desktop/providers/oauth/cancel",
     providersOauthDelete: "pi-desktop/providers/oauth/delete",
+    cliBackendsStatus: "pi-desktop/cli-delegation/status",
+    cliBackendsSave: "pi-desktop/cli-delegation/save",
+    cliDelegationRun: "pi-desktop/cli-delegation/run",
     pluginList: "pi-desktop/plugin/list",
     /** A renderer slot component asking its own plugin for one JSON answer. */
     pluginRendererCall: "pi-desktop/plugin/rendererCall",

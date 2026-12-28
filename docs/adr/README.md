@@ -430,3 +430,5 @@ git history.
 | 0349 | [One session read model, with versioned projections](0349-session-read-model-and-projections.md) | Accepted for the host half; the renderer port waits for its first consumer |
 | 0350 | [Strategy mode adds adaptive second-opinion consultation to Agent](0350-strategy-mode-adaptive-consultation.md) | Superseded by 0351 |
 | 0351 | [Strategy mode runs MoA orchestration over model groups](0351-strategy-mode-moa-orchestration.md) | Accepted for implementation |
+| 0352 | [Antigravity CLI is an MoA one-shot model source](0352-antigravity-cli-moa-model-source.md) | Accepted for implementation |
+| 0353 | [CLI delegation panel over pluggable CLI backends](0353-cli-delegation-panel.md) | Accepted for implementation |

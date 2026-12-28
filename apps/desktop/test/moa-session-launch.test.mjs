@@ -479,6 +479,92 @@ test("strategy launch assembles MoA config: override > default > legacy migratio
     // `moa` exists only under sidecarParams.
     assert.equal("moa" in credentialLaunch, false);
     assert.equal("moa" in rendererVisible, false);
+    // --- 8. Antigravity CLI as an MoA reference/decision source ---
+    const settingsCli = {
+      cliDelegation: {
+        backends: {
+          "antigravity-cli": {
+            enabled: true,
+            binaryPath: "/opt/test/agy",
+            modelId: "claude-opus-5-5",
+            thinkingLevel: "high",
+            allowedModels: ["claude-opus-5-5"],
+            allowedThinkingLevels: ["high"],
+          },
+        },
+      },
+      moa: {
+        modelGroups: [
+          {
+            id: "g-cli",
+            name: "CLI Reference",
+            routes: [
+              { id: "primary", providerId: mainProvider.id, modelId: "main-model" },
+              { id: "cli-ref", providerId: "antigravity-cli", modelId: "claude-opus-5-5", thinkingLevel: "high" },
+            ],
+          },
+        ],
+        defaultGroupId: "g-cli",
+        decisionModel: { mode: "explicit", providerId: "antigravity-cli", modelId: "claude-opus-5-5", thinkingLevel: "high" },
+        revision: 1,
+      },
+    };
+    const withCli = await launch("strategy", {}, settingsCli);
+    const cliMoa = withCli.sidecarParams.moa;
+    assert.ok(cliMoa, "a CLI reference route keeps MoA enabled");
+    assert.equal(cliMoa.providers["cli-ref"].apiStyle, "antigravity_cli");
+    assert.equal(cliMoa.providers["cli-ref"].modelId, "claude-opus-5-5");
+    assert.equal(cliMoa.providers["cli-ref"].cliBinaryPath, "/opt/test/agy");
+    assert.equal(cliMoa.providers["cli-ref"].apiKey, "");
+    assert.deepEqual(cliMoa.providers["cli-ref"].supportedThinkingLevels, ["high"]);
+    assert.equal(cliMoa.decisionProvider?.apiStyle, "antigravity_cli");
+    assert.equal(cliMoa.decisionProvider?.modelId, "claude-opus-5-5");
+    assert.equal(withCli.sidecarParams.provider.id, mainProvider.id);
+    assert.deepEqual(withCli.sidecarParams.cliDelegation, [
+      {
+        id: "antigravity-cli",
+        displayName: "Antigravity CLI",
+        binaryPath: "/opt/test/agy",
+        modelId: "claude-opus-5-5",
+        thinkingLevel: "high",
+        allowedModels: ["claude-opus-5-5"],
+        allowedThinkingLevels: ["high"],
+      },
+    ]);
+
+    // CLI is never accepted as the primary (main-session) route.
+    const settingsCliPrimary = {
+      ...settingsCli,
+      moa: {
+        ...settingsCli.moa,
+        modelGroups: [
+          {
+            id: "g-cli-primary",
+            name: "CLI Primary",
+            routes: [{ id: "primary", providerId: "antigravity-cli", modelId: "claude-opus-5-5" }],
+          },
+        ],
+        defaultGroupId: "g-cli-primary",
+        decisionModel: { mode: "follow-primary" },
+      },
+    };
+    const cliPrimary = await launch("strategy", {}, settingsCliPrimary);
+    assert.equal(cliPrimary.sidecarParams.moa, undefined, "CLI primary route disables MoA");
+    assert.equal(cliPrimary.sidecarParams.provider.id, mainProvider.id);
+
+    // Disabled CLI settings make the route unusable.
+    const withCliDisabled = await launch("strategy", {}, {
+      ...settingsCli,
+      cliDelegation: {
+        backends: {
+          "antigravity-cli": { ...settingsCli.cliDelegation.backends["antigravity-cli"], enabled: false },
+        },
+      },
+    });
+    assert.equal(withCliDisabled.sidecarParams.moa?.providers["cli-ref"], undefined);
+    assert.equal(withCliDisabled.sidecarParams.moa?.decisionProvider, undefined);
+    assert.equal(withCliDisabled.sidecarParams.provider.id, mainProvider.id);
+    assert.equal(withCliDisabled.sidecarParams.cliDelegation, undefined);
   } finally {
     process.env.HOME = priorHome;
     await rm(temp, { recursive: true, force: true });

@@ -123,15 +123,29 @@ export function updateModelGroup(
   return patchGroup(config, groupId, (group) => ({ ...group, ...patch }));
 }
 
+/** Default route prefill (providerId + modelId + optional thinking level). */
+export type MoaRouteDefaults = {
+  providerId: string;
+  modelId: string;
+  thinkingLevel?: MoaRoute["thinkingLevel"];
+};
+
 /** Append a route to a group, with an id unique inside that group. */
 export function addRoute(
   config: MoaConfig,
   groupId: string,
+  defaults?: MoaRouteDefaults,
 ): { config: MoaConfig; routeId: string } {
   const group = config.modelGroups.find((item) => item.id === groupId);
   if (!group) return { config, routeId: "" };
   const id = nextId(group.routes.map((route) => route.id), "route");
-  const route: MoaRoute = { id, providerId: "", modelId: "", enabled: true };
+  const route: MoaRoute = {
+    id,
+    providerId: defaults?.providerId ?? "",
+    modelId: defaults?.modelId ?? "",
+    ...(defaults?.thinkingLevel ? { thinkingLevel: defaults.thinkingLevel } : {}),
+    enabled: true,
+  };
   return {
     config: patchGroup(config, groupId, (current) => ({
       ...current,

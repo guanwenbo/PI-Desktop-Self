@@ -31,6 +31,7 @@ import {
   IconServer,
   IconSliders,
   IconSparkles,
+  IconTerminal,
   IconCloudDown,
   IconMic,
   IconWorkflow,
@@ -42,6 +43,7 @@ import { ProjectsPage } from "../../pages/ProjectsPage";
 import { AgentSkillsPage } from "../../components/settings/AgentSkillsPage";
 import { AgentMcpPage } from "../../components/settings/AgentMcpPage";
 import { AgentSubagentsPage } from "../../components/settings/AgentSubagentsPage";
+import { CliDelegationPage } from "../../components/settings/CliDelegationPage";
 import { RemoteHostsPage } from "../../components/settings/RemoteHostsPage";
 import { VoiceSettingsSection } from "./voice/VoiceSettingsSection";
 import { AgentInstructionsSection } from "./agent-sections";
@@ -232,6 +234,7 @@ export function SettingsPage() {
       skills: <IconBookOpen size={14} />,
       mcp: <IconServer size={14} />,
       subagents: <IconSparkles size={14} />,
+      cliDelegation: <IconTerminal size={14} />,
       modes: <IconWorkflow size={14} />,
       projects: <IconArchive size={14} />,
       system: <IconMonitor size={14} />,
@@ -472,6 +475,7 @@ export function SettingsPage() {
           {tab === "mcp" && <AgentMcpPage />}
 
           {tab === "subagents" && <AgentSubagentsPage />}
+          {tab === "cliDelegation" && <CliDelegationPage />}
 
           {tab === "modes" && <ModesSettingsPage />}
 

@@ -407,3 +407,69 @@
     max-width: none;
   }
 }
+
+.settings-cli-scope {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  max-width: 420px;
+  justify-content: flex-end;
+}
+
+.moa-settings .model-default-row > .settings-row-copy {
+  flex: 1 1 220px;
+}
+
+.moa-settings .model-default-row > .field-input,
+.moa-settings .model-default-row > .field-textarea {
+  flex: 0 1 260px;
+  width: 260px;
+  min-width: 0;
+}
+
+.moa-settings .model-default-row > .settings-menu-select-anchor {
+  flex: 0 1 260px;
+  width: 260px;
+  min-width: 0;
+}
+
+.moa-settings .model-default-row.settings-row-stack {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+}
+
+.moa-settings .model-default-row.settings-row-stack > .settings-row-copy {
+  flex: 0 0 auto;
+}
+
+.moa-settings .model-default-row.settings-row-stack > .settings-cli-scope {
+  max-width: none;
+  justify-content: flex-start;
+}
+
+.moa-settings .model-default-row.settings-row-stack > .field-input,
+.moa-settings .model-default-row.settings-row-stack > .field-textarea {
+  flex: 0 0 auto;
+  width: 100%;
+}
+
+.settings-cli-scope-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--text-sm);
+}
+
+.cli-delegation-output {
+  margin: 8px 0 0;
+  max-height: 320px;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-size: var(--text-sm);
+  line-height: var(--leading-body);
+  padding: 10px;
+  border-radius: var(--radius-xs);
+  background: var(--ds-bg-inset);
+}

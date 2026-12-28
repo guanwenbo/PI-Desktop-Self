@@ -67,6 +67,8 @@ export type RuntimeProviderConfig = {
    * Injected last via a fetch wrapper so Codex/Anthropic cannot overwrite them.
    */
   headers?: Record<string, string>;
+  /** Optional explicit Antigravity CLI binary path (MoA one-shot source). */
+  cliBinaryPath?: string;
   /**
    * Vendor-account auth, resolved once per request by Electron main.
    *

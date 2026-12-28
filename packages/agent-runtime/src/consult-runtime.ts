@@ -34,6 +34,10 @@ import {
   createProviderModels,
   type RuntimeProviderConfig,
 } from "./provider-binding.js";
+import {
+  completeWithAntigravityCli,
+  isAntigravityCliProvider,
+} from "./antigravity-cli.js";
 
 export interface ConsultTelemetryEvent {
   ts: string;
@@ -542,6 +546,20 @@ function observeFirstOutput(
 }
 
 const defaultMoaComplete: MoaCompletionFn = async (request) => {
+  if (isAntigravityCliProvider(request.provider)) {
+    const result = await completeWithAntigravityCli({
+      modelId: request.provider.modelId,
+      ...(request.provider.cliBinaryPath
+        ? { cliBinaryPath: request.provider.cliBinaryPath }
+        : {}),
+      systemPrompt: request.systemPrompt,
+      prompt: request.prompt,
+      thinkingLevel: request.thinkingLevel,
+      ...(request.signal ? { signal: request.signal } : {}),
+    });
+    request.onFirstOutput?.();
+    return { text: result.text, usage: result.usage };
+  }
   const model = buildProviderModel(request.provider);
   const models = createProviderModels(request.provider, model);
   const stream: OneShotCompleteStream = (requestModel, context, streamOptions) => {

@@ -30,6 +30,7 @@ import {
   type RuntimeProviderConfig,
 } from "./runtime.js";
 import type { PluginSkillDef } from "./plugin-skills-prompt.js";
+import { parseThinkingLevel } from "@pi-desktop/shared";
 import type { JevEndpoint, SessionMessageOrigin, TrustedExtensionSpec } from "@pi-desktop/shared";
 import type { ProjectInstructions } from "./project-instructions.js";
 import type { CustomSystemPrompt } from "./custom-system-prompt.js";
@@ -224,6 +225,7 @@ type RuntimeParams = {
    * Validated at launch; invalid or missing degrades to no MoA.
    */
   moa?: unknown;
+  cliDelegation?: unknown;
   provider: RuntimeProviderConfig;
   commandShell: CommandShellOption;
   pluginTools?: PluginToolDef[];
@@ -265,6 +267,55 @@ const sizeRefusedSessions = new Set<string>();
 
 function write(msg: unknown) {
   process.stdout.write(JSON.stringify(msg) + "\n");
+}
+
+function parseCliDelegationLaunchBackends(raw: unknown) {
+  if (!Array.isArray(raw)) return [];
+  const result: Array<{
+    id: string;
+    displayName: string;
+    binaryPath?: string;
+    modelId?: string;
+    thinkingLevel?: ReturnType<typeof parseThinkingLevel>;
+    allowedModels?: string[];
+    allowedThinkingLevels?: ReturnType<typeof parseThinkingLevel>[];
+  }> = [];
+  for (const item of raw) {
+    if (!item || typeof item !== "object" || Array.isArray(item)) continue;
+    const source = item as Record<string, unknown>;
+    const id = typeof source.id === "string" ? source.id.trim() : "";
+    const displayName = typeof source.displayName === "string" ? source.displayName.trim() : "";
+    if (!id || !displayName) continue;
+    result.push({
+      id,
+      displayName,
+      ...(typeof source.binaryPath === "string" && source.binaryPath.trim()
+        ? { binaryPath: source.binaryPath.trim() }
+        : {}),
+      ...(typeof source.modelId === "string" && source.modelId.trim()
+        ? { modelId: source.modelId.trim() }
+        : {}),
+      ...(typeof source.thinkingLevel === "string" && source.thinkingLevel.trim()
+        ? { thinkingLevel: parseThinkingLevel(source.thinkingLevel) }
+        : {}),
+      ...(Array.isArray(source.allowedModels)
+        ? {
+            allowedModels: source.allowedModels
+              .filter((item): item is string => typeof item === "string" && item.trim().length > 0)
+              .map((item) => item.trim())
+              .slice(0, 200),
+          }
+        : {}),
+      ...(Array.isArray(source.allowedThinkingLevels)
+        ? {
+            allowedThinkingLevels: source.allowedThinkingLevels
+              .filter((item): item is string => typeof item === "string")
+              .map((item) => parseThinkingLevel(item)),
+          }
+        : {}),
+    });
+  }
+  return result;
 }
 
 /**
@@ -345,6 +396,7 @@ async function runtimeFor(
   const moa = parsedMoa.moa
     ? attachMoaVendorAuth(parsedMoa.moa, (binding) => withVendorAuth(sessionId, binding))
     : undefined;
+  const cliDelegation = parseCliDelegationLaunchBackends(params.cliDelegation);
   if (
     !provider?.modelId ||
     (!provider.apiKey &&
@@ -380,6 +432,7 @@ async function runtimeFor(
     strategyReferenceThinkingLevel: params.strategyReferenceThinkingLevel,
     strategyConsultLog: params.strategyConsultLog,
     moa,
+    cliDelegation,
     projectInstructions: params.projectInstructions,
     customSystemPrompt: params.customSystemPrompt,
     projectMemory: params.projectMemory,
@@ -467,6 +520,7 @@ async function runtimeFor(
     strategyReferenceThinkingLevel: params.strategyReferenceThinkingLevel,
     strategyConsultLog: params.strategyConsultLog,
     moa,
+    cliDelegation,
     history,
     compaction,
     compactionSettings: params.compactionSettings,

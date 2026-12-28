@@ -10,8 +10,10 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
+  ANTIGRAVITY_CLI_PROVIDER_ID,
   isImageOnlyChatModel,
   vendorAccountImageCandidates,
+  type AntigravityCliStatus,
   type ImageGenerationBinding,
   type ModelBinding,
   type ModelInfo,
@@ -147,6 +149,26 @@ export function ModelConfigPage() {
     saveAccount,
   } = useVendorAccounts();
   const [editingAccountId, setEditingAccountId] = useState<string | null>(null);
+  const [cliStatus, setCliStatus] = useState<AntigravityCliStatus | null>(null);
+  const [cliLoading, setCliLoading] = useState(true);
+
+  const loadCliStatus = useCallback(async () => {
+    setCliLoading(true);
+    try {
+      const response = await api.cliBackendsStatus();
+      setCliStatus(
+        response.backends.find((item) => item.id === ANTIGRAVITY_CLI_PROVIDER_ID) ?? null,
+      );
+    } catch {
+      setCliStatus(null);
+    } finally {
+      setCliLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadCliStatus();
+  }, [loadCliStatus]);
 
   useEffect(() => {
     void (async () => {
@@ -336,8 +358,19 @@ export function ModelConfigPage() {
     }
   };
 
+  const cliMoAReady =
+    cliStatus?.installed === true &&
+    cliStatus.signedIn === true &&
+    cliStatus.settings.enabled === true &&
+    cliStatus.models.length > 0;
+
   const strategyReferenceThinkingLevelsFor = useCallback(
     (providerId: string, modelId: string): ThinkingLevel[] => {
+      if (providerId === ANTIGRAVITY_CLI_PROVIDER_ID) {
+        return (
+          cliStatus?.models.find((model) => model.id === modelId)?.thinkingLevels ?? ["off"]
+        );
+      }
       const provider = providers.find((item) => item.id === providerId);
       return strategyReferenceThinkingLevels(
         provider,
@@ -345,12 +378,11 @@ export function ModelConfigPage() {
         provider ? providerModels?.[provider.id] : undefined,
       );
     },
-    [providers, providerModels],
+    [providers, providerModels, cliStatus],
   );
 
-
-  const strategyReferenceOptions = useMemo(
-    () => chatModelOptions(
+  const strategyReferenceOptions = useMemo(() => {
+    const base = chatModelOptions(
       providers.filter(
         (provider) =>
           provider.enabled !== false &&
@@ -366,9 +398,34 @@ export function ModelConfigPage() {
         id: `${provider.id}\u0000${modelId}`,
         label: `${provider.name} · ${modelName}`,
       };
-    }),
-    [providers, imageGenerationCandidates, providerModels],
-  );
+    });
+    const cli =
+      cliMoAReady && cliStatus
+        ? cliStatus.models.map((model) => ({
+            id: `${ANTIGRAVITY_CLI_PROVIDER_ID}\u0000${model.id}`,
+            label: `Antigravity CLI · ${model.displayName}`,
+          }))
+        : [];
+    return [...base, ...cli];
+  }, [providers, imageGenerationCandidates, providerModels, cliMoAReady, cliStatus]);
+
+  const cliDefaultRoute = useMemo(() => {
+    if (!cliMoAReady || !cliStatus) return undefined;
+    const model =
+      cliStatus.models.find((item) => item.id === cliStatus.settings.modelId) ??
+      cliStatus.models[0];
+    if (!model) return undefined;
+    const stored = cliStatus.settings.thinkingLevel;
+    const thinkingLevel =
+      stored && model.thinkingLevels.includes(stored)
+        ? stored
+        : model.defaultThinkingLevel ?? model.thinkingLevels[0];
+    return {
+      providerId: ANTIGRAVITY_CLI_PROVIDER_ID,
+      modelId: model.id,
+      ...(thinkingLevel ? { thinkingLevel } : {}),
+    };
+  }, [cliMoAReady, cliStatus]);
 
   const toggleEnabled = async (provider: ProviderPublic) => {
     if (!rowBusy.begin(provider.id)) return;
@@ -626,6 +683,7 @@ export function ModelConfigPage() {
       <MoaSettingsSection
         modelOptions={strategyReferenceOptions}
         thinkingLevelsFor={strategyReferenceThinkingLevelsFor}
+        {...(cliDefaultRoute ? { defaultRoute: cliDefaultRoute } : {})}
         hasLegacyStrategyReference={!!settings.strategyReference}
         onOpenPanel={() => setMoaPanelOpen((open) => !open)}
       />
