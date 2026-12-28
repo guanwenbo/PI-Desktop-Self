@@ -171,7 +171,12 @@ pub(super) async fn handle(
                 delegate::create_delegate_worktree(state, &git, session_id, delegation_id)
                     .await
                     .map_err(to_rpc)?;
-            Ok(json!({ "worktree": worktree }))
+            let root = {
+                let st = state.lock().await;
+                delegate::tool_root(&st.db, session_id, Some(delegation_id)).map_err(to_rpc)?
+            };
+            let path = root.map(|p| p.to_string_lossy().into_owned());
+            Ok(json!({ "worktree": worktree, "path": path }))
         }
         "worktree.delegate.settle" => {
             let session_id = str_param(&params, "sessionId")?;
