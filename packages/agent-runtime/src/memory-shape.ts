@@ -132,3 +132,49 @@ export function shapeBytes(shape: MessageMemoryShape): number {
     shape.imageBytes
   );
 }
+
+/** Sessions smaller than this are not worth a row of their own. */
+export const MEMORY_SHAPE_SESSION_FLOOR_BYTES = 1 * 1024 * 1024;
+/** Rows per report; the point is which sessions dominate, not an inventory. */
+export const MEMORY_SHAPE_TOP_SESSIONS = 5;
+/** The heap is "under pressure" once it passes this share of its limit. */
+export const MEMORY_SHAPE_HEAP_PRESSURE_RATIO = 0.75;
+
+export type SessionMemoryShape = MessageMemoryShape & {
+  id: string;
+  /** Accounted bytes (text + thinking + tool results + images). */
+  bytes: number;
+};
+
+/**
+ * Rank the sessions a report should name, and account for every one of them.
+ *
+ * The totals cover all sessions rather than just the named rows: a session
+ * under the floor still holds memory, and reporting only the ones over it made
+ * a 1.3 GB sidecar read as empty. `accountedBytes` is what keeps that honest.
+ */
+export function rankSessionMemory(
+  sessions: readonly SessionMemoryShape[],
+  options: { floorBytes?: number; top?: number } = {},
+): {
+  top: SessionMemoryShape[];
+  sessionCount: number;
+  accountedBytes: number;
+  accountedMessages: number;
+} {
+  const floorBytes = options.floorBytes ?? MEMORY_SHAPE_SESSION_FLOOR_BYTES;
+  const top = options.top ?? MEMORY_SHAPE_TOP_SESSIONS;
+  const sorted = [...sessions].sort((a, b) => b.bytes - a.bytes);
+  return {
+    top: sorted.filter((session) => session.bytes >= floorBytes).slice(0, top),
+    sessionCount: sessions.length,
+    accountedBytes: sessions.reduce((sum, session) => sum + session.bytes, 0),
+    accountedMessages: sessions.reduce((sum, session) => sum + session.messages, 0),
+  };
+}
+
+/** Used heap as a share of the heap limit, rounded to two decimals. */
+export function heapUsedRatio(heapUsedBytes: number, heapLimitBytes: number): number {
+  if (!Number.isFinite(heapLimitBytes) || heapLimitBytes <= 0) return 0;
+  return Math.round((heapUsedBytes / heapLimitBytes) * 100) / 100;
+}
