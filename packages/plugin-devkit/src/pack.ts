@@ -37,7 +37,7 @@ function crc32(data: Uint8Array): number {
   return (crc ^ 0xffffffff) >>> 0;
 }
 
-type ZipEntry = { name: string; data: Uint8Array };
+type ZipEntry = { name: string; data: Uint8Array; mode: number };
 
 /**
  * Build a store-only (uncompressed) zip.
@@ -73,7 +73,10 @@ function buildStoreZip(entries: ZipEntry[]): Buffer {
 
     const central = Buffer.alloc(46);
     central.writeUInt32LE(0x02014b50, 0);
-    central.writeUInt16LE(20, 4); // version made by
+    // "Version made by" names the host whose external attributes these are.
+    // host 3 is Unix; without it the mode below means nothing to an extractor,
+    // and host-core used to read the field and ignore it entirely.
+    central.writeUInt16LE(0x031e, 4); // version made by: Unix, 3.0
     central.writeUInt16LE(20, 6); // version needed
     central.writeUInt16LE(0, 8); // flags
     central.writeUInt16LE(0, 10); // method: store
@@ -87,7 +90,8 @@ function buildStoreZip(entries: ZipEntry[]): Buffer {
     central.writeUInt16LE(0, 32); // comment
     central.writeUInt16LE(0, 34); // disk start
     central.writeUInt16LE(0, 36); // internal attrs
-    central.writeUInt32LE(0, 38); // external attrs
+    // Unix mode in the high half, a regular file (S_IFREG) in the low half.
+    central.writeUInt32LE((((0o100000 | entry.mode) << 16) >>> 0), 38); // external attrs
     central.writeUInt32LE(offset, 42);
     centrals.push(Buffer.concat([central, name]));
 
@@ -142,7 +146,11 @@ export async function pack(dirInput: string, options: PackOptions = {}): Promise
   const selection = selectPackageFiles(walk.files);
   const entries: ZipEntry[] = [];
   for (const file of selection.files) {
-    entries.push({ name: file.path, data: await readFile(file.absolutePath) });
+    entries.push({
+      name: file.path,
+      data: await readFile(file.absolutePath),
+      mode: file.mode,
+    });
   }
 
   const bytes = buildStoreZip(entries);

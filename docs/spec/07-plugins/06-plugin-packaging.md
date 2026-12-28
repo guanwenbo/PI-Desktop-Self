@@ -36,6 +36,7 @@ ordinary package loading run arbitrary install scripts.
 | Also excluded from devkit package | Root `dist/`, `.env`, `.env.*`, `.npmrc`, `*.pem`, `*.key` |
 | Credential exclusions | Warn with skipped paths; do not rely on exclusions as a secret scanner |
 | Archive encoding | Store-only entries in deterministic code-unit order; package SHA-256 is printed |
+| File modes | Unix mode bits travel in each central-directory entry's external attributes (host Unix); the installer restores the executable bit, so a native helper ships from a POSIX host as executable. A package built on Windows carries no mode and its files stay non-executable |
 
 `check` applies authoring/package checks, reports blocking errors and advisory
 warnings, and `pack` refuses errors. A successful check does not execute the
