@@ -1,0 +1,22 @@
+docs/spec/03-runtime/11-provider-model-system.md
+  h_b98c004121ae66 873-891
+packages/agent-runtime/src/antigravity-cli.test.ts
+  h_b98c004121ae66 219-276
+packages/agent-runtime/src/antigravity-cli.ts
+  h_b98c004121ae66 33,37-81,491-492,519-521,531-532,536
+packages/agent-runtime/src/cli-delegation.ts
+  h_b98c004121ae66 20-26,45,61-65
+packages/agent-runtime/src/runtime.ts
+  h_b98c004121ae66 10,5480,5921-5931,5938
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "e0dbf2290adf5fe9a08b1316017399008873e074",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
