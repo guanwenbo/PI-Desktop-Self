@@ -1,0 +1,34 @@
+apps/desktop/electron/main/runtime/session-launch.ts
+  h_b98c004121ae66 3,609,718-726
+apps/desktop/src/components/settings/SubagentEditorSheet.tsx
+  h_b98c004121ae66 16-17,25,30,604-621,630-634
+apps/desktop/src/components/settings/SubagentFallbackModels.tsx
+  h_b98c004121ae66 9,39-47
+apps/desktop/src/components/settings/subagent-models.ts
+  h_b98c004121ae66 9-10,12,238-269
+apps/desktop/test/subagent-models.test.mjs
+  h_b98c004121ae66 17,396,400,415,420,424,426-433,477-507
+docs/spec/03-runtime/11-provider-model-system.md
+  h_b98c004121ae66 861-875
+packages/agent-runtime/src/antigravity-cli.ts
+  h_b98c004121ae66 24,27-29,34,95-162
+packages/agent-runtime/src/runtime.ts
+  h_b98c004121ae66 10,5744-5750,5758,5826,5916-5966,6058
+packages/agent-runtime/src/subagent-definitions.test.ts
+  h_b98c004121ae66 443-501
+packages/agent-runtime/src/subagent-definitions.ts
+  h_b98c004121ae66 27-31,458-459,482-493
+packages/host-runtime/src/launch-resolver.ts
+  h_b98c004121ae66 24,321,370-376
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "99ab5d4253223828c152a999b05ef71348d1441d",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
