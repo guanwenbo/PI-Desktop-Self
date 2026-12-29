@@ -143,10 +143,10 @@ export function CliDelegationPage() {
     setDrafts(draftsFromStatuses(next));
   }, []);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (refresh = false) => {
     setLoading(true);
     try {
-      const response = await api.cliBackendsStatus();
+      const response = await api.cliBackendsStatus({ refresh });
       applyStatuses(response.backends);
     } catch {
       applyStatuses([]);
@@ -280,7 +280,7 @@ export function CliDelegationPage() {
                 {t("settings.cliDelegation.subtitle")}
               </div>
             </div>
-            <Button size="sm" disabled={loading} onClick={() => void load()}>
+            <Button size="sm" disabled={loading} onClick={() => void load(true)}>
               {t("settings.cliDelegation.refresh")}
             </Button>
           </div>

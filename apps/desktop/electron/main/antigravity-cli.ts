@@ -6,6 +6,9 @@
  * label and the model families the CLI lists.
  */
 import { execFile } from "node:child_process";
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { app } from "electron";
 import {
   CLI_BACKENDS,
   THINKING_LEVELS,
@@ -121,9 +124,11 @@ async function probeAntigravityBackend(settings: CliBackendSettings): Promise<Cl
       ? { ...base, binaryPath: settings.binaryPath, error: "binary-not-found" }
       : { ...base, error: "binary-not-found" };
   }
-  const versionRun = await runCli(binary, ["--version"]);
+  const [versionRun, loginRun] = await Promise.all([
+    runCli(binary, ["--version"]),
+    runCli(binary, ["login", "--status"]),
+  ]);
   const version = parseAntigravityCliVersion(versionRun.stdout || versionRun.stderr);
-  const loginRun = await runCli(binary, ["login", "--status"]);
   const login = parseAntigravityCliLoginStatus(`${loginRun.stdout}\n${loginRun.stderr}`);
   let models: CliBackendStatus["models"] = [];
   let error: string | undefined;
@@ -147,9 +152,83 @@ async function probeAntigravityBackend(settings: CliBackendSettings): Promise<Cl
   };
 }
 
-/** Probe every registered CLI backend for the delegation panel. */
-export async function probeCliBackends(rawSettings: unknown): Promise<CliBackendStatus[]> {
+type CliProbeCache = { settings: CliDelegationSettings; backends: CliBackendStatus[] };
+
+let cachedProbe: CliProbeCache | null | undefined;
+
+function probeCacheFile(): string | undefined {
+  try {
+    return join(app.getPath("userData"), "cli-backends-cache.json");
+  } catch {
+    return undefined;
+  }
+}
+
+function loadCachedProbe(): CliProbeCache | null {
+  if (cachedProbe !== undefined) return cachedProbe;
+  cachedProbe = null;
+  const file = probeCacheFile();
+  if (!file) return null;
+  try {
+    const parsed = JSON.parse(readFileSync(file, "utf8")) as Partial<CliProbeCache>;
+    if (parsed && typeof parsed === "object" && Array.isArray(parsed.backends)) {
+      cachedProbe = {
+        settings: (parsed.settings ?? {}) as CliDelegationSettings,
+        backends: parsed.backends,
+      };
+    }
+  } catch {
+    // Missing or corrupt cache: the next probe rewrites it.
+  }
+  return cachedProbe;
+}
+
+function storeCachedProbe(next: CliProbeCache): void {
+  cachedProbe = next;
+  const file = probeCacheFile();
+  if (!file) return;
+  try {
+    writeFileSync(file, JSON.stringify(next), "utf8");
+  } catch {
+    // Best-effort persistence; the in-memory cache still serves this session.
+  }
+}
+
+/** Test hook: forget the cached probe result. */
+export function resetCliProbeCache(): void {
+  cachedProbe = null;
+}
+
+/**
+ * Probe every registered CLI backend for the delegation panel.
+ *
+ * Probing runs local CLI commands (`--version`, `login --status`, `models`),
+ * so the result is cached in memory and beside the app data for the user
+ * profile: page switches, app restarts and the MoA/subagent pickers read the
+ * cached status with the current saved settings overlaid. `refresh: true`
+ * forces a fresh probe (the panel's Refresh button), and a changed
+ * binaryPath invalidates the cache automatically.
+ */
+export async function probeCliBackends(
+  rawSettings: unknown,
+  options: { refresh?: boolean } = {},
+): Promise<CliBackendStatus[]> {
   const settings = normalizeCliDelegationSettings(rawSettings);
+  const cached = options.refresh ? null : loadCachedProbe();
+  const requestedBinary = settings.backends?.["antigravity-cli"]?.binaryPath ?? "";
+  const cachedBinary = cached?.settings.backends?.["antigravity-cli"]?.binaryPath ?? "";
+  const cachedCli = cached?.backends.find((status) => status.id === "antigravity-cli");
+  // Reuse the cached probe only when it is a healthy signed-in result; a
+  // missing binary, signed-out state or probe error is retried so a CLI
+  // installed or logged in outside the app shows up on the next open.
+  const cachedUsable =
+    cachedCli?.installed === true && cachedCli.signedIn === true && !cachedCli.error;
+  if (cached && cachedUsable && requestedBinary === cachedBinary) {
+    return cached.backends.map((status) => ({
+      ...status,
+      settings: settings.backends?.[status.id as CliBackendId] ?? {},
+    }));
+  }
   const statuses: CliBackendStatus[] = [];
   for (const backend of CLI_BACKENDS) {
     if (backend.id === "antigravity-cli") {
@@ -168,6 +247,7 @@ export async function probeCliBackends(rawSettings: unknown): Promise<CliBackend
       });
     }
   }
+  storeCachedProbe({ settings, backends: statuses });
   return statuses;
 }
 

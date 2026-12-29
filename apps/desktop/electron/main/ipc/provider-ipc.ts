@@ -339,10 +339,15 @@ export function registerProviderIpc({
     await vendorOAuth.deleteAccount(providerId);
     return { ok: true };
   });
-  handle(IPC.invoke.cliBackendsStatus, async () => {
+  handle(IPC.invoke.cliBackendsStatus, async (input: unknown) => {
     if (!host) throw new Error("host unavailable");
+    const spec = input && typeof input === "object" ? (input as Record<string, unknown>) : {};
     const settings = await host.call<{ cliDelegation?: unknown }>("settings.get");
-    return { backends: await probeCliBackends(settings?.cliDelegation) };
+    return {
+      backends: await probeCliBackends(settings?.cliDelegation, {
+        refresh: spec.refresh === true,
+      }),
+    };
   });
   handle(IPC.invoke.cliBackendsSave, async (input: unknown) => {
     if (!host) throw new Error("host unavailable");

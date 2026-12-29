@@ -849,7 +849,10 @@ External CLI backends are configured under `settings.cliDelegation.backends`:
 and the optional `allowedModels` / `allowedThinkingLevels` scope (empty or
 absent means unrestricted). MoA routing, the delegation form and the
 `DelegateCli` tool enforce that scope. The Settings "CLI Delegation" page probes each registered
-backend (install, version, sign-in, model list), saves these settings and can
+backend (install, version, sign-in, model list) and caches a healthy signed-in
+probe result in memory and `cli-backends-cache.json` under the app user data,
+so reopening the page or the MoA/subagent pickers does not rerun the CLI
+commands; the Refresh button forces a fresh probe. It saves these settings and can
 run one task directly in a chosen working directory. The backend registry in
 `@pi-desktop/shared` and the adapter registry in `@pi-desktop/agent-runtime`
 keep Antigravity CLI as one pluggable implementation. Enabled backends are
