@@ -15,7 +15,7 @@ const PROTOCOL_VERSION = 11;
 const PLUGIN_ID = "pi.session-orchestrator";
 const INDEPENDENT_ID = "E2E-SESSION-independent-top-level-communication";
 const ORCHESTRATOR_ID = "E2E-PLUGIN-session-orchestrator-real-workers";
-const projectPath = process.cwd();
+let projectPath = "";
 
 const results = [];
 
@@ -151,6 +151,7 @@ async function cancelRunningDelivery(host, message) {
 
 async function main() {
   const hostBinary = resolveHostBinary();
+  projectPath = mkdtempSync(join(tmpdir(), "pi-desktop-e2e-collab-ws-"));
   const dataDir = mkdtempSync(join(tmpdir(), "pi-desktop-e2e-collaboration-"));
   const host = new Host(hostBinary, dataDir);
   const knownMessageIds = [];
@@ -523,6 +524,7 @@ async function main() {
       record(ORCHESTRATOR_ID, false, `host cleanup: ${formatError(error)}`);
     }
     rmSync(dataDir, { recursive: true, force: true });
+    rmSync(projectPath, { recursive: true, force: true });
   }
 
   if (results.some((result) => !result.ok)) {

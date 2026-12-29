@@ -16,6 +16,7 @@ import { tmpdir } from "node:os";
 import { join, dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { PROTOCOL_VERSION } from "../packages/shared/dist/protocol.js";
+import { assertStageBudget } from "./e2e/stage-budget.mjs";
 import { readNdjsonLines } from "../packages/shared/dist/ndjson.js";
 import {
   loadDevelopmentPlugin,
@@ -50,6 +51,37 @@ if (!hostBin) {
 
 const dataDir = mkdtempSync(join(tmpdir(), "pi-desktop-e2e-"));
 const results = [];
+
+// Stages this harness always records. The two live-model stages are recorded
+// when PI_DESKTOP_TEST_API_KEY is set and skipped otherwise; when a key IS set
+// they are no longer allowed to be skipped silently.
+const LIVE_STAGES = ["E2E-008-live-model", "E2E-009-stream"];
+const PLANNED_STAGES = [
+  "E2E-003-handshake",
+  "E2E-003-health",
+  "E2E-005-provider",
+  "E2E-027-no-secret-leak-list",
+  "E2E-020-session-persist",
+  "E2E-035-notification-created",
+  "E2E-064-visible-notification-suppressed",
+  "E2E-035-notification-read",
+  "E2E-035-notification-clear",
+  "E2E-013-read-tool",
+  "E2E-013-glob-tool",
+  "E2E-019-path-sandbox",
+  "E2E-018-plan-write-denied",
+  "E2E-022-plugin-load",
+  "E2E-0PLUGIN-I18N",
+  "E2E-024-plugin-tool-dispatch",
+  "E2E-025-plugin-disable",
+  "E2E-004-onboarding",
+  "E2E-PROJECT-delete-removes-project-and-owned-sessions",
+  "E2E-PROJECT-delete-removes-project-and-owned-sessions-refuses-while-running",
+  "E2E-PROJECT-delete-removes-project-and-owned-sessions-unknown-path",
+  "E2E-SESSION-revision-round-trip",
+  "E2E-runtime-module",
+  ...LIVE_STAGES,
+];
 
 function record(id, ok, detail = "") {
   results.push({ id, ok, detail });
@@ -842,6 +874,16 @@ async function main() {
       maxRetries: 5,
       retryDelay: 100,
     });
+  }
+
+  try {
+    assertStageBudget({
+      planned: PLANNED_STAGES,
+      results,
+      allowSkipped: API_KEY ? [] : LIVE_STAGES,
+    });
+  } catch (error) {
+    record("E2E-harness-stage-budget", false, error instanceof Error ? error.message : String(error));
   }
 
   const failed = results.filter((r) => !r.ok);

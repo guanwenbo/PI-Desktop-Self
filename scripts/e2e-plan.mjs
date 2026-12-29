@@ -11,6 +11,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { setTimeout as delay } from "node:timers/promises";
 import { PROTOCOL_VERSION as SHARED_PROTOCOL_VERSION } from "../packages/shared/dist/protocol.js";
+import { assertStageBudget } from "./e2e/stage-budget.mjs";
 
 import {
   assert,
@@ -995,6 +996,23 @@ async function runScenario(id, fn) {
   }
 }
 
+const PLANNED_STAGES = [
+  "E2E-PLAN-WORKSPACE",
+  "E2E-105",
+  "E2E-106",
+  "E2E-PLAN-005",
+  "E2E-107",
+  "E2E-108",
+  "E2E-109",
+  "E2E-110",
+  "E2E-111",
+  "E2E-112",
+  "E2E-113",
+  "E2E-114",
+  "E2E-115",
+  "E2E-116",
+];
+
 async function main() {
   let binary;
   try {
@@ -1024,6 +1042,11 @@ async function main() {
     await runScenario("E2E-116", () => scenario116(binary, tempRoot));
   } finally {
     await rm(tempRoot, { recursive: true, force: true, maxRetries: 8, retryDelay: 100 });
+  }
+  try {
+    assertStageBudget({ planned: PLANNED_STAGES, results });
+  } catch (error) {
+    record("E2E-harness-stage-budget", false, errorText(error));
   }
   printSummary();
   if (results.some((result) => !result.ok)) process.exitCode = 1;

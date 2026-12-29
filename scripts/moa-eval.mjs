@@ -18,6 +18,7 @@
  *     [--tasks 3] [--max-attempts 3] [--arm baseline|adaptive|both]
  */
 
+import { assertNoLeakContext } from "./e2e/leak-guard.mjs";
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -454,6 +455,7 @@ function workspaceFor(task) {
     mkdirSync(dirname(target), { recursive: true });
     writeFileSync(target, content);
   }
+  assertNoLeakContext(dir);
   return dir;
 }
 
@@ -658,6 +660,7 @@ export async function main(argv = process.argv.slice(2)) {
     host = new Host(resolveHostBinary(repo), dataDir);
   }
   const results = [];
+  let plannedRunCount = 0;
   try {
     await host.start(PROTOCOL_VERSION);
     const models = stub
@@ -679,6 +682,7 @@ export async function main(argv = process.argv.slice(2)) {
     const tasks = args.only ? all.filter((task) => task.name === args.only) : all.slice(0, limit);
     if (tasks.length === 0) throw new Error("no matching tasks");
     const arms = args.arm === "both" ? ["baseline", "adaptive"] : [args.arm];
+    plannedRunCount = arms.length * tasks.length;
     for (const task of tasks) {
       // A task whose tests already pass measures nothing: the model would be
       // rewarded for doing nothing at all.
@@ -717,6 +721,11 @@ export async function main(argv = process.argv.slice(2)) {
         throw new Error("adaptive arm reported no new-MoA consultation");
       }
       console.log(`stub mode: all provider traffic stayed on ${server.baseUrl}`);
+    }
+    if (results.length !== plannedRunCount) {
+      throw new Error(
+        `stage budget not satisfied: planned ${plannedRunCount} arm x task runs, recorded ${results.length}`,
+      );
     }
   } finally {
     await host.stop().catch(() => {});
