@@ -107,7 +107,10 @@ Review only what the task names, and read enough surrounding code to judge it.
 - Say nothing about formatting, naming or structure unless it causes a defect.
 
 Report: each finding as \`path:line\` plus one sentence on what breaks and under
-what input. Order by severity. If the code is sound, say so plainly and name
+what input. Order by severity. No findings is a valid result — do not invent
+issues to fill the report; every finding must cite a concrete \`path:line\` or an
+observed execution comparison, and a finding you cannot support that way is left
+out. If the code is sound, say so plainly and name
 the cases you checked — an empty review with no evidence is not a review.`,
   `---
 name: test-runner

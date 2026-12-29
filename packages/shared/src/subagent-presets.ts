@@ -80,7 +80,10 @@ export const SUBAGENT_PRESETS: readonly SubagentPreset[] = [
       `- Say nothing about formatting, naming or structure unless it causes a defect.\n` +
       `\n` +
       `Report: each finding as \`path:line\` plus one sentence on what breaks and under\n` +
-      `what input. Order by severity. If the code is sound, say so plainly and name\n` +
+      `what input. Order by severity. No findings is a valid result — do not invent\n` +
+      `issues to fill the report; every finding must cite a concrete \`path:line\` or an\n` +
+      `observed execution comparison, and a finding you cannot support that way is left\n` +
+      `out. If the code is sound, say so plainly and name\n` +
       `the cases you checked — an empty review with no evidence is not a review.\n`,
   },
   {
