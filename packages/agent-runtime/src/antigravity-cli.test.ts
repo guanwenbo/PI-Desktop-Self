@@ -21,6 +21,7 @@ beforeAll(() => {
   // Mimics `agy --print ... --output-format json`: prints JSON whose response
   // echoes the received arguments so tests can assert the invocation.
   const descendantPidFile = join(dir, "descendant.pid");
+  const escapedPidFile = join(dir, "escaped.pid");
   const stubbornReadyFile = join(dir, "stubborn-term.ready");
   writeFileSync(
     fakeBinary,
@@ -41,6 +42,15 @@ if (argv.some((arg) => arg.includes("STUBBORN_TERM"))) {
     { stdio: "ignore" },
   );
   writeFileSync(${JSON.stringify(descendantPidFile)}, String(child.pid));
+  setTimeout(() => {}, 60000);
+} else if (argv.some((arg) => arg.includes("ESCAPED_STDIO"))) {
+  const child = spawn(
+    process.execPath,
+    ["-e", "setInterval(() => {}, 1000);"],
+    { detached: true, stdio: ["ignore", 1, 2] },
+  );
+  child.unref();
+  writeFileSync(${JSON.stringify(escapedPidFile)}, String(child.pid));
   setTimeout(() => {}, 60000);
 } else if (argv.some((arg) => arg.includes("SLOW"))) {
   setTimeout(() => process.exit(0), 60000);
@@ -266,6 +276,43 @@ describe("Antigravity CLI delegation", () => {
       if (descendantPid > 0) {
         try {
           process.kill(descendantPid, "SIGKILL");
+        } catch {
+          // already gone
+        }
+      }
+    }
+  });
+
+  it("bounds settlement when an escaped descendant holds stdio open", async () => {
+    const pidFile = join(dir, "escaped.pid");
+    rmSync(pidFile, { force: true });
+    let escapedPid = 0;
+    try {
+      const started = Date.now();
+      const result = await delegateWithAntigravityCli({
+        task: "ESCAPED_STDIO",
+        cwd: dir,
+        binaryPath: fakeBinary,
+        timeoutMs: 1000,
+      });
+      const elapsed = Date.now() - started;
+      escapedPid = Number(readFileSync(pidFile, "utf8")) || 0;
+      expect(result.ok).toBe(false);
+      expect(result.error).toContain("timed out");
+      expect(elapsed).toBeGreaterThanOrEqual(3500);
+      expect(elapsed).toBeLessThan(7000);
+      expect(escapedPid).toBeGreaterThan(0);
+    } finally {
+      if (escapedPid === 0) {
+        try {
+          escapedPid = Number(readFileSync(pidFile, "utf8")) || 0;
+        } catch {
+          // no child was started
+        }
+      }
+      if (escapedPid > 0) {
+        try {
+          process.kill(escapedPid, "SIGKILL");
         } catch {
           // already gone
         }

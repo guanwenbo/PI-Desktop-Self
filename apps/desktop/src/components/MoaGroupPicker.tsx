@@ -31,6 +31,7 @@ import { Button, TooltipButton } from "./ui";
 import {
   activeMoaGroupId,
   loadMoaGroupPicker,
+  moaGroupLaunchable,
   resolveMoaGroupPicker,
   retryMoaGlobalDefault,
   setSessionMoaGroup,
@@ -55,10 +56,10 @@ export type MoaGroupPickerProps = {
    */
   compact?: boolean;
   /**
-   * Reports whether a usable model group is in effect for this session (a
-   * valid override or the usable global default). The composer toolbar uses
-   * it to hide the model picker while the group's primary model is the one
-   * that runs the task.
+   * Reports whether a launchable model group is in effect for this session (a
+   * valid override or the usable global default whose primary provider can
+   * launch). The composer toolbar uses it to hide the model picker while the
+   * group's primary model is the one that runs the task.
    */
   onActiveGroupChange?: (active: boolean) => void;
 };
@@ -72,6 +73,7 @@ export function MoaGroupPicker({
 }: MoaGroupPickerProps) {
   const { t } = useTranslation();
   const showToast = useAppStore((state) => state.showToast);
+  const providers = useAppStore((state) => state.providers);
   const activeGroupCallbackRef = useRef(onActiveGroupChange);
   activeGroupCallbackRef.current = onActiveGroupChange;
   const client = useMemo<MoaGroupPickerClient>(
@@ -132,10 +134,18 @@ export function MoaGroupPicker({
   );
 
   const activeGroupId = resolution ? activeMoaGroupId(resolution) : null;
+  const activeGroup = useMemo(
+    () =>
+      config && activeGroupId
+        ? config.modelGroups.find((group) => group.id === activeGroupId)
+        : undefined,
+    [config, activeGroupId],
+  );
+  const activeGroupLaunchable = moaGroupLaunchable(activeGroup, providers);
   useEffect(() => {
-    activeGroupCallbackRef.current?.(activeGroupId !== null);
+    activeGroupCallbackRef.current?.(activeGroupLaunchable);
     return () => activeGroupCallbackRef.current?.(false);
-  }, [activeGroupId]);
+  }, [activeGroupLaunchable]);
 
   /** Refresh the config without touching the local override (stale-safe). */
   const refreshConfig = useCallback(

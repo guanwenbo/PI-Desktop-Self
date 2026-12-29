@@ -14,7 +14,9 @@ import type {
   MoaConfigGetResult,
   MoaModelGroup,
   MoaSessionGroupUpdateResult,
+  ProviderPublic,
 } from "@pi-desktop/shared";
+import { ANTIGRAVITY_CLI_PROVIDER_ID } from "@pi-desktop/shared";
 import { moaErrorKey, normalizeMoaConfig } from "./settings/moa-settings";
 
 export type MoaGroupOption = {
@@ -45,6 +47,37 @@ export function moaGroupUsable(group: MoaModelGroup | null | undefined): boolean
   if (!group || group.enabled === false) return false;
   const routes = Array.isArray(group.routes) ? group.routes : [];
   return routes.some((route) => route && route.enabled !== false);
+}
+
+export type MoaPrimaryProviderState = Pick<
+  ProviderPublic,
+  "id" | "enabled" | "hasSecret" | "authKind"
+>;
+
+/**
+ * Whether the group's primary route can launch: the same structural checks as
+ * the host resolver plus a provider that exists, is enabled, and has a
+ * credential (or requires none). Antigravity CLI cannot be a MoA primary.
+ * `moaGroupUsable` is only structural; the composer uses this to decide whether
+ * strategy+MoA actually owns the model choice.
+ */
+export function moaGroupLaunchable(
+  group: MoaModelGroup | null | undefined,
+  providers: readonly MoaPrimaryProviderState[],
+): boolean {
+  if (!group || group.enabled === false) return false;
+  const routes = Array.isArray(group.routes) ? group.routes : [];
+  const seen = new Set<string>();
+  for (const route of routes) {
+    if (seen.has(route.id)) return false;
+    seen.add(route.id);
+  }
+  const primary = routes.find((route) => route.enabled !== false);
+  if (!primary) return false;
+  if (primary.providerId === ANTIGRAVITY_CLI_PROVIDER_ID) return false;
+  const provider = providers.find((candidate) => candidate.id === primary.providerId);
+  if (!provider || provider.enabled !== true) return false;
+  return provider.authKind === "none" || provider.hasSecret === true;
 }
 
 function groupLabel(group: MoaModelGroup): string {

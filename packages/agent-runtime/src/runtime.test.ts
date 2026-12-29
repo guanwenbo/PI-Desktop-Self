@@ -11763,12 +11763,24 @@ describe("DesktopAgentRuntime subagents", () => {
           model: "antigravity-cli/gemini-4-neon",
         }),
         legacyRow("legacy-native", "d-native", "explorer", "local-model", {}),
+        // Model ids are not provider identity: a native row whose model id is
+        // also enabled for CLI must stay resumable.
+        legacyRow(
+          "legacy-native-cli-model",
+          "d-native-cli-model",
+          "explorer",
+          "gemini-4-neon",
+          {},
+        ),
       ],
     });
     const listed = (runtime as any).delegationChains.resumableList({
       runningDelegationIds: new Set(),
     });
-    expect(listed.map((entry: any) => entry.latestDelegationId)).toEqual(["d-native"]);
+    expect(listed.map((entry: any) => entry.latestDelegationId)).toEqual([
+      "d-native",
+      "d-native-cli-model",
+    ]);
     await runtime.dispose();
 
     // A disabled/removed CLI backend leaves no resolved binding or model id;
