@@ -1,0 +1,20 @@
+packages/agent-runtime/src/subagent-definitions.test.ts
+  h_b98c004121ae66 502-512
+packages/agent-runtime/src/subagent-definitions.ts
+  h_b98c004121ae66 110-113
+packages/shared/src/subagent-presets.test.ts
+  h_b98c004121ae66 101-111
+packages/shared/src/subagent-presets.ts
+  h_b98c004121ae66 83-86
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "6d5ad91a9b7436767e27d0daeb788b818f19d6e5",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
