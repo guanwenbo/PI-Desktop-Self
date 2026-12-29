@@ -236,7 +236,7 @@ describe("Antigravity CLI subagent restriction mapping", () => {
   it("allows resolved tools while still denying unmapped privileged tools", async () => {
     const { antigravityCliSubagentDenyRules } = await import("./antigravity-cli.js");
     const deny = antigravityCliSubagentDenyRules({
-      toolNames: ["Read", "Bash", "Edit"],
+      toolNames: ["Read", "Bash", "Edit", "BrowserPreview"],
       permission: "auto",
     });
     expect(deny).not.toContain("read_file(*)");

@@ -37,7 +37,9 @@ import type { RuntimeProviderConfig } from "./provider-binding.js";
 const CLI_READ_TOOL_RULES = ["read_file(*)"];
 const CLI_WRITE_TOOL_RULES = ["write_file(*)"];
 const CLI_SHELL_TOOL_RULES = ["command(*)"];
-const CLI_PRIVILEGED_TOOL_RULES = ["mcp(*)", "read_url(*)", "execute_url(*)", "download_url(*)"];
+const CLI_MCP_TOOL_RULES = ["mcp(*)"];
+const CLI_URL_TOOL_RULES = ["read_url(*)", "execute_url(*)", "download_url(*)"];
+const CLI_PRIVILEGED_TOOL_RULES = [...CLI_MCP_TOOL_RULES, ...CLI_URL_TOOL_RULES];
 
 /**
  * CLI deny rules for one subagent. The CLI's own tool names differ from
@@ -59,14 +61,14 @@ export function antigravityCliSubagentDenyRules(input: {
   const canRead = tools.has("Read") || tools.has("Glob") || tools.has("Grep");
   const canWrite = tools.has("Edit") || tools.has("Write");
   const canShell = tools.has("Bash");
-  const canPrivileged = [...tools].some((name) =>
-    /(?:^|[_-])(mcp|web|fetch|http|url|browser)/i.test(name),
-  );
+  const hasMcp = input.toolNames.some((name) => /^mcp(?:$|[_-])/i.test(name));
+  const hasUrl = input.toolNames.some((name) => /^(?:web|fetch|http|url)(?:$|[_-])/i.test(name));
   const deny = new Set<string>();
   if (!canRead) for (const rule of CLI_READ_TOOL_RULES) deny.add(rule);
   if (!canWrite) for (const rule of CLI_WRITE_TOOL_RULES) deny.add(rule);
   if (!canShell) for (const rule of CLI_SHELL_TOOL_RULES) deny.add(rule);
-  if (!canPrivileged) for (const rule of CLI_PRIVILEGED_TOOL_RULES) deny.add(rule);
+  if (!hasMcp) for (const rule of CLI_MCP_TOOL_RULES) deny.add(rule);
+  if (!hasUrl) for (const rule of CLI_URL_TOOL_RULES) deny.add(rule);
   const defined =
     input.permission && input.permission !== "inherit" ? input.permission : undefined;
   const inherited =

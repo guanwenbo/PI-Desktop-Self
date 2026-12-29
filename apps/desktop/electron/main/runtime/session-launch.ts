@@ -375,12 +375,16 @@ export function createSessionLaunchRuntime({
         (typeof settings.defaultProviderId === "string" ? settings.defaultProviderId : undefined) ??
         providers.providers[0]?.id ??
         "";
+      const primaryRow = providers.providers.find(
+        (item) => item.id === primaryProviderFallback && item.enabled !== false,
+      );
       const primaryModelFallback =
         overrides.modelId ??
-        session.modelId ??
-        (typeof settings.defaultModelId === "string" ? settings.defaultModelId : undefined) ??
-        providers.providers[0]?.modelId ??
-        providers.providers[0]?.models?.[0]?.id ??
+        (primaryRow?.id === requestedProviderId ? session.modelId : undefined) ??
+        (primaryRow?.id === settings.defaultProviderId ? settings.defaultModelId : undefined) ??
+        primaryRow?.modelId ??
+        primaryRow?.models?.[0]?.id ??
+        primaryRow?.defaultModelId ??
         "";
       moa = await resolveSessionMoaLaunch({
         sessionId,
@@ -1033,6 +1037,8 @@ export function createSessionLaunchRuntime({
       sidecarParams: {
         sessionId,
         mode,
+        defaultPermissionMode:
+          typeof settings.defaultPermissionMode === "string" ? settings.defaultPermissionMode : "ask",
         ...(overrides.turnId ? { turnId: overrides.turnId } : {}),
         thinkingLevel: launchThinkingLevel,
         infiniteProviderRetry: settings.infiniteProviderRetry === true,

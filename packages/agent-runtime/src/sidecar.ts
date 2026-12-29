@@ -226,6 +226,7 @@ type RuntimeParams = {
    */
   moa?: unknown;
   cliDelegation?: unknown;
+  defaultPermissionMode?: unknown;
   provider: RuntimeProviderConfig;
   commandShell: CommandShellOption;
   pluginTools?: PluginToolDef[];
@@ -397,6 +398,10 @@ async function runtimeFor(
     ? attachMoaVendorAuth(parsedMoa.moa, (binding) => withVendorAuth(sessionId, binding))
     : undefined;
   const cliDelegation = parseCliDelegationLaunchBackends(params.cliDelegation);
+  const defaultPermissionMode: "ask" | "accept-edits" | "auto" =
+    params.defaultPermissionMode === "auto" || params.defaultPermissionMode === "accept-edits"
+      ? params.defaultPermissionMode
+      : "ask";
   if (
     !provider?.modelId ||
     (!provider.apiKey &&
@@ -433,6 +438,7 @@ async function runtimeFor(
     strategyConsultLog: params.strategyConsultLog,
     moa,
     cliDelegation,
+    defaultPermissionMode,
     projectInstructions: params.projectInstructions,
     customSystemPrompt: params.customSystemPrompt,
     projectMemory: params.projectMemory,
@@ -521,6 +527,7 @@ async function runtimeFor(
     strategyConsultLog: params.strategyConsultLog,
     moa,
     cliDelegation,
+    defaultPermissionMode,
     history,
     compaction,
     compactionSettings: params.compactionSettings,
