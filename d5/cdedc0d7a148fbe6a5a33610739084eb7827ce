@@ -1,0 +1,34 @@
+scripts/e2e-agent-live.mjs
+  h_b98c004121ae66 10,22,35,57,132,148
+scripts/e2e-plan.mjs
+  h_b98c004121ae66 14,999-1015,1046-1050
+scripts/e2e-session-collaboration.mjs
+  h_b98c004121ae66 18,154,527
+scripts/e2e-session-completion.mjs
+  h_b98c004121ae66 18,24,62,84,183
+scripts/e2e-smoke.mjs
+  h_b98c004121ae66 19,55-85,879-888
+scripts/e2e/leak-guard.mjs
+  h_b98c004121ae66 1-123
+scripts/e2e/leak-guard.test.mjs
+  h_b98c004121ae66 1-72
+scripts/e2e/stage-budget.mjs
+  h_b98c004121ae66 1-39
+scripts/e2e/stage-budget.test.mjs
+  h_b98c004121ae66 1-57
+scripts/moa-e2e-smoke.mjs
+  h_b98c004121ae66 753-764
+scripts/moa-eval.mjs
+  h_b98c004121ae66 21,458,663,685,725-729
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "d5cdedc0d7a148fbe6a5a33610739084eb7827ce",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
