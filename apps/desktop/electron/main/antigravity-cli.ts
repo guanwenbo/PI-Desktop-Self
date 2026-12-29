@@ -156,6 +156,7 @@ type CliProbeCache = { settings: CliDelegationSettings; backends: CliBackendStat
 let cachedProbe: CliProbeCache | null | undefined;
 let latestStoreGeneration = 0;
 let inflightProbe: { key: string; promise: Promise<CliBackendStatus[]> } | null = null;
+let loadProbePromise: Promise<CliProbeCache | null> | null = null;
 
 function isCachedStatus(value: unknown): value is CliBackendStatus {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
@@ -187,28 +188,36 @@ async function probeCacheFile(): Promise<string | undefined> {
 
 async function loadCachedProbe(): Promise<CliProbeCache | null> {
   if (cachedProbe !== undefined) return cachedProbe;
-  cachedProbe = null;
-  const file = await probeCacheFile();
-  if (!file) return null;
-  try {
-    const parsed = JSON.parse(readFileSync(file, "utf8")) as Partial<CliProbeCache>;
-    if (
-      parsed &&
-      typeof parsed === "object" &&
-      parsed.settings &&
-      typeof parsed.settings === "object" &&
-      !Array.isArray(parsed.settings) &&
-      Array.isArray(parsed.backends) &&
-      parsed.backends.every(isCachedStatus)
-    ) {
-      cachedProbe = {
-        settings: parsed.settings as CliDelegationSettings,
-        backends: parsed.backends,
-      };
-    }
-  } catch {
-    // Missing or corrupt cache: the next probe rewrites it.
+  if (!loadProbePromise) {
+    loadProbePromise = (async () => {
+      const file = await probeCacheFile();
+      if (!file) return null;
+      try {
+        const parsed = JSON.parse(readFileSync(file, "utf8")) as Partial<CliProbeCache>;
+        if (
+          parsed &&
+          typeof parsed === "object" &&
+          parsed.settings &&
+          typeof parsed.settings === "object" &&
+          !Array.isArray(parsed.settings) &&
+          Array.isArray(parsed.backends) &&
+          parsed.backends.every(isCachedStatus)
+        ) {
+          return {
+            settings: parsed.settings as CliDelegationSettings,
+            backends: parsed.backends,
+          };
+        }
+      } catch {
+        // Missing or corrupt cache: the next probe rewrites it.
+      }
+      return null;
+    })().finally(() => {
+      loadProbePromise = null;
+    });
   }
+  const loaded = await loadProbePromise;
+  if (cachedProbe === undefined) cachedProbe = loaded;
   return cachedProbe;
 }
 
@@ -227,9 +236,12 @@ function storeCachedProbe(next: CliProbeCache): void {
   })();
 }
 
-/** Test hook: forget the cached probe result. */
+/**
+ * Test hook: forget the cached probe result.
+ */
 export function resetCliProbeCache(): void {
   cachedProbe = null;
+  loadProbePromise = null;
   inflightProbe = null;
   latestStoreGeneration = 0;
 }

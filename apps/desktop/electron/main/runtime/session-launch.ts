@@ -370,21 +370,32 @@ export function createSessionLaunchRuntime({
     let moa: RuntimeMoaConfig | undefined;
     let earlyMoaPrimaryBinding: RuntimeProviderConfig | undefined;
     if (mode === "strategy") {
-      const primaryProviderFallback =
-        requestedProviderId ??
-        (typeof settings.defaultProviderId === "string" ? settings.defaultProviderId : undefined) ??
-        providers.providers[0]?.id ??
-        "";
-      const primaryRow = providers.providers.find(
-        (item) => item.id === primaryProviderFallback && item.enabled !== false,
-      );
+      const extensionAgentKeyFallback = requestedProviderId
+        ? trustedExtensionAgentKeyFromProviderId(requestedProviderId)
+        : undefined;
+      const primaryRow = extensionAgentKeyFallback
+        ? undefined
+        : requestedProviderId
+          ? providers.providers.find(
+              (item) => item.id === requestedProviderId && item.enabled !== false,
+            )
+          : providers.providers.find((item) => item.id === settings.defaultProviderId) ||
+            providers.providers.find(
+              (item) => item.hasSecret || item.hasOauth || item.authKind === "none",
+            ) ||
+            providers.providers[0];
+      const primaryProviderFallback = extensionAgentKeyFallback
+        ? requestedProviderId!
+        : (primaryRow?.id ?? "");
       const primaryModelFallback =
-        overrides.modelId ??
-        (primaryRow?.id === requestedProviderId ? session.modelId : undefined) ??
-        (primaryRow?.id === settings.defaultProviderId ? settings.defaultModelId : undefined) ??
-        primaryRow?.modelId ??
-        primaryRow?.models?.[0]?.id ??
-        primaryRow?.defaultModelId ??
+        (extensionAgentKeyFallback ? overrides.modelId ?? session.modelId : undefined) ||
+        (requestedProviderId && primaryRow?.id === requestedProviderId
+          ? overrides.modelId ?? session.modelId
+          : undefined) ||
+        (primaryRow?.id === settings.defaultProviderId ? settings.defaultModelId : undefined) ||
+        primaryRow?.modelId ||
+        primaryRow?.models?.[0]?.id ||
+        primaryRow?.defaultModelId ||
         "";
       moa = await resolveSessionMoaLaunch({
         sessionId,
