@@ -852,6 +852,42 @@ fn imports_a_file_in_link_mode() {
 }
 
 #[test]
+fn updating_a_linked_skill_keeps_the_symlink() {
+    let app = tempdir().unwrap();
+    let source = app.path().join("incoming/notes.md");
+    fs::create_dir_all(source.parent().unwrap()).unwrap();
+    fs::write(
+        &source,
+        "---\nname: Notes\ndescription: linked file\n---\n\nBody.\n",
+    )
+    .unwrap();
+
+    let mut registry = UserSkillRegistry::new(app.path());
+    let mut payload = input("Ignored", "project", Some(app.path().to_str().unwrap()));
+    payload.mode = Some("link".into());
+    let record = match registry.import(source.to_str().unwrap(), payload) {
+        Ok(record) => record,
+        Err(err) if cfg!(windows) && format!("{err:#}").contains("1314") => return,
+        Err(err) => panic!("import failed unexpectedly: {err:#}"),
+    };
+    let mut edit = input("Notes", "project", Some(app.path().to_str().unwrap()));
+    edit.body = Some("Updated body.".into());
+    registry.update(&record.id, edit).unwrap().unwrap();
+
+    let meta = fs::symlink_metadata(&record.path).unwrap();
+    assert!(
+        meta.file_type().is_symlink(),
+        "link import must stay a symlink"
+    );
+    assert!(
+        fs::read_to_string(&source)
+            .unwrap()
+            .contains("Updated body."),
+        "the update must land in the linked source file"
+    );
+}
+
+#[test]
 fn directory_import_without_skill_md_is_rejected() {
     let app = tempdir().unwrap();
     let source_dir = app.path().join("incoming/no-skill");

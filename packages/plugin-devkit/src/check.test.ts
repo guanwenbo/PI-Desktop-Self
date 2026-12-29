@@ -109,7 +109,7 @@ describe("check", () => {
     const result = await check(dir);
     expect(result.ok).toBe(false);
     expect(result.errors).toEqual([
-      { code: "manifest.invalid-id", message: "manifest.id must not start with a Windows device name" },
+      { code: "manifest.invalid-id", message: "manifest.id must not start with a Windows device name", file: "manifest.json" },
     ]);
   });
 

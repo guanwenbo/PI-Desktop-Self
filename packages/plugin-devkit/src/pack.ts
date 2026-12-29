@@ -1,4 +1,5 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { PLUGIN_ID_PATTERN } from "@pi-desktop/plugin-sdk";
 import { check, type CheckResult } from "./check.js";
@@ -158,7 +159,17 @@ export async function pack(dirInput: string, options: PackOptions = {}): Promise
   await mkdir(outDir, { recursive: true });
   const fileName = `${manifest.id}-${manifest.version}.piplug`;
   const packagePath = join(outDir, fileName);
-  await writeFile(packagePath, bytes);
+  // Atomic replace: write a sibling temp file first, then rename over the
+  // destination. A failed write or an interrupted pack must never truncate an
+  // already-valid package from an earlier run.
+  const tmpPath = `${packagePath}.tmp-${process.pid}-${randomUUID()}`;
+  try {
+    await writeFile(tmpPath, bytes);
+    await rename(tmpPath, packagePath);
+  } catch (error) {
+    await rm(tmpPath, { force: true }).catch(() => {});
+    throw error;
+  }
 
   const { createHash } = await import("node:crypto");
   const shasum = createHash("sha256").update(bytes).digest("hex");

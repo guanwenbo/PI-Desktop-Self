@@ -119,6 +119,8 @@ export type CheckIssue = {
   /** Stable machine code, e.g. `manifest.missing` or `permission.unknown`. */
   code: string;
   message: string;
+  /** Relative path inside the plugin the issue is about, when known. */
+  file?: string;
 };
 
 export type CheckResult = {
@@ -175,10 +177,10 @@ export async function check(dirInput: string): Promise<CheckResult> {
   const dir = resolve(dirInput);
   const errors: CheckIssue[] = [];
   const warnings: CheckIssue[] = [];
-  const fail = (code: string, message: string): CheckResult => ({
+  const fail = (code: string, message: string, file = "manifest.json"): CheckResult => ({
     ok: false,
     dir,
-    errors: [...errors, { code, message }],
+    errors: [...errors, { code, message, file }],
     warnings,
     fileCount: 0,
     totalBytes: 0,
@@ -217,6 +219,7 @@ export async function check(dirInput: string): Promise<CheckResult> {
     errors.push({
       code: "manifest.invalid-id",
       message: invalidIdMessage(manifest.id),
+      file: "manifest.json",
     });
   }
 
@@ -224,6 +227,7 @@ export async function check(dirInput: string): Promise<CheckResult> {
     errors.push({
       code: "main.missing",
       message: `manifest.main "${manifest.main}" does not exist`,
+      file: manifest.main,
     });
   }
 
@@ -235,13 +239,18 @@ export async function check(dirInput: string): Promise<CheckResult> {
       warnings.push({
         code: "icon.missing",
         message: `manifest.icon "${icon}" does not exist in the plugin directory, so the host shows a letter tile`,
+        file: icon,
       });
     }
   }
 
   const panel = manifest.ui?.panel;
   if (panel && !(await fileExists(join(dir, panel)))) {
-    errors.push({ code: "panel.missing", message: `ui.panel "${panel}" does not exist` });
+    errors.push({
+      code: "panel.missing",
+      message: `ui.panel "${panel}" does not exist`,
+      file: panel,
+    });
   }
 
   // validateManifest has already refused an absolute or ".." spelling; the
@@ -251,6 +260,7 @@ export async function check(dirInput: string): Promise<CheckResult> {
     errors.push({
       code: "renderer.missing",
       message: `manifest.renderer "${renderer}" does not exist`,
+      file: renderer,
     });
   }
 
@@ -261,6 +271,7 @@ export async function check(dirInput: string): Promise<CheckResult> {
       errors.push({
         code: "view.escapes",
         message: `contributes.views entry "${entry}" must be relative and must not contain ".."`,
+        file: entry,
       });
       continue;
     }
@@ -268,6 +279,7 @@ export async function check(dirInput: string): Promise<CheckResult> {
       errors.push({
         code: "view.missing",
         message: `view entry "${entry}" does not exist`,
+        file: entry,
       });
       continue;
     }
@@ -286,16 +298,17 @@ export async function check(dirInput: string): Promise<CheckResult> {
       errors.push({
         code: "skill.escapes",
         message: `contributes.skills path "${path}" must be relative and must not contain ".."`,
+        file: path,
       });
       continue;
     }
     if (!(await fileExists(join(dir, path)))) {
-      errors.push({ code: "skill.missing", message: `skill file "${path}" does not exist` });
+      errors.push({ code: "skill.missing", message: `skill file "${path}" does not exist`, file: path });
       continue;
     }
     const doc = await readFile(join(dir, path), "utf8");
     if (!doc.trim()) {
-      errors.push({ code: "skill.empty", message: `skill file "${path}" is empty` });
+      errors.push({ code: "skill.empty", message: `skill file "${path}" is empty`, file: path });
     } else if (!/^---[ \t]*\r?\n/.test(doc.replace(/^﻿/, ""))) {
       warnings.push({
         code: "skill.no-frontmatter",

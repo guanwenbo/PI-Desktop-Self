@@ -144,3 +144,9 @@ test("watchers are released on teardown and reloads reach the renderer", () => {
   );
   assert.match(reported, /Reload failed/);
 });
+
+test("static entry checks run before the running plugin is unloaded", () => {
+  const beforeUnload = slice(runtimeSrc, "async loadFromPath(", "await this.unload(manifest.id)");
+  assert.match(beforeUnload, /resolveInsidePlugin\(pluginPath, manifest\.main\)/);
+  assert.match(beforeUnload, /statSync\(mainPath\)\.isFile\(\)/);
+});
