@@ -75,6 +75,8 @@ const HOST_PROXY_ALLOWED = new Set([
   "modes.completeStage",
   "modes.gateResult",
   "project.instructions.resolve",
+  "worktree.delegate.create",
+  "worktree.delegate.settle",
   "provider.resolveAuth",
   "provider.resolveSubagentModel",
   "app.health",

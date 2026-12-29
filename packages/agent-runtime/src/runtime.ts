@@ -684,7 +684,7 @@ export type DelegationRecord = {
    * single shot per record. */
   reportDelivered: boolean;
   /** Stable chain identity; never appears in a tool parameter (ADR 0279). */
-  delegateSessionId: string;
+  delegateSessionId?: string;
   /** Prior `delegationId` this run continues, when `Task.resume` was set. */
   resumedFrom?: string;
   /** Model the run kept before the resume could not re-resolve it (ADR 0279
@@ -1308,6 +1308,8 @@ export type AgentRuntimeOptions = {
   moa?: RuntimeMoaConfig;
   /** Enabled external CLI backends available to the DelegateCli tool. */
   cliDelegation?: RuntimeCliDelegationBackend[];
+  /** Effective global default permission mode (used when the session inherits it). */
+  defaultPermissionMode?: "ask" | "accept-edits" | "auto";
   /**
    * Whether the `Computer` tool is offered at all (ADR 0342). Resolved by
    * Electron main from settings, so a disabled feature is absent from the
@@ -1419,6 +1421,7 @@ export type RuntimeMatchConfig = {
   moa?: RuntimeMoaConfig;
   /** Enabled external CLI backends available to the DelegateCli tool. */
   cliDelegation?: RuntimeCliDelegationBackend[];
+  defaultPermissionMode?: "ask" | "accept-edits" | "auto";
   computerUseEnabled?: boolean;
   pluginTools?: PluginToolDef[];
   pluginSkills?: PluginSkillDef[];
@@ -2303,6 +2306,7 @@ export class DesktopAgentRuntime {
   private strategyConsult?: ConsultBridge;
   private moaConfig?: RuntimeMoaConfig;
   private cliDelegationBackends: RuntimeCliDelegationBackend[] = [];
+  private defaultPermissionMode: "ask" | "accept-edits" | "auto" = "ask";
   /** Built lazily at the first `strategy` request boundary; null otherwise. */
   private moaSession?: MoaConsultSession;
   /** Seams for the paid MoA calls; tests replace them at the edge. */
@@ -2439,6 +2443,10 @@ export class DesktopAgentRuntime {
     this.strategyConsultLog = opts.strategyConsultLog;
     this.moaConfig = opts.moa;
     this.cliDelegationBackends = opts.cliDelegation ?? [];
+    this.defaultPermissionMode =
+      opts.defaultPermissionMode === "auto" || opts.defaultPermissionMode === "accept-edits"
+        ? opts.defaultPermissionMode
+        : "ask";
     this.computerUseEnabled = opts.computerUseEnabled === true;
     this.host = opts.host;
     this.batchPlanner = new BatchPlanner(this.host, this.sessionId);
@@ -3189,6 +3197,13 @@ Do not invent objections or turn speculative risks into blockers. Stop when the 
       ["strategyConsultLog", (this.strategyConsultLog ?? "") === (config.strategyConsultLog ?? "")],
       ["moa", safeJson(this.moaConfig ?? null) === safeJson(config.moa ?? null)],
       ["cliDelegation", safeJson(this.cliDelegationBackends) === safeJson(config.cliDelegation ?? [])],
+      [
+        "defaultPermissionMode",
+        this.defaultPermissionMode ===
+          (config.defaultPermissionMode === "auto" || config.defaultPermissionMode === "accept-edits"
+            ? config.defaultPermissionMode
+            : "ask"),
+      ],
       // Turning computer use on or off changes the tool list, so the runtime
       // is retired rather than left advertising a stale set.
       ["computerUseEnabled", this.computerUseEnabled === (config.computerUseEnabled === true)],
@@ -5898,17 +5913,19 @@ ${catalog}`,
             ? params.description.trim()
             : task;
         const providerKey = this.delegationModelKeyFor(provider);
-        const chain = this.delegationChains.start({
-          delegateSessionId: resumedChain?.delegateSessionId ?? delegationId,
-          delegationId,
-          toolCallId,
-          agentName: definition.name,
-          originalTask: resumedChain?.originalTask ?? task,
-          objective,
-          latestModelId: provider.modelId,
-          ...(providerKey ? { latestModelKey: providerKey } : {}),
-          resumedFrom: resumedChain,
-        });
+        const chain = isCliProvider
+          ? undefined
+          : this.delegationChains.start({
+              delegateSessionId: resumedChain?.delegateSessionId ?? delegationId,
+              delegationId,
+              toolCallId,
+              agentName: definition.name,
+              originalTask: resumedChain?.originalTask ?? task,
+              objective,
+              latestModelId: provider.modelId,
+              ...(providerKey ? { latestModelKey: providerKey } : {}),
+              resumedFrom: resumedChain,
+            });
         const record: DelegationRecord = {
           delegationId,
           parentToolCallId: toolCallId,
@@ -5929,7 +5946,7 @@ ${catalog}`,
           lastPhase: "waiting-model",
           startedEpoch: this.turnEpoch,
           reportDelivered: false,
-          delegateSessionId: chain.delegateSessionId,
+          ...(chain ? { delegateSessionId: chain.delegateSessionId } : {}),
           ...(isCliProvider ? { cliDelegate: true } : {}),
           ...(worktreeKey ? { worktreeKey } : {}),
           ...(resumedChain ? { resumedFrom: resume } : {}),
@@ -5965,12 +5982,14 @@ ${catalog}`,
             try {
               const snapshot = await this.host.call<{
                 session?: { permissionMode?: string };
-              }>("session.get", { id: this.sessionId });
+              }>("session.get", { id: this.sessionId, messageLimit: 1 });
               const mode = snapshot?.session?.permissionMode;
               sessionPermission =
-                mode === "auto" || mode === "accept-edits" || mode === "ask" ? mode : "ask";
+                mode === "auto" || mode === "accept-edits" || mode === "ask"
+                  ? mode
+                  : this.defaultPermissionMode;
             } catch {
-              sessionPermission = "ask";
+              sessionPermission = this.defaultPermissionMode;
             }
           }
           const denyPermissions = antigravityCliSubagentDenyRules({
@@ -6144,10 +6163,12 @@ ${catalog}`,
             onModelChange: (next, level) => {
               record.modelId = next.modelId;
               record.thinkingLevel = level;
-              this.delegationChains.retarget(record.delegateSessionId, {
-                modelKey: this.delegationModelKeyFor(next),
-                modelId: next.modelId,
-              });
+              if (record.delegateSessionId) {
+                this.delegationChains.retarget(record.delegateSessionId, {
+                  modelKey: this.delegationModelKeyFor(next),
+                  modelId: next.modelId,
+                });
+              }
               this.publishDelegationSettlement(record);
             },
             systemPrompt: composeSubagentSystemPrompt({
@@ -6376,7 +6397,9 @@ ${catalog}`,
       if (result.usage) {
         this.turnSubagentUsage = addUsage(this.turnSubagentUsage, result.usage);
       }
-      this.delegationChains.settle(record.delegateSessionId, record.status);
+      if (record.delegateSessionId) {
+        this.delegationChains.settle(record.delegateSessionId, record.status);
+      }
       // An aborted call never sends `tool_end`, so a settled run drops whatever
       // its calls left behind rather than pinning those arguments for the session.
       for (const toolCallId of record.pendingToolCallIds ?? []) {
@@ -6595,7 +6618,9 @@ ${catalog}`,
     this.transcriptHistory.push(tagged);
     if (tagged.role === "tool" && isReadOnlyToolName(tagged.toolName ?? "")) {
       const { files, lineCount } = extractReadFiles([tagged]);
-      this.delegationChains.noteReads(record.delegateSessionId, files, lineCount);
+      if (record.delegateSessionId) {
+        this.delegationChains.noteReads(record.delegateSessionId, files, lineCount);
+      }
     }
   }
 

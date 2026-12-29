@@ -474,6 +474,8 @@ export function createHeadlessLaunchResolver(options: HeadlessLaunchResolverOpti
       sidecarParams: {
         sessionId,
         mode,
+        defaultPermissionMode:
+          typeof settings.defaultPermissionMode === "string" ? settings.defaultPermissionMode : "ask",
         ...(strategyReference
           ? {
               strategyReference,
