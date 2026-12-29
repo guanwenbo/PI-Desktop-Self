@@ -1,0 +1,20 @@
+packages/agent-runtime/src/antigravity-cli.test.ts
+  h_b98c004121ae66 1,23-24,28-29,31-45,226-275
+packages/agent-runtime/src/antigravity-cli.ts
+  h_b98c004121ae66 328-335,366-367,369-437,439,443-444,449-459,463,468-487,489-507,510,512,514-524,527,529-530,534,536-544,547,549-552,563-581
+packages/agent-runtime/src/runtime.test.ts
+  h_b98c004121ae66 11773-11793
+packages/agent-runtime/src/runtime.ts
+  h_b98c004121ae66 2534-2539
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "7491fa16d20dcbaea1ef34f4867ac50f2e9bbb90",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
