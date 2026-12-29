@@ -57,6 +57,7 @@ The scenarios are specified in
 | `e2e-window-snap.mjs` | `pnpm test:e2e:window-snap [--matrix --artifacts <new-directory>] [--baseline] [--external-pointer] [--prepare <directory>]` | Windows shell snapping, native frame pixels, resize/minimums, maximize/restore and fullscreen through production Main/Host services; [independent replay](../docs/project/windows-native-snap-replay.md) |
 | `e2e/run-window-snap.ps1` | Portable fixture `run.ps1 -Matrix -ArtifactDirectory <new-directory>` | Interactive baseline/candidate job with source/binary provenance and retained results, logs and pixel artifacts |
 | `e2e-smoke.mjs` | `pnpm test:e2e` | Protocol-level E2E against host-core, plus an optional live model |
+| `e2e/repeat.mjs` | `node scripts/e2e/repeat.mjs --runs N -- <cmd>` | Repeat a command N times and classify the outcome as consistent-pass, consistent-fail, or disagreement; exits non-zero unless every run passed (diagnostic amplifier, never a retry wrapper) |
 | `e2e-plan.mjs` | `pnpm test:e2e:plan` | Plan state, checkpoint artifact, and approval transitions |
 | `e2e-transcript-cache.mjs` | `pnpm test:e2e:transcript-cache` | Isolated Host RPC regression for large transcript cache creation, append plus middle Task rewrite, legacy cache recovery, paging, message navigation, invalid UTF-8 recovery, and process restart |
 | `e2e-plan-ui.mjs` | `pnpm test:e2e:plan-ui` | Plan approval through the rendered UI |

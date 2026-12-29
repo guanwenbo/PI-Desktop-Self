@@ -1496,6 +1496,25 @@ assertions, or add retries that hide a deterministic failure. When a scenario
 is not automated on the required platform, keep its status documented and
 identify the platform validation still needed.
 
+### Disagreement as Signal (Flaky Triage Protocol)
+
+The same commit producing different results across independent runs is the
+strongest signal of a hidden race or of external state that is not isolated.
+Do not retry to make it green.
+
+1. Repeat the suite `N` times with the diagnostic amplifier:
+   `node scripts/e2e/repeat.mjs --runs 5 -- <command> [args...]`. It exits 0
+   only when every run passed; a disagreement exits non-zero.
+2. Classify the outcome: `N/N` = consistent pass; `0/N` = deterministic
+   regression; `0 < k < N` = disagreement (treat as a bug in the product or
+   the test, not as noise).
+3. For a disagreement, compare the first failing run with a passing run at the
+   point where they diverge — duration, exit code, log tail, ports, IPC order,
+   environment variables, leaked `HOME` or shared state. Fix the cause, or
+   record the flake with its reproduction rate and a linked issue.
+4. Re-run `repeat.mjs` after the fix and require a consistent pass across the
+   same `N` runs.
+
 ## 7. MVP Scenario Catalog
 
 ### Runtime Resource Governance
