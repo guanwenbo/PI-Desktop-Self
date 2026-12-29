@@ -975,8 +975,10 @@ export const api = {
     invoke<void>(IPC.invoke.storageRemoveBackup, input),
   setSettings: (settings: AppSettings) =>
     invoke(IPC.invoke.settingsSet, validateSettingsWrite(settings)),
-  cliBackendsStatus: () =>
-    invoke<{ backends: CliBackendStatus[] }>(IPC.invoke.cliBackendsStatus),
+  cliBackendsStatus: (options?: { refresh?: boolean }) =>
+    invoke<{ backends: CliBackendStatus[] }>(IPC.invoke.cliBackendsStatus, {
+      refresh: options?.refresh === true,
+    }),
   cliBackendsSave: (settings: CliDelegationSettings) =>
     invoke<{ backends: CliBackendStatus[] }>(IPC.invoke.cliBackendsSave, settings),
   cliDelegationRun: (input: CliDelegationRunInput) =>
