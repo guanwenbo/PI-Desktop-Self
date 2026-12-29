@@ -541,6 +541,8 @@ export function rebuildChainsFromTranscript(
       isRecord(row.toolResult) && isRecord(row.toolResult.details)
         ? row.toolResult.details
         : undefined;
+    // A CLI delegate cannot be resumed, so it must never become a resumable chain.
+    if (details?.cliDelegate === true) continue;
     const delegationId =
       typeof details?.delegationId === "string" ? details.delegationId : "";
     // A `Task` row with no delegation id never produced a delegate — the call

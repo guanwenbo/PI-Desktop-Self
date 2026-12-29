@@ -725,6 +725,7 @@ function delegationSummary(record: DelegationRecord): Record<string, unknown> {
       ? { scratchReportPath: record.result.scratchReportPath }
       : {}),
     ...(record.resumedFrom ? { resumedFrom: record.resumedFrom } : {}),
+    ...(record.cliDelegate ? { cliDelegate: true } : {}),
     ...(record.modelChangedFrom
       ? { modelChangedFrom: record.modelChangedFrom }
       : {}),
@@ -5853,6 +5854,24 @@ ${catalog}`,
             this.noHistoryResumeMessage(resume),
           );
         }
+        let cliSessionPermission: SubagentPermission = "ask";
+        if (isCliProvider && (!definition.permission || definition.permission === "inherit")) {
+          try {
+            const snapshot = await this.host.call<{
+              session?: { permissionMode?: string };
+            }>("session.get", { id: this.sessionId, messageLimit: 1 });
+            const mode = snapshot?.session?.permissionMode;
+            cliSessionPermission =
+              mode === "auto" || mode === "accept-edits" || mode === "ask"
+                ? mode
+                : this.defaultPermissionMode;
+          } catch {
+            cliSessionPermission = this.defaultPermissionMode;
+          }
+        }
+        if (this.disposed || this.runCancelled || this.turnHadError || resumeEpoch !== this.turnEpoch) {
+          return this.subagentToolError(toolCallId, "The parent turn ended before delegation could start.");
+        }
         const delegationId = randomUUID();
         // ADR 0329: in an isolated session a delegate that can write files gets
         // its own worktree, keyed by its chain so a resume reuses it.
@@ -5977,79 +5996,76 @@ ${catalog}`,
             "Task:",
             task,
           ].join("\n\n");
-          let sessionPermission: SubagentPermission = "ask";
-          if (!definition.permission || definition.permission === "inherit") {
-            try {
-              const snapshot = await this.host.call<{
-                session?: { permissionMode?: string };
-              }>("session.get", { id: this.sessionId, messageLimit: 1 });
-              const mode = snapshot?.session?.permissionMode;
-              sessionPermission =
-                mode === "auto" || mode === "accept-edits" || mode === "ask"
-                  ? mode
-                  : this.defaultPermissionMode;
-            } catch {
-              sessionPermission = this.defaultPermissionMode;
-            }
-          }
           const denyPermissions = antigravityCliSubagentDenyRules({
             toolNames: declaredToolNames,
             permission: definition.permission,
-            sessionPermission,
+            sessionPermission: cliSessionPermission,
           });
           type CliRunFailure = { model: string; code: string; message: string };
-          const skippedFallbackFailures: CliRunFailure[] = [];
-          const seenCandidates = new Set([`${provider.id}/${provider.modelId}`]);
-          const fallbackCandidates: Array<{
-            provider: RuntimeProviderConfig;
-            level: SubagentThinkingLevel;
-          }> = [];
-          for (const pin of definition.fallbackModels ?? []) {
-            const key = subagentModelKey(pin);
-            const fallback = this.subagentProviders[key];
-            if (!fallback) {
-              skippedFallbackFailures.push({
-                model: key,
-                code: "FALLBACK_PROVIDER_UNAVAILABLE",
-                message: "fallback model is not resolved",
-              });
-              continue;
-            }
-            if (!isAntigravityCliProvider(fallback)) {
-              skippedFallbackFailures.push({
-                model: key,
-                code: "CLI_FALLBACK_UNSUPPORTED",
-                message: "fallback model is not an Antigravity CLI provider",
-              });
-              continue;
-            }
-            const signature = `${fallback.id}/${fallback.modelId}`;
-            if (seenCandidates.has(signature)) continue;
-            seenCandidates.add(signature);
-            const level = clampThinkingLevel(
-              fallback,
-              (thinkingOverride as SubagentThinkingLevel | undefined) ??
-                definition.thinkingLevel ??
-                this.thinkingLevel,
-            );
-            fallbackCandidates.push({ provider: fallback, level });
-          }
-          const candidates = [{ provider, level: thinkingLevel }, ...fallbackCandidates];
           runPromise = (async (): Promise<SubagentRunResult> => {
             const attemptFailures: CliRunFailure[] = [];
-            const allFailures = () => [...skippedFallbackFailures, ...attemptFailures];
             const failurePreamble = () =>
-              allFailures().map(
+              attemptFailures.map(
                 (failure) => `Model ${failure.model} failed (${failure.code}): ${failure.message}`,
               );
-            let last = candidates[0]!;
-            for (const [index, candidate] of candidates.entries()) {
-              last = candidate;
+            const fallbackPins = definition.fallbackModels ?? [];
+            let pinIndex = 0;
+            const tried = new Set([`${provider.id}/${provider.modelId}`]);
+            const nextFallback = (): {
+              provider: RuntimeProviderConfig;
+              level: SubagentThinkingLevel;
+            } | null => {
+              while (pinIndex < fallbackPins.length) {
+                const pin = fallbackPins[pinIndex++]!;
+                const key = subagentModelKey(pin);
+                const fallback = this.subagentProviders[key];
+                if (!fallback) {
+                  attemptFailures.push({
+                    model: key,
+                    code: "FALLBACK_PROVIDER_UNAVAILABLE",
+                    message: "fallback model is not resolved",
+                  });
+                  continue;
+                }
+                if (!isAntigravityCliProvider(fallback)) {
+                  attemptFailures.push({
+                    model: key,
+                    code: "CLI_FALLBACK_UNSUPPORTED",
+                    message: "fallback model is not an Antigravity CLI provider",
+                  });
+                  continue;
+                }
+                const signature = `${fallback.id}/${fallback.modelId}`;
+                if (tried.has(signature)) {
+                  attemptFailures.push({
+                    model: key,
+                    code: "FALLBACK_DUPLICATE",
+                    message: "duplicate fallback model",
+                  });
+                  continue;
+                }
+                tried.add(signature);
+                const level = clampThinkingLevel(
+                  fallback,
+                  (thinkingOverride as SubagentThinkingLevel | undefined) ??
+                    definition.thinkingLevel ??
+                    this.thinkingLevel,
+                );
+                return { provider: fallback, level };
+              }
+              return null;
+            };
+            let candidate: {
+              provider: RuntimeProviderConfig;
+              level: SubagentThinkingLevel;
+            } = { provider, level: thinkingLevel };
+            let attemptIndex = 0;
+            for (;;) {
               const cliLevel = (candidate.level === "omit"
                 ? clampThinkingLevel(candidate.provider, "medium")
                 : candidate.level) as ThinkingLevel;
               const attemptTask =
-                index === 0
+                attemptIndex === 0
                   ? cliPrompt
                   : `${cliPrompt}\n\nNote: an earlier CLI model attempt failed and may have left partial changes in the workspace. Inspect and account for them.`;
               const result = await runCliDelegation({
@@ -6064,8 +6080,7 @@ ${catalog}`,
                   : {}),
                 signal: abortSignal,
               });
-              const isLast = index === candidates.length - 1;
-              if (result.ok || abortSignal.aborted || isLast) {
+              if (result.ok || abortSignal.aborted) {
                 if (result.ok) {
                   record.modelId = candidate.provider.modelId;
                   record.thinkingLevel = candidate.level;
@@ -6073,18 +6088,14 @@ ${catalog}`,
                 const notes = failurePreamble();
                 const report = result.ok
                   ? [notes.join("\n"), result.output].filter(Boolean).join("\n\n")
-                  : [
-                      notes.join("\n"),
-                      result.error ?? "Antigravity CLI delegation failed",
-                    ]
+                  : [notes.join("\n"), result.error ?? "Antigravity CLI delegation aborted"]
                       .filter(Boolean)
                       .join("\n\n");
-                const failures = allFailures();
                 return {
                   agentName: definition.name,
                   modelId: candidate.provider.modelId,
                   thinkingLevel: candidate.level,
-                  status: result.ok ? "completed" : abortSignal.aborted ? "aborted" : "failed",
+                  status: result.ok ? "completed" : "aborted",
                   report,
                   turns: 1,
                   toolCalls: 0,
@@ -6103,15 +6114,10 @@ ${catalog}`,
                         },
                       }
                     : {}),
-                  ...(failures.length > 0 ? { modelFailures: failures } : {}),
+                  ...(attemptFailures.length > 0 ? { modelFailures: attemptFailures } : {}),
                   ...(result.ok
                     ? {}
-                    : {
-                        error: {
-                          code: "CLI_DELEGATION_FAILED",
-                          message: report,
-                        },
-                      }),
+                    : {}),
                 };
               }
               attemptFailures.push({
@@ -6119,16 +6125,25 @@ ${catalog}`,
                 code: "CLI_DELEGATION_FAILED",
                 message: result.error ?? "failed",
               });
+              const next = nextFallback();
+              if (!next) {
+                const report =
+                  failurePreamble().join("\n") || "Antigravity CLI delegation failed";
+                return {
+                  agentName: definition.name,
+                  modelId: candidate.provider.modelId,
+                  thinkingLevel: candidate.level,
+                  status: "failed",
+                  report,
+                  turns: 1,
+                  toolCalls: 0,
+                  ...(attemptFailures.length > 0 ? { modelFailures: attemptFailures } : {}),
+                  error: { code: "CLI_DELEGATION_FAILED", message: report },
+                };
+              }
+              candidate = next;
+              attemptIndex += 1;
             }
-            return {
-              agentName: definition.name,
-              modelId: last.provider.modelId,
-              thinkingLevel: last.level,
-              status: abortSignal.aborted ? "aborted" : "failed",
-              report: failurePreamble().join("\n") || "Antigravity CLI delegation failed",
-              turns: 1,
-              toolCalls: 0,
-            };
           })();
         } else {
         let subagentRun: SubagentRun;
@@ -6263,6 +6278,7 @@ ${catalog}`,
             startedAt,
             modelId: provider.modelId,
             thinkingLevel,
+            ...(isCliProvider ? { cliDelegate: true } : {}),
             ...(resumedChain ? { resumedFrom: resume } : {}),
           },
         };
@@ -6373,7 +6389,11 @@ ${catalog}`,
         ...result,
         status: "failed",
         report: truncateTextWithMarker(`${message}\n\n${result.report}`, MAX_SUBAGENT_REPORT_CHARS, "\n[report truncated]\n"),
-        error: { code: "SUBAGENT_PARENT_FAILED", message, resumeId: record.delegationId },
+        error: {
+          code: "SUBAGENT_PARENT_FAILED",
+          message,
+          ...(record.cliDelegate === true ? {} : { resumeId: record.delegationId }),
+        },
       };
     }
     record.status =
