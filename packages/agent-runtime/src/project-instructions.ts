@@ -10,8 +10,8 @@ const INSTRUCTION_FILE_NAMES = [
 ];
 // The global file and the project chain have independent budgets so an
 // oversized global file can never starve project instructions.
-const MAX_GLOBAL_INSTRUCTION_BYTES = 32 * 1024;
-const MAX_PROJECT_INSTRUCTION_BYTES = 32 * 1024;
+export const MAX_GLOBAL_INSTRUCTION_BYTES = 32 * 1024;
+export const MAX_PROJECT_INSTRUCTION_BYTES = 32 * 1024;
 const GLOBAL_INSTRUCTION_PATH = join(homedir(), ".pi", "agent", "AGENTS.md");
 const GLOBAL_INSTRUCTION_SOURCE = "~/.pi/agent/AGENTS.md";
 
