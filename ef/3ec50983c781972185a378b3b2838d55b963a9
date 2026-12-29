@@ -1,0 +1,14 @@
+apps/desktop/electron/main/antigravity-cli.ts
+  h_b98c004121ae66 158,160-165,171,174,192-200,223
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "ef3ec50983c781972185a378b3b2838d55b963a9",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
