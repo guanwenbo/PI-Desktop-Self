@@ -30,7 +30,7 @@ import {
   type CliDelegationRunResult,
   type MessageUsage,
   type ThinkingLevel,
-  type SubagentDefinition,
+  type SubagentPermission,
 } from "@pi-desktop/shared";
 import type { RuntimeProviderConfig } from "./provider-binding.js";
 
@@ -40,29 +40,40 @@ const CLI_SHELL_TOOL_RULES = ["command(*)"];
 const CLI_PRIVILEGED_TOOL_RULES = ["mcp(*)", "read_url(*)", "execute_url(*)", "download_url(*)"];
 
 /**
- * CLI deny rules for one subagent definition. The CLI's own tool names differ
- * from PI-Desktop's, so the definition's tool allowlist and permission scope
+ * CLI deny rules for one subagent. The CLI's own tool names differ from
+ * PI-Desktop's, so the resolved tool allowlist and effective permission scope
  * map onto CLI permission categories:
  *
- * - Read/Glob/Grep -> read_file, Bash -> command, Edit/Write -> write_file
- * - MCP and URL tools are denied unless the definition inherits parent tools
- * - `ask` denies every mutating/exec tool (no interactive prompt exists in
- *   print mode); `accept-edits` keeps edits but denies command/MCP/URL tools
+ * - resolved Read/Glob/Grep -> read_file, Bash -> command, Edit/Write -> write_file
+ * - MCP and URL tools are denied unless the resolved tools include one
+ * - effective permission (`ask` when inherited and the session mode is unknown)
+ *   gates mutations: `ask` denies write/shell/MCP/URL, `accept-edits` denies
+ *   shell/MCP/URL, `auto` relies on the tool allowlist
  */
-export function antigravityCliSubagentDenyRules(
-  definition: Pick<SubagentDefinition, "tools" | "inheritTools" | "permission">,
-): string[] {
-  const inherited = definition.inheritTools === true;
-  const tools = new Set(definition.tools);
-  const canRead = inherited || tools.has("Read") || tools.has("Glob") || tools.has("Grep");
-  const canWrite = inherited || tools.has("Edit") || tools.has("Write");
-  const canShell = inherited || tools.has("Bash");
+export function antigravityCliSubagentDenyRules(input: {
+  toolNames: readonly string[];
+  permission?: SubagentPermission;
+  sessionPermission?: SubagentPermission;
+}): string[] {
+  const tools = new Set(input.toolNames);
+  const canRead = tools.has("Read") || tools.has("Glob") || tools.has("Grep");
+  const canWrite = tools.has("Edit") || tools.has("Write");
+  const canShell = tools.has("Bash");
+  const canPrivileged = [...tools].some((name) =>
+    /(?:^|[_-])(mcp|web|fetch|http|url|browser)/i.test(name),
+  );
   const deny = new Set<string>();
   if (!canRead) for (const rule of CLI_READ_TOOL_RULES) deny.add(rule);
   if (!canWrite) for (const rule of CLI_WRITE_TOOL_RULES) deny.add(rule);
   if (!canShell) for (const rule of CLI_SHELL_TOOL_RULES) deny.add(rule);
-  if (!inherited) for (const rule of CLI_PRIVILEGED_TOOL_RULES) deny.add(rule);
-  const permission = definition.permission ?? "inherit";
+  if (!canPrivileged) for (const rule of CLI_PRIVILEGED_TOOL_RULES) deny.add(rule);
+  const defined =
+    input.permission && input.permission !== "inherit" ? input.permission : undefined;
+  const inherited =
+    input.sessionPermission && input.sessionPermission !== "inherit"
+      ? input.sessionPermission
+      : "ask";
+  const permission = defined ?? inherited;
   if (permission === "ask") {
     for (const rule of [
       ...CLI_WRITE_TOOL_RULES,

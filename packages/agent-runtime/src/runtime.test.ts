@@ -15420,6 +15420,13 @@ describe("isolated-session subagent worktrees (ADR 0329)", () => {
     expect(delegateWorktreeNote({ result: "noChanges" }, resume)).toContain("no file changes");
     expect(delegateWorktreeNote({ result: "notMerged", reason: "busy" }, resume)).toContain("busy");
     expect(delegateWorktreeNote({ result: "none" }, resume)).toBe("");
+    const cliConflict = delegateWorktreeNote({ result: "conflict", files: ["a.ts"] }, resume, false);
+    expect(cliConflict).toContain("a.ts");
+    expect(cliConflict).not.toContain("Task(resume");
+    expect(cliConflict).toContain("cannot be resumed");
+    const cliKept = delegateWorktreeNote({ result: "kept" }, resume, false);
+    expect(cliKept).not.toContain("Task(resume");
+    expect(cliKept).toContain("cannot be resumed");
   });
 });
 
