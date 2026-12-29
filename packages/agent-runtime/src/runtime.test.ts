@@ -11770,6 +11770,27 @@ describe("DesktopAgentRuntime subagents", () => {
     });
     expect(listed.map((entry: any) => entry.latestDelegationId)).toEqual(["d-native"]);
     await runtime.dispose();
+
+    // A disabled/removed CLI backend leaves no resolved binding or model id;
+    // the raw definition pin still identifies the legacy CLI row.
+    const unavailableRuntime = createRuntime({
+      subagents: [cliReviewer],
+      history: [
+        legacyRow(
+          "legacy-cli-unavailable",
+          "d-cli-unavailable",
+          "cli-reviewer",
+          "gemini-4-neon",
+          {},
+        ),
+      ],
+    });
+    expect(
+      (unavailableRuntime as any).delegationChains.resumableList({
+        runningDelegationIds: new Set(),
+      }),
+    ).toEqual([]);
+    await unavailableRuntime.dispose();
   });
 
   it("keeps running delegates after the parent run ends", async () => {

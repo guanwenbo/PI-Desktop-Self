@@ -1,4 +1,4 @@
-import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -20,11 +20,29 @@ beforeAll(() => {
   fakeBinary = join(dir, "agy");
   // Mimics `agy --print ... --output-format json`: prints JSON whose response
   // echoes the received arguments so tests can assert the invocation.
+  const descendantPidFile = join(dir, "descendant.pid");
+  const stubbornReadyFile = join(dir, "stubborn-term.ready");
   writeFileSync(
     fakeBinary,
     `#!${process.execPath}
+const { spawn } = require("node:child_process");
+const { writeFileSync } = require("node:fs");
 const argv = process.argv.slice(2);
-if (argv.some((arg) => arg.includes("SLOW"))) {
+if (argv.some((arg) => arg.includes("STUBBORN_TERM"))) {
+  process.on("SIGTERM", () => {
+    setTimeout(() => process.exit(0), 400);
+  });
+  writeFileSync(${JSON.stringify(stubbornReadyFile)}, "ready");
+  setTimeout(() => {}, 60000);
+} else if (argv.some((arg) => arg.includes("STUBBORN_DESCENDANT"))) {
+  const child = spawn(
+    process.execPath,
+    ["-e", "process.on('SIGTERM', () => {}); setInterval(() => {}, 1000);"],
+    { stdio: "ignore" },
+  );
+  writeFileSync(${JSON.stringify(descendantPidFile)}, String(child.pid));
+  setTimeout(() => {}, 60000);
+} else if (argv.some((arg) => arg.includes("SLOW"))) {
   setTimeout(() => process.exit(0), 60000);
 } else {
   const status = argv.includes("FAIL") ? "ERROR" : "SUCCESS";
@@ -203,6 +221,56 @@ describe("Antigravity CLI delegation", () => {
     const result = await pending;
     expect(result.ok).toBe(false);
     expect(result.error).toContain("aborted");
+  });
+
+  it("waits for the child to close before reporting an aborted attempt", async () => {
+    const readyFile = join(dir, "stubborn-term.ready");
+    rmSync(readyFile, { force: true });
+    const controller = new AbortController();
+    const pending = delegateWithAntigravityCli({
+      task: "STUBBORN_TERM",
+      cwd: dir,
+      binaryPath: fakeBinary,
+      signal: controller.signal,
+      timeoutMs: 5000,
+    });
+    for (let attempt = 0; attempt < 200 && !existsSync(readyFile); attempt += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    expect(existsSync(readyFile)).toBe(true);
+    const started = Date.now();
+    controller.abort();
+    const result = await pending;
+    expect(result.ok).toBe(false);
+    expect(result.error).toContain("aborted");
+    expect(Date.now() - started).toBeGreaterThanOrEqual(300);
+  });
+
+  it("kills descendants in the CLI process group on timeout", async () => {
+    const pidFile = join(dir, "descendant.pid");
+    rmSync(pidFile, { force: true });
+    let descendantPid = 0;
+    try {
+      const result = await delegateWithAntigravityCli({
+        task: "STUBBORN_DESCENDANT",
+        cwd: dir,
+        binaryPath: fakeBinary,
+        timeoutMs: 400,
+      });
+      expect(result.ok).toBe(false);
+      expect(result.error).toContain("timed out");
+      descendantPid = Number(readFileSync(pidFile, "utf8"));
+      expect(descendantPid).toBeGreaterThan(0);
+      expect(() => process.kill(descendantPid, 0)).toThrow();
+    } finally {
+      if (descendantPid > 0) {
+        try {
+          process.kill(descendantPid, "SIGKILL");
+        } catch {
+          // already gone
+        }
+      }
+    }
   });
 
   it("dispatches the registered Antigravity adapter", async () => {

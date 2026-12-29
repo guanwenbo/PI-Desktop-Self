@@ -325,66 +325,14 @@ export async function completeWithAntigravityCli(
       error.name = "AbortError";
       throw error;
     }
-    const stdout = await new Promise<string>((resolve, reject) => {
-      const child = spawn(binary, args, {
-        cwd,
-        env: { ...process.env, AGY_CLI_GRAPHICS: "off" },
-        stdio: ["ignore", "pipe", "pipe"],
-      });
-      let out = "";
-      let err = "";
-      let settled = false;
-      const MAX_BUFFER = 4 * 1024 * 1024;
-      const finish = (error: Error | null, value?: string) => {
-        if (settled) return;
-        settled = true;
-        input.signal?.removeEventListener("abort", onAbort);
-        if (error) reject(error);
-        else resolve(value ?? "");
-      };
-      const killChild = () => {
-        if (child.exitCode !== null || child.killed) return;
-        child.kill("SIGTERM");
-        const timer = setTimeout(() => {
-          try {
-            child.kill("SIGKILL");
-          } catch {
-            // process already gone
-          }
-        }, 2000);
-        timer.unref?.();
-      };
-      const onAbort = () => {
-        killChild();
-        const error = new Error("Antigravity CLI call aborted");
-        error.name = "AbortError";
-        finish(error);
-      };
-      input.signal?.addEventListener("abort", onAbort, { once: true });
-      child.stdout?.on("data", (chunk: Buffer) => {
-        out += chunk.toString("utf8");
-        if (out.length > MAX_BUFFER) {
-          killChild();
-          finish(new Error("Antigravity CLI output exceeded the size limit"));
-        }
-      });
-      child.stderr?.on("data", (chunk: Buffer) => {
-        err += chunk.toString("utf8");
-        if (err.length > 64 * 1024) err = err.slice(-64 * 1024);
-      });
-      child.on("error", (error) => finish(error));
-      child.on("close", (code) => {
-        if (settled) return;
-        if (code !== 0) {
-          finish(
-            new Error(
-              `Antigravity CLI exited with code ${code}${err.trim() ? `: ${err.trim().slice(0, 500)}` : ""}`,
-            ),
-          );
-          return;
-        }
-        finish(null, out);
-      });
+    const stdout = await runCliProcess({
+      binary,
+      args,
+      cwd,
+      ...(input.signal ? { signal: input.signal } : {}),
+      maxBufferBytes: 4 * 1024 * 1024,
+      abortErrorMessage: "Antigravity CLI call aborted",
+      outputLimitErrorMessage: "Antigravity CLI output exceeded the size limit",
     });
     let payload: CliJsonResult;
     try {
@@ -415,71 +363,193 @@ export async function completeWithAntigravityCli(
 }
 
 const DEFAULT_DELEGATION_TIMEOUT_MS = 30 * 60 * 1000;
+const CLI_KILL_GRACE_MS = 2000;
+const CLI_STDERR_LIMIT = 64 * 1024;
 
-function runProcess(
-  binary: string,
-  args: string[],
-  options: { cwd: string; signal?: AbortSignal; timeoutMs: number },
-): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const child = spawn(binary, args, {
-      cwd: options.cwd,
-      env: { ...process.env, AGY_CLI_GRAPHICS: "off" },
-      stdio: ["ignore", "pipe", "pipe"],
-    });
-    let out = "";
-    let err = "";
-    let settled = false;
-    let timedOut = false;
-    const MAX_BUFFER = 8 * 1024 * 1024;
-    const finish = (error: Error | null, value?: string) => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timeoutTimer);
-      options.signal?.removeEventListener("abort", onAbort);
-      if (error) reject(error);
-      else resolve(value ?? "");
-    };
-    const killChild = () => {
-      if (child.exitCode !== null || child.killed) return;
-      child.kill("SIGTERM");
-      const timer = setTimeout(() => {
+type CliProcessOptions = {
+  binary: string;
+  args: string[];
+  cwd: string;
+  signal?: AbortSignal;
+  timeoutMs?: number;
+  timeoutErrorMessage?: string;
+  maxBufferBytes: number;
+  abortErrorMessage: string;
+  outputLimitErrorMessage: string;
+};
+
+/** True while any process in the POSIX process group is still alive. */
+function processGroupAlive(pid: number): boolean {
+  try {
+    process.kill(-pid, 0);
+    return true;
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === "EPERM";
+  }
+}
+
+function killCliProcessTree(child: ReturnType<typeof spawn>, signal: NodeJS.Signals): void {
+  const pid = child.pid;
+  if (!pid) return;
+  if (process.platform === "win32") {
+    // Windows needs taskkill /T to reach spawned descendants; child.kill() only
+    // terminates the direct process.
+    try {
+      const killer = spawn("taskkill", ["/pid", String(pid), "/T", "/F"], {
+        stdio: "ignore",
+        windowsHide: true,
+      });
+      killer.on("error", () => {
         try {
           child.kill("SIGKILL");
         } catch {
           // process already gone
         }
-      }, 2000);
-      timer.unref?.();
+      });
+    } catch {
+      // process already gone
+    }
+    return;
+  }
+  try {
+    // The child is spawned detached as its own group leader, so a negative pid
+    // reaches the CLI and any descendants it spawned.
+    process.kill(-pid, signal);
+    return;
+  } catch {
+    // Fall back to the direct child when the group is already gone.
+  }
+  if (child.exitCode === null) {
+    try {
+      child.kill(signal);
+    } catch {
+      // process already gone
+    }
+  }
+}
+
+/**
+ * Run one CLI process and only report termination after it has actually closed.
+ * Abort, timeout and output-limit stops escalate SIGTERM -> SIGKILL for the
+ * whole process group so a fallback attempt or worktree settlement can never
+ * race a still-running CLI writer.
+ */
+function runCliProcess(options: CliProcessOptions): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const child = spawn(options.binary, options.args, {
+      cwd: options.cwd,
+      env: { ...process.env, AGY_CLI_GRAPHICS: "off" },
+      stdio: ["ignore", "pipe", "pipe"],
+      detached: process.platform !== "win32",
+      windowsHide: true,
+    });
+    let out = "";
+    let err = "";
+    let settled = false;
+    let childClosed = false;
+    let terminationError: Error | null = null;
+    let timeoutTimer: ReturnType<typeof setTimeout> | undefined;
+    let forceKillTimer: ReturnType<typeof setTimeout> | undefined;
+    let groupPollTimer: ReturnType<typeof setTimeout> | undefined;
+    const clearTimers = () => {
+      if (timeoutTimer) clearTimeout(timeoutTimer);
+      if (forceKillTimer) clearTimeout(forceKillTimer);
+      if (groupPollTimer) clearTimeout(groupPollTimer);
+      timeoutTimer = forceKillTimer = groupPollTimer = undefined;
+    };
+    const finish = (error: Error | null, value?: string) => {
+      if (settled) return;
+      settled = true;
+      clearTimers();
+      options.signal?.removeEventListener("abort", onAbort);
+      if (error) reject(error);
+      else resolve(value ?? "");
+    };
+    const settleTerminationIfDone = () => {
+      if (settled || !terminationError || !childClosed) return;
+      const pid = child.pid;
+      if (process.platform === "win32" || !pid || !processGroupAlive(pid)) {
+        finish(terminationError);
+        return;
+      }
+      // The direct child closed, but a descendant in the same group survived
+      // SIGTERM. Force-kill the group and wait briefly for it to disappear.
+      if (forceKillTimer) {
+        clearTimeout(forceKillTimer);
+        forceKillTimer = undefined;
+      }
+      killCliProcessTree(child, "SIGKILL");
+      const deadline = Date.now() + CLI_KILL_GRACE_MS;
+      const poll = () => {
+        if (settled) return;
+        if (!processGroupAlive(pid) || Date.now() >= deadline) {
+          finish(terminationError);
+          return;
+        }
+        groupPollTimer = setTimeout(poll, 50);
+        groupPollTimer.unref?.();
+      };
+      groupPollTimer = setTimeout(poll, 50);
+      groupPollTimer.unref?.();
+    };
+    const terminate = (error: Error) => {
+      if (settled || terminationError) return;
+      terminationError = error;
+      if (timeoutTimer) {
+        clearTimeout(timeoutTimer);
+        timeoutTimer = undefined;
+      }
+      killCliProcessTree(child, "SIGTERM");
+      forceKillTimer = setTimeout(() => {
+        forceKillTimer = undefined;
+        killCliProcessTree(child, "SIGKILL");
+      }, CLI_KILL_GRACE_MS);
+      forceKillTimer.unref?.();
     };
     const onAbort = () => {
-      killChild();
-      const error = new Error("CLI delegation aborted");
+      const error = new Error(options.abortErrorMessage);
       error.name = "AbortError";
-      finish(error);
+      terminate(error);
     };
-    const timeoutTimer = setTimeout(() => {
-      timedOut = true;
-      killChild();
-      finish(new Error(`CLI delegation timed out after ${options.timeoutMs}ms`));
-    }, options.timeoutMs);
-    timeoutTimer.unref?.();
+    if (options.timeoutMs && options.timeoutMs > 0) {
+      timeoutTimer = setTimeout(() => {
+        terminate(
+          new Error(
+            options.timeoutErrorMessage ??
+              `CLI process timed out after ${options.timeoutMs}ms`,
+          ),
+        );
+      }, options.timeoutMs);
+      timeoutTimer.unref?.();
+    }
     options.signal?.addEventListener("abort", onAbort, { once: true });
     child.stdout?.on("data", (chunk: Buffer) => {
+      if (settled || terminationError) return;
       out += chunk.toString("utf8");
-      if (out.length > MAX_BUFFER) {
-        killChild();
-        finish(new Error("CLI delegation output exceeded the size limit"));
+      if (out.length > options.maxBufferBytes) {
+        terminate(new Error(options.outputLimitErrorMessage));
       }
     });
     child.stderr?.on("data", (chunk: Buffer) => {
+      if (settled || terminationError) return;
       err += chunk.toString("utf8");
-      if (err.length > 64 * 1024) err = err.slice(-64 * 1024);
+      if (err.length > CLI_STDERR_LIMIT) err = err.slice(-CLI_STDERR_LIMIT);
     });
-    child.on("error", (error) => finish(error));
+    child.on("error", (error) => {
+      if (terminationError) {
+        childClosed = true;
+        settleTerminationIfDone();
+      } else {
+        finish(error);
+      }
+    });
     child.on("close", (code) => {
+      childClosed = true;
       if (settled) return;
-      if (timedOut) return;
+      if (terminationError) {
+        settleTerminationIfDone();
+        return;
+      }
       if (code !== 0) {
         finish(
           new Error(
@@ -490,6 +560,25 @@ function runProcess(
       }
       finish(null, out);
     });
+    if (options.signal?.aborted) onAbort();
+  });
+}
+
+function runProcess(
+  binary: string,
+  args: string[],
+  options: { cwd: string; signal?: AbortSignal; timeoutMs: number },
+): Promise<string> {
+  return runCliProcess({
+    binary,
+    args,
+    cwd: options.cwd,
+    ...(options.signal ? { signal: options.signal } : {}),
+    timeoutMs: options.timeoutMs,
+    timeoutErrorMessage: `CLI delegation timed out after ${options.timeoutMs}ms`,
+    maxBufferBytes: 8 * 1024 * 1024,
+    abortErrorMessage: "CLI delegation aborted",
+    outputLimitErrorMessage: "CLI delegation output exceeded the size limit",
   });
 }
 
