@@ -8,7 +8,6 @@
 import { execFile } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { app } from "electron";
 import {
   CLI_BACKENDS,
   THINKING_LEVELS,
@@ -156,18 +155,23 @@ type CliProbeCache = { settings: CliDelegationSettings; backends: CliBackendStat
 
 let cachedProbe: CliProbeCache | null | undefined;
 
-function probeCacheFile(): string | undefined {
+async function probeCacheFile(): Promise<string | undefined> {
   try {
-    return join(app.getPath("userData"), "cli-backends-cache.json");
+    const electron = (await import("electron")) as unknown as {
+      app?: { getPath(name: string): string };
+    };
+    return electron.app
+      ? join(electron.app.getPath("userData"), "cli-backends-cache.json")
+      : undefined;
   } catch {
     return undefined;
   }
 }
 
-function loadCachedProbe(): CliProbeCache | null {
+async function loadCachedProbe(): Promise<CliProbeCache | null> {
   if (cachedProbe !== undefined) return cachedProbe;
   cachedProbe = null;
-  const file = probeCacheFile();
+  const file = await probeCacheFile();
   if (!file) return null;
   try {
     const parsed = JSON.parse(readFileSync(file, "utf8")) as Partial<CliProbeCache>;
@@ -185,13 +189,15 @@ function loadCachedProbe(): CliProbeCache | null {
 
 function storeCachedProbe(next: CliProbeCache): void {
   cachedProbe = next;
-  const file = probeCacheFile();
-  if (!file) return;
-  try {
-    writeFileSync(file, JSON.stringify(next), "utf8");
-  } catch {
-    // Best-effort persistence; the in-memory cache still serves this session.
-  }
+  void (async () => {
+    const file = await probeCacheFile();
+    if (!file) return;
+    try {
+      writeFileSync(file, JSON.stringify(next), "utf8");
+    } catch {
+      // Best-effort persistence; the in-memory cache still serves this session.
+    }
+  })();
 }
 
 /** Test hook: forget the cached probe result. */
@@ -214,7 +220,7 @@ export async function probeCliBackends(
   options: { refresh?: boolean } = {},
 ): Promise<CliBackendStatus[]> {
   const settings = normalizeCliDelegationSettings(rawSettings);
-  const cached = options.refresh ? null : loadCachedProbe();
+  const cached = options.refresh ? null : await loadCachedProbe();
   const requestedBinary = settings.backends?.["antigravity-cli"]?.binaryPath ?? "";
   const cachedBinary = cached?.settings.backends?.["antigravity-cli"]?.binaryPath ?? "";
   const cachedCli = cached?.backends.find((status) => status.id === "antigravity-cli");
