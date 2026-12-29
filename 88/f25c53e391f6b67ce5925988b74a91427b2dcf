@@ -1,0 +1,34 @@
+apps/desktop/electron/main/plugin-dev-tools.ts
+  h_b98c004121ae66 39-40,44-45
+apps/desktop/electron/main/plugin-runtime.ts
+  h_b98c004121ae66 2238-2241,2246,2249
+apps/desktop/resources/skills/plugin-development.md
+  h_b98c004121ae66 22-28
+apps/desktop/test/plugin-hot-reload-runtime.test.mjs
+  h_b98c004121ae66 1-102
+apps/desktop/test/plugin-hot-reload.test.mjs
+  h_b98c004121ae66 147-152
+crates/host-core/src/user_skills.rs
+  h_b98c004121ae66 1194-1200,1250-1259
+crates/host-core/src/user_skills/tests.rs
+  h_b98c004121ae66 854-889
+packages/plugin-devkit/src/check.test.ts
+  h_b98c004121ae66 112
+packages/plugin-devkit/src/check.ts
+  h_b98c004121ae66 122-123,180,183,222,230,242,249-253,263,274,282,301,306,311
+packages/plugin-devkit/src/pack.test.ts
+  h_b98c004121ae66 1,4,225-253
+packages/plugin-devkit/src/pack.ts
+  h_b98c004121ae66 1-2,162-172
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "88f25c53e391f6b67ce5925988b74a91427b2dcf",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
