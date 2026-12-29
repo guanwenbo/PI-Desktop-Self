@@ -1191,7 +1191,13 @@ impl UserSkillRegistry {
             );
         }
         place_dir(source_dir, &target_dir, mode)?;
-        self.finish_import(&id, level, project_path, input.enabled)
+        match self.finish_import(&id, level, project_path, input.enabled) {
+            Ok(record) => Ok(record),
+            Err(error) => {
+                let _ = fs::remove_dir_all(&target_dir);
+                Err(error)
+            }
+        }
     }
 
     fn finish_import(
@@ -1241,7 +1247,16 @@ impl UserSkillRegistry {
         if document.len() > MAX_SKILL_BYTES {
             bail!("SKILL_INVALID: document exceeds {MAX_SKILL_BYTES} bytes");
         }
-        fs::write(&record.path, document)?;
+        // A `link` import keeps record.path as a symlink to the source file:
+        // write through the resolved target so the external editor still sees
+        // the update and the link itself survives.
+        let target = fs::canonicalize(&record.path).unwrap_or_else(|_| PathBuf::from(&record.path));
+        let tmp_path = format!("{}.{}.tmp", target.display(), Uuid::new_v4());
+        fs::write(&tmp_path, document)?;
+        if let Err(error) = fs::rename(&tmp_path, &target) {
+            let _ = fs::remove_file(&tmp_path);
+            return Err(error.into());
+        }
         if let Some(enabled) = input.enabled {
             self.state.set_enabled(
                 SKILL_KIND,

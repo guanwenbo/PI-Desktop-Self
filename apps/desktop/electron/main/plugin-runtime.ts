@@ -2235,15 +2235,18 @@ export class PluginRuntime {
       throw new Error(`PLUGIN_INVALID: ${validated.error}`);
     }
     const manifest = validated.manifest;
-    await this.unload(manifest.id);
-
+    // Static entry checks run BEFORE unloading the running plugin: a missing,
+    // escaping or non-file main entry is rejected while the previous version
+    // keeps serving. Failures later in this load (syntax error, onLoad throw)
+    // can still leave no plugin running — the caller sees the error.
     const mainPath = resolveInsidePlugin(pluginPath, manifest.main);
     if (!mainPath) {
       throw new Error("PLUGIN_INVALID: main entry must stay inside the plugin directory");
     }
-    if (!existsSync(mainPath)) {
+    if (!existsSync(mainPath) || !statSync(mainPath).isFile()) {
       throw new Error("PLUGIN_LOAD_FAILED: main entry missing");
     }
+    await this.unload(manifest.id);
 
     // Legacy `fs.*.workspace` names resolve to the scoped form, so an install
     // recorded before scopes existed keeps working -- with the reduced reach

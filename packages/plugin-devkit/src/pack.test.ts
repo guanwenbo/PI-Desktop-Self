@@ -1,7 +1,7 @@
-import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { pack } from "./pack.js";
 import { scaffold } from "./templates.js";
@@ -222,4 +222,33 @@ describe("pack", () => {
     },
   );
 
+
+  it("keeps the previous package intact and leaves no temp file when the write phase fails", async () => {
+    const dir = join(await tempDir(), "atomic");
+    await scaffold({ dir, template: "panel-basic" });
+    const first = await pack(dir);
+    const before = await readFile(first.packagePath);
+    const outDir = dirname(first.packagePath);
+    // Read-only output directory: creating the sibling temp file fails, while
+    // the existing package file itself is still intact.
+    await chmod(outDir, 0o555);
+    try {
+      await expect(pack(dir)).rejects.toThrow();
+    } finally {
+      await chmod(outDir, 0o755);
+    }
+    expect(await readFile(first.packagePath)).toEqual(before);
+    const leftovers = (await readdir(outDir)).filter((name) => name.includes(".tmp-"));
+    expect(leftovers).toEqual([]);
+  });
+
+  it("removes the temp file when the pack succeeds", async () => {
+    const dir = join(await tempDir(), "atomic-ok");
+    await scaffold({ dir, template: "panel-basic" });
+    const result = await pack(dir);
+    const leftovers = (await readdir(dirname(result.packagePath))).filter((name) =>
+      name.includes(".tmp-"),
+    );
+    expect(leftovers).toEqual([]);
+  });
 });

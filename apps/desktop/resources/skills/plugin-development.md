@@ -19,6 +19,13 @@ runtime compatibility, permission grants, successful loading, or marketplace app
 3. `PluginCheck` — validate the plugin. Fix every error; treat warnings as review notes.
 4. `PluginPack` — produce `dist/<id>-<version>.piplug`, installable from the plugins page.
 
+If `PluginCheck` or `PluginPack` fails, read the reported errors (each carries a stable `code`
+and, when known, the `file` it is about), fix them, and retry at most once. If the second attempt
+still fails, stop and report the diagnostics to the user instead of looping. A static entry check
+failure (missing, escaping or non-file `main`) leaves the previously loaded version running; a
+runtime failure inside `onLoad` can still leave no version loaded, so restore or re-load the last
+known-good state before moving on.
+
 Templates: `panel-basic` (a webview panel), `agent-tool-basic` (a tool the agent can call),
 `skill-pack` (instruction documents only), `full-demo` (all three plus a setting).
 

@@ -36,11 +36,13 @@ function formatCheck(result: CheckResult): string {
   const lines: string[] = [];
   if (result.errors.length) {
     lines.push(`${result.errors.length} error(s):`);
-    for (const issue of result.errors) lines.push(`- [${issue.code}] ${issue.message}`);
+    for (const issue of result.errors)
+      lines.push(`- [${issue.code}]${issue.file ? ` (${issue.file})` : ""} ${issue.message}`);
   }
   if (result.warnings.length) {
     lines.push(`${result.warnings.length} warning(s):`);
-    for (const issue of result.warnings) lines.push(`- [${issue.code}] ${issue.message}`);
+    for (const issue of result.warnings)
+      lines.push(`- [${issue.code}]${issue.file ? ` (${issue.file})` : ""} ${issue.message}`);
   }
   return lines.join("\n");
 }
