@@ -364,6 +364,7 @@ export async function completeWithAntigravityCli(
 
 const DEFAULT_DELEGATION_TIMEOUT_MS = 30 * 60 * 1000;
 const CLI_KILL_GRACE_MS = 2000;
+const CLI_TERMINATION_DEADLINE_MS = CLI_KILL_GRACE_MS + 1000;
 const CLI_STDERR_LIMIT = 64 * 1024;
 
 type CliProcessOptions = {
@@ -388,34 +389,63 @@ function processGroupAlive(pid: number): boolean {
   }
 }
 
-function killCliProcessTree(child: ReturnType<typeof spawn>, signal: NodeJS.Signals): void {
+function killCliProcessTree(
+  child: ReturnType<typeof spawn>,
+  signal: NodeJS.Signals,
+): Promise<void> {
   const pid = child.pid;
-  if (!pid) return;
+  if (!pid) return Promise.resolve();
   if (process.platform === "win32") {
     // Windows needs taskkill /T to reach spawned descendants; child.kill() only
-    // terminates the direct process.
-    try {
-      const killer = spawn("taskkill", ["/pid", String(pid), "/T", "/F"], {
-        stdio: "ignore",
-        windowsHide: true,
-      });
-      killer.on("error", () => {
+    // terminates the direct process. Resolve only after taskkill exits (or its
+    // bounded fallback fires) so settlement cannot race surviving descendants.
+    return new Promise((resolve) => {
+      let done = false;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const finishKiller = () => {
+        if (done) return;
+        done = true;
+        if (timer) clearTimeout(timer);
+        resolve();
+      };
+      timer = setTimeout(() => {
         try {
           child.kill("SIGKILL");
         } catch {
           // process already gone
         }
-      });
-    } catch {
-      // process already gone
-    }
-    return;
+        finishKiller();
+      }, CLI_KILL_GRACE_MS);
+      timer.unref?.();
+      try {
+        const killer = spawn("taskkill", ["/pid", String(pid), "/T", "/F"], {
+          stdio: "ignore",
+          windowsHide: true,
+        });
+        killer.once("close", finishKiller);
+        killer.once("error", () => {
+          try {
+            child.kill("SIGKILL");
+          } catch {
+            // process already gone
+          }
+          finishKiller();
+        });
+      } catch {
+        try {
+          child.kill("SIGKILL");
+        } catch {
+          // process already gone
+        }
+        finishKiller();
+      }
+    });
   }
   try {
     // The child is spawned detached as its own group leader, so a negative pid
     // reaches the CLI and any descendants it spawned.
     process.kill(-pid, signal);
-    return;
+    return Promise.resolve();
   } catch {
     // Fall back to the direct child when the group is already gone.
   }
@@ -426,6 +456,7 @@ function killCliProcessTree(child: ReturnType<typeof spawn>, signal: NodeJS.Sign
       // process already gone
     }
   }
+  return Promise.resolve();
 }
 
 /**
@@ -448,27 +479,36 @@ function runCliProcess(options: CliProcessOptions): Promise<string> {
     let settled = false;
     let childClosed = false;
     let terminationError: Error | null = null;
+    let killerPending = false;
     let timeoutTimer: ReturnType<typeof setTimeout> | undefined;
     let forceKillTimer: ReturnType<typeof setTimeout> | undefined;
     let groupPollTimer: ReturnType<typeof setTimeout> | undefined;
+    let terminationDeadlineTimer: ReturnType<typeof setTimeout> | undefined;
     const clearTimers = () => {
       if (timeoutTimer) clearTimeout(timeoutTimer);
       if (forceKillTimer) clearTimeout(forceKillTimer);
       if (groupPollTimer) clearTimeout(groupPollTimer);
-      timeoutTimer = forceKillTimer = groupPollTimer = undefined;
+      if (terminationDeadlineTimer) clearTimeout(terminationDeadlineTimer);
+      timeoutTimer = forceKillTimer = groupPollTimer = terminationDeadlineTimer = undefined;
     };
     const finish = (error: Error | null, value?: string) => {
       if (settled) return;
       settled = true;
       clearTimers();
       options.signal?.removeEventListener("abort", onAbort);
+      child.stdout?.destroy();
+      child.stderr?.destroy();
       if (error) reject(error);
       else resolve(value ?? "");
     };
     const settleTerminationIfDone = () => {
       if (settled || !terminationError || !childClosed) return;
+      if (process.platform === "win32") {
+        if (!killerPending) finish(terminationError);
+        return;
+      }
       const pid = child.pid;
-      if (process.platform === "win32" || !pid || !processGroupAlive(pid)) {
+      if (!pid || !processGroupAlive(pid)) {
         finish(terminationError);
         return;
       }
@@ -478,7 +518,7 @@ function runCliProcess(options: CliProcessOptions): Promise<string> {
         clearTimeout(forceKillTimer);
         forceKillTimer = undefined;
       }
-      killCliProcessTree(child, "SIGKILL");
+      void killCliProcessTree(child, "SIGKILL");
       const deadline = Date.now() + CLI_KILL_GRACE_MS;
       const poll = () => {
         if (settled) return;
@@ -492,6 +532,15 @@ function runCliProcess(options: CliProcessOptions): Promise<string> {
       groupPollTimer = setTimeout(poll, 50);
       groupPollTimer.unref?.();
     };
+    const startTreeKill = (signal: NodeJS.Signals) => {
+      const pending = killCliProcessTree(child, signal);
+      if (process.platform !== "win32") return;
+      killerPending = true;
+      void pending.then(() => {
+        killerPending = false;
+        settleTerminationIfDone();
+      });
+    };
     const terminate = (error: Error) => {
       if (settled || terminationError) return;
       terminationError = error;
@@ -499,12 +548,22 @@ function runCliProcess(options: CliProcessOptions): Promise<string> {
         clearTimeout(timeoutTimer);
         timeoutTimer = undefined;
       }
-      killCliProcessTree(child, "SIGTERM");
+      startTreeKill("SIGTERM");
       forceKillTimer = setTimeout(() => {
         forceKillTimer = undefined;
-        killCliProcessTree(child, "SIGKILL");
+        if (process.platform === "win32" && killerPending) return;
+        startTreeKill("SIGKILL");
       }, CLI_KILL_GRACE_MS);
       forceKillTimer.unref?.();
+      terminationDeadlineTimer = setTimeout(() => {
+        if (settled) return;
+        // A detached descendant can keep the stdio pipes open after the direct
+        // child died. Bound settlement independently of the `close` event.
+        void killCliProcessTree(child, "SIGKILL");
+        child.unref?.();
+        finish(terminationError ?? error);
+      }, CLI_TERMINATION_DEADLINE_MS);
+      terminationDeadlineTimer.unref?.();
     };
     const onAbort = () => {
       const error = new Error(options.abortErrorMessage);

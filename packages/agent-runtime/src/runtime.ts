@@ -2502,24 +2502,13 @@ export class DesktopAgentRuntime {
     this.fullEntries = this.historyToEntries(this.transcriptHistory, opts.compaction?.throughMessageId);
     this.uniqueToolCalls = createToolCallIdentity(this.fullEntries.map((entry) => entry.message));
     this.activeCompaction = opts.compaction;
-    const cliSubagentModelIds = new Set<string>();
-    for (const candidate of Object.values(this.subagentProviders)) {
-      if (isAntigravityCliProvider(candidate)) {
-        cliSubagentModelIds.add(candidate.modelId);
-      }
-    }
-    for (const backend of this.cliDelegationBackends) {
-      if (backend.modelId) cliSubagentModelIds.add(backend.modelId);
-      for (const modelId of backend.allowedModels ?? []) {
-        cliSubagentModelIds.add(modelId);
-      }
-    }
     this.delegationChains.hydrate(
       rebuildChainsFromTranscript(this.transcriptHistory, {
         // Rows from releases before the `cliDelegate` marker have no flag;
         // recognize them from the Task override or the definition pin so they
-        // never come back as resumable chains after an upgrade.
-        isCliDelegate: ({ agentName, modelId, modelOverride }) => {
+        // never come back as resumable chains after an upgrade. Model ids are
+        // not provider identity, so they are deliberately not used here.
+        isCliDelegate: ({ agentName, modelOverride }) => {
           if (modelOverride) {
             const resolved = this.subagentProviders[modelOverride];
             if (resolved) return isAntigravityCliProvider(resolved);
@@ -2538,15 +2527,7 @@ export class DesktopAgentRuntime {
             return true;
           }
           const pinned = definition ? this.subagentProvider(definition) : undefined;
-          if (pinned) {
-            if (isAntigravityCliProvider(pinned)) return true;
-            return (
-              modelId !== undefined &&
-              pinned.modelId !== modelId &&
-              cliSubagentModelIds.has(modelId)
-            );
-          }
-          return modelId !== undefined && cliSubagentModelIds.has(modelId);
+          return pinned !== undefined && isAntigravityCliProvider(pinned);
         },
       }),
     );

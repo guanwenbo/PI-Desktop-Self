@@ -6,7 +6,7 @@
  * label and the model families the CLI lists.
  */
 import { execFile } from "node:child_process";
-import { readFileSync, renameSync, writeFileSync } from "node:fs";
+import { readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   CLI_BACKENDS,
@@ -155,6 +155,7 @@ type CliProbeCache = { settings: CliDelegationSettings; backends: CliBackendStat
 
 let cachedProbe: CliProbeCache | null | undefined;
 let latestStoreGeneration = 0;
+let storeWriteChain: Promise<void> = Promise.resolve();
 let inflightProbe: { key: string; promise: Promise<CliBackendStatus[]> } | null = null;
 let loadProbePromise: Promise<CliProbeCache | null> | null = null;
 
@@ -221,19 +222,32 @@ async function loadCachedProbe(): Promise<CliProbeCache | null> {
   return cachedProbe;
 }
 
-function storeCachedProbe(next: CliProbeCache): void {
+function storeCachedProbe(next: CliProbeCache, generation: number): void {
+  if (generation !== latestStoreGeneration) return;
   cachedProbe = next;
-  void (async () => {
-    const file = await probeCacheFile();
-    if (!file) return;
-    const temp = `${file}.${process.pid}.tmp`;
-    try {
-      writeFileSync(temp, JSON.stringify(next), "utf8");
-      renameSync(temp, file);
-    } catch {
-      // Best-effort persistence; the in-memory cache still serves this session.
-    }
-  })();
+  storeWriteChain = storeWriteChain
+    .then(async () => {
+      if (generation !== latestStoreGeneration) return;
+      const file = await probeCacheFile();
+      if (!file || generation !== latestStoreGeneration) return;
+      const temp = `${file}.${process.pid}.${generation}.tmp`;
+      try {
+        writeFileSync(temp, JSON.stringify(next), "utf8");
+        if (generation !== latestStoreGeneration) {
+          rmSync(temp, { force: true });
+          return;
+        }
+        renameSync(temp, file);
+      } catch {
+        try {
+          rmSync(temp, { force: true });
+        } catch {
+          // Best-effort cleanup.
+        }
+        // Best-effort persistence; the in-memory cache still serves this session.
+      }
+    })
+    .catch(() => undefined);
 }
 
 /**
@@ -243,7 +257,7 @@ export function resetCliProbeCache(): void {
   cachedProbe = null;
   loadProbePromise = null;
   inflightProbe = null;
-  latestStoreGeneration = 0;
+  latestStoreGeneration += 1;
 }
 
 /**
@@ -306,7 +320,7 @@ export async function probeCliBackends(
     }
     if (generation >= latestStoreGeneration) {
       latestStoreGeneration = generation;
-      storeCachedProbe({ settings, backends: statuses });
+      storeCachedProbe({ settings, backends: statuses }, generation);
     }
     return statuses;
   })();

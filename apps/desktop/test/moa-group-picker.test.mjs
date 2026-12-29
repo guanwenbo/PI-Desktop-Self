@@ -17,6 +17,7 @@ const {
   composerModelPickerVisible,
   loadMoaGroupPicker,
   moaGroupErrorCode,
+  moaGroupLaunchable,
   moaGroupUsable,
   partialFailureApplied,
   readSessionMoaGroupId,
@@ -66,6 +67,54 @@ test("lists the configured groups and resolves the usable global default", () =>
   assert.equal(moaGroupUsable(config().modelGroups[3]), false);
   assert.equal(moaGroupUsable(config().modelGroups[1]), true);
   assert.equal(moaGroupUsable(null), false);
+});
+
+test("launchability mirrors the primary provider checks the host applies", () => {
+  const providers = [
+    { id: "p1", enabled: true, hasSecret: true, authKind: "api_key" },
+    { id: "disabled", enabled: false, hasSecret: true, authKind: "api_key" },
+    { id: "nosecret", enabled: true, hasSecret: false, authKind: "api_key" },
+    { id: "local", enabled: true, hasSecret: false, authKind: "none" },
+    { id: "antigravity-cli", enabled: true, hasSecret: false, authKind: "none" },
+  ];
+  const groupWith = (primary, extraRoutes = []) => ({
+    id: "g",
+    name: "G",
+    enabled: true,
+    routes: [{ id: "primary", providerId: primary, modelId: "m" }, ...extraRoutes],
+  });
+
+  assert.equal(moaGroupLaunchable(groupWith("p1"), providers), true);
+  assert.equal(moaGroupLaunchable(groupWith("local"), providers), true);
+  assert.equal(moaGroupLaunchable(groupWith("disabled"), providers), false);
+  assert.equal(moaGroupLaunchable(groupWith("nosecret"), providers), false);
+  assert.equal(moaGroupLaunchable(groupWith("missing"), providers), false);
+  assert.equal(moaGroupLaunchable(groupWith("antigravity-cli"), providers), false);
+  assert.equal(
+    moaGroupLaunchable({ ...groupWith("p1"), enabled: false }, providers),
+    false,
+  );
+  assert.equal(
+    moaGroupLaunchable(groupWith("p1", [{ id: "primary", providerId: "p1", modelId: "m2" }]), providers),
+    false,
+  );
+  // The first enabled route is the primary; disabled leading routes are skipped.
+  assert.equal(
+    moaGroupLaunchable(
+      {
+        id: "g",
+        name: "G",
+        enabled: true,
+        routes: [
+          { id: "off", providerId: "disabled", modelId: "m0", enabled: false },
+          { id: "primary", providerId: "p1", modelId: "m", enabled: true },
+        ],
+      },
+      providers,
+    ),
+    true,
+  );
+  assert.equal(moaGroupLaunchable(null, providers), false);
 });
 
 test("a usable session override wins over the global default", () => {
@@ -475,5 +524,6 @@ test("composer hides the model picker only in strategy mode with an active model
     "utf8",
   );
   assert.match(picker, /onActiveGroupChange\?: \(active: boolean\) => void;/);
-  assert.match(picker, /activeGroupCallbackRef\.current\?\.\(activeGroupId !== null\)/);
+  assert.match(picker, /const activeGroupLaunchable = moaGroupLaunchable\(activeGroup, providers\)/);
+  assert.match(picker, /activeGroupCallbackRef\.current\?\.\(activeGroupLaunchable\)/);
 });
