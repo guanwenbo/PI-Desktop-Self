@@ -1,0 +1,22 @@
+apps/desktop/src/components/MoaGroupPicker.tsx
+  h_b98c004121ae66 26,78-83,151-154
+apps/desktop/src/components/moa-group-picker.ts
+  h_b98c004121ae66 13-14,21-24,62-66,69-73,78,92-108
+apps/desktop/test/moa-group-picker.test.mjs
+  h_b98c004121ae66 118-154,564
+packages/agent-runtime/src/antigravity-cli.test.ts
+  h_b98c004121ae66 25-27,58-81,313,324-358,379-408
+packages/agent-runtime/src/antigravity-cli.ts
+  h_b98c004121ae66 17,392-427,499-502,518,520,542-573,575-576,580-583,590-594,596,600-608,617-633,640,646,651,653,656,659,662-663,697,706,717-733
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "bcc9eff81d309004c0bd388c632c11f4740e17d6",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
