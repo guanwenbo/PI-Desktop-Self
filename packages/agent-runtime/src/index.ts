@@ -25,6 +25,8 @@ export {
   globalInstructionPath,
   loadInstructionChain,
   loadProjectInstructions,
+  MAX_GLOBAL_INSTRUCTION_BYTES,
+  MAX_PROJECT_INSTRUCTION_BYTES,
 } from "./project-instructions.js";
 export type { ProjectInstruction, ProjectInstructions } from "./project-instructions.js";
 export * from "./project-instructions-prompt.js";

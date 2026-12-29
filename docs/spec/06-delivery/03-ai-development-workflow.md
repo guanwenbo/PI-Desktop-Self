@@ -661,3 +661,308 @@ This workflow spec itself is accepted when:
       the temporary type restriction in R6.1 is in force.
 
 - [ ] All indexes updated (NAV, delivery README, spec README, docs README, BOARD).
+
+---
+
+## 9. Testing Policy Detail (moved from AGENTS.md §12)
+
+
+Testing is decided by behavior risk, regression likelihood, and whether
+static checks can prove correctness — not by diff size. Before coding,
+list the observable behaviors this change alters or must preserve,
+including the representative user path in the affected feature, then
+pick the lowest test level that would actually fail on regression.
+
+Never finish the code and then argue "the change is small, skip tests."
+
+### Minimum bar by task type
+
+| Task type | Minimum acceptance |
+| --- | --- |
+| Bug fix | Failing repro or explicit baseline, regression test, fix, relevant checks green |
+| New feature | Implementation, user-path + key-behavior tests, i18n / user docs where applicable, changelog if a released surface |
+| Internal refactor | State the preserved invariants and prove them via existing tests, differential tests, or contract tests |
+| Public contract change | Cover producers and consumers, define compat / migration, add protocol / schema / API contract tests |
+| UI interaction change | Component / interaction tests; use targeted Electron E2E only for real cross-process risk. Do not run `verify:ui:*` unless the user asks |
+| Docs / copy / no-logic config | Verify links, paths, commands, and facts; no unit tests required |
+
+### Must add or update tests when
+
+* Fixing a reproducible bug or regression — write a test that fails on
+  the old code first, then fix, then green.
+* Adding or changing observable behavior, business rules, branches,
+  state transitions, error handling, or degradation paths.
+* Any new / changed feature must, beyond targeted branch tests, cover
+  the representative user path through the affected feature — a real
+  sequence of user actions, state transitions, and visible results, not
+  only extracted pure functions or isolated exception branches. If an
+  existing integration / component / contract test already covers it,
+  actually run it and cite the mapping in delivery.
+* Changing public API, tool / prompt schema, IPC / RPC, events,
+  serialization, persisted format, migration, or cross-package contract.
+* Changing permission, security boundary, external input validation,
+  file paths, credential handling, or other high-consequence logic.
+* Async races, retry, timeout, cancellation, concurrency, resource
+  ownership, or init / dispose lifecycle.
+* Refactors crossing responsibility or module boundaries where type
+  checking is not enough to prove event order and side effects are
+  unchanged.
+* UI render conditions, user input, form submission, keyboard / pointer
+  interaction, focus, accessible semantics, routing, async loading, or
+  error recovery on important surfaces.
+
+If code is hard to test **because** of mixed responsibilities, I/O
+coupling, or global state, refactor per § 10 to create testable seams
+first. "Currently hard to test" is not an excuse to skip tests.
+
+### May skip new tests when
+
+New tests may be omitted (verification is still required) only when:
+
+* Pure docs, comments, spelling, no-logic copy, or type declaration
+  tidy-ups with no runtime effect.
+* Pure visual styling, design tokens, or static asset swaps that do
+  not affect interaction, responsive usability, accessible semantics,
+  or content layout.
+* Generated files updated mechanically from a verified source; test
+  the generator or source, not the generated output.
+* Behavior-preserving mechanical refactor already covered by existing
+  tests, no new branches / states / boundaries — actually run those
+  tests and cite the coverage.
+* Branchless thin exports, type re-forwarders, or DI wiring whose
+  errors are caught by typecheck, architecture guards, or existing
+  contract tests.
+
+"Diff is small", "no time", "manually clicked through", "typecheck
+passed", or "full tests are slow" are not reasons to skip tests. When
+you skip, state the basis, the alternative verification you ran, and
+the residual risk in delivery.
+
+### Test level and quality
+
+* Pure compute / selection / validation / state → fast unit tests.
+* Public boundaries → contract tests.
+* Cross-module flows → integration tests.
+* E2E only for real browser / Electron / process / filesystem / network
+  boundaries that lower layers cannot prove.
+* User-path tests enter from a user-reachable entry point or the
+  nearest component / service public interface. Use real internal
+  wiring; mock only at real external boundaries.
+* Assert on observable behavior and stable contracts. Do not lock down
+  private implementations, incidental call counts, fragile DOM
+  hierarchies, or large snapshots.
+* Mock only at real external edges. Do not mock all internal
+  collaborators and then assert on the mocks.
+* Use controlled clocks, fixed inputs, and explicit sync points for
+  time / random / concurrency / retry. No arbitrary `sleep`.
+
+### Command surface
+
+Run the minimum sufficient validation:
+
+```bash
+pnpm build:js
+pnpm --filter @pi-desktop/desktop typecheck
+pnpm lint
+pnpm -r --if-present test
+
+cargo fmt --check
+cargo test -p host-core --locked
+cargo clippy -p host-core --all-targets
+```
+
+The exact set follows the surface changed. Do not run unrelated
+expensive validation for ceremony when a narrower gate is authoritative,
+and do not skip an applicable gate merely because narrower tests passed.
+
+Never report a skipped command as passing.
+
+`verify:ui:*` starts or attaches to a Desktop instance and must only run
+when the user explicitly asks in the current task. UI / icon / style /
+main-renderer changes do not by themselves authorize it, and do not ask
+the user just because the change is UI-shaped.
+
+---
+
+## 10. Refactoring Guidance (moved from AGENTS.md §6)
+
+
+The goal is the simplest, clearest, long-term maintainable solution
+inside the current task scope. Structural changes that the task actually
+needs have the same priority as feature work.
+
+Prefer:
+
+```text
+small diff · clear responsibility · one coherent purpose
+easy review · easy rollback
+```
+
+Avoid:
+
+* feature + unrelated refactor
+* drive-by cleanup
+* mass formatting
+* unrelated dependency upgrades
+* giant commits
+* big-bang rewrites
+
+Use incremental, behavior-preserving extraction for large refactors.
+Every intermediate stage must remain buildable and testable.
+
+### Refactor when
+
+Any of the following, verifiable within the task scope, means refactor
+first (or make it the first stage of implementation):
+
+* New behavior in the current location would violate package boundaries,
+  dependency direction, public exports, or clear ownership.
+* The same rule / state / transition would be duplicated across
+  locations, creating a second source of truth or parallel execution
+  path.
+* The target module already mixes multiple responsibilities and this
+  change adds more state, protocol, data source, or side effect.
+* A direct fix requires special branches, temporary flags,
+  compatibility patches, circular deps, catch-all `Options`, or
+  stringly-typed conventions that a structural change would eliminate.
+* Core selection / validation / state / error mapping cannot be tested
+  reliably because of I/O, global state, or a large UI tree; extraction
+  of pure logic first is required to build a real test.
+* The change adds a known variation axis (new provider, host, storage
+  backend, protocol version, policy) and the existing switch chain
+  keeps growing.
+* The bug root cause is unclear state ownership, resource lifecycle,
+  concurrency control, or error propagation, and a surface-level fix
+  would leave the same class of failure in place.
+* A public contract or persisted model can no longer evolve without
+  first introducing a version boundary, adapter, or migration path.
+
+### Do not refactor when
+
+* It is only personal taste, naming, or formatting; the current shape
+  is clear, correct, and consistent with repo conventions.
+* The change is local, logic is direct, ownership is correct, tests are
+  easy, and no duplication / coupling / special path would be added.
+* You are speculating about a future need — no second implementation,
+  real variation axis, or committed roadmap exists today.
+* The finding is unrelated to the current task and does not block a
+  correct implementation. Report it in delivery instead.
+* The benefit cannot be justified by dependency simplification,
+  responsibility narrowing, duplication removal, testability, or a
+  clear reduction in future extension cost.
+* Refactoring would drag in unrelated public API, user-visible, data
+  format, or large migration changes. Shrink the scope; if it truly
+  cannot be avoided, brief the user before continuing.
+
+### When you do refactor
+
+1. Name the structural problem being removed, the invariants preserved,
+   the scope, and the completion criteria.
+2. Split behavior-preserving structural change from behavior change into
+   stages that can be verified separately: establish tests or a baseline
+   first, then refactor, then implement.
+3. Remove replaced paths, temporary adapters, and dead code created
+   during the change. Do not leave old and new implementations coexisting.
+4. If the refactor crosses packages, public contracts, or data
+   migration boundaries, brief the user on rationale, alternatives,
+   risks, and validation plan before implementing.
+
+---
+
+## 11. Pull Request Intake Detail (moved from AGENTS.md §15)
+
+
+**Temporary PR type scope (effective 2026-09-26).** Outside contributions
+are limited to `perf` and `fix` pull requests. A pull request from a
+contributor without write access whose change type is `feat`, `refactor`,
+`docs`, `test`, `chore`, `build`, or `ci` is not a landing candidate:
+comment the policy in the pull request's language, then close it without
+merging, and do not reimplement it as a replacement while the restriction
+is in force. Maintainers — accounts with write access, plus the branches
+and automated agent work they direct — keep every change type. The
+restriction is lifted by removing this paragraph, the matching R6.1 in this
+document, and the corresponding temporary-scope paragraph in `AGENTS.md` §15 and
+`CLAUDE.md`.
+
+For a linked pull request, fetch it first. Do not replace the
+contributor's work until the review below is complete.
+
+A sound direction is not enough to land. Independently verify that the
+change must fix the reported root cause with the smallest coherent
+change:
+
+1. The reported problem is real (same bar as AGENTS.md § 14).
+2. The diff removes that failure mode at the root — not a nearby
+   symptom, a docs-only restatement, a config contract test, or a
+   partial workaround that leaves the original path intact.
+3. Extra files, refactors, and spec theater do not compensate for an
+   incomplete fix.
+
+If (2) or (3) fail:
+
+* do not merge
+* do not approve as "direction is fine, follow up later"
+* comment with the evidence in the pull request's language
+* prefer a minimal completion of the author's approach when that
+  approach can actually reach the root cause
+* do not rewrite from scratch, force-push, or silently reimplement
+  unless the user asks to take the work over
+
+If (1)–(3) hold:
+
+* preserve the contributor's work and authorship
+* do not force-push a contributor's branch
+* do not ask them to restart for minor style / completeness issues
+* missing specs, extra tests, i18n, naming, or formatting are
+  follow-up only when they are not required to prove the root-cause
+  fix (see § 9)
+* make only minimal landing fixes when a landing blocker would
+  break `main`
+
+Do not merge a draft PR unless explicitly authorized or marked ready.
+
+Landing blockers:
+
+* build failure
+* typecheck failure
+* relevant test failure
+* required E2E failure
+* merge conflict
+* PR head does not contain the latest `origin/main`
+* data corruption risk
+* security violation
+* secret leakage
+* privilege / sandbox bypass
+* unresolved incompatible protocol change
+* does not actually fix the reported root cause
+* larger than the smallest coherent fix without a stated reason
+
+A sound idea does not override a failing landing gate.
+
+### Two validation stages
+
+```text
+Task Candidate Validation
+        ↓
+PR Integration Validation
+```
+
+Task Candidate Validation runs in the request worktree after the
+request branch incorporates the latest available `origin/main`.
+
+PR Integration Validation verifies the actual code that is about to
+land, using:
+
+* GitHub PR merge ref
+* merge queue candidate
+* equivalent synthetic merge commit
+* another trusted integration candidate produced from current target
+  `main`
+
+Do not require the task to be merged into local `main` to perform E2E.
+
+A PR head commit and an integration candidate are equivalent only when
+they produce the same executable tree against the relevant target
+`main`. If `main` changed after task-candidate validation, the old
+local result remains useful evidence but does not by itself prove the
+new integration candidate.
