@@ -1,0 +1,20 @@
+apps/desktop/electron/main/antigravity-cli.ts
+  h_b98c004121ae66 159,191-217,219-220,239-241,244
+apps/desktop/electron/main/runtime/session-launch.ts
+  h_b98c004121ae66 373-389,391-398
+packages/agent-runtime/src/delegation-history.ts
+  h_b98c004121ae66 544-545
+packages/agent-runtime/src/runtime.ts
+  h_b98c004121ae66 728,5857-5874,6002,6008,6011-6063,6068,6083,6091,6098,6117,6120,6128-6145,6281,6392-6396
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "78a41cd4f5d78f045aa7d09e2be0c165b4cac807",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
