@@ -23,6 +23,7 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 import type { MoaConfig } from "@pi-desktop/shared";
+import { imageGenerationBindings } from "@pi-desktop/shared";
 import { api } from "../lib/api";
 import { useAppStore } from "../stores/app-store";
 import { AnchoredMenu } from "./settings/AnchoredMenu";
@@ -74,6 +75,12 @@ export function MoaGroupPicker({
   const { t } = useTranslation();
   const showToast = useAppStore((state) => state.showToast);
   const providers = useAppStore((state) => state.providers);
+  const providerModels = useAppStore((state) => state.providerModels);
+  const settings = useAppStore((state) => state.settings);
+  const imageGeneration = useMemo(
+    () => imageGenerationBindings(settings?.imageGenerationModels, settings?.imageGeneration),
+    [settings?.imageGenerationModels, settings?.imageGeneration],
+  );
   const activeGroupCallbackRef = useRef(onActiveGroupChange);
   activeGroupCallbackRef.current = onActiveGroupChange;
   const client = useMemo<MoaGroupPickerClient>(
@@ -141,7 +148,10 @@ export function MoaGroupPicker({
         : undefined,
     [config, activeGroupId],
   );
-  const activeGroupLaunchable = moaGroupLaunchable(activeGroup, providers);
+  const activeGroupLaunchable = moaGroupLaunchable(activeGroup, providers, {
+    imageGeneration,
+    providerModels,
+  });
   useEffect(() => {
     activeGroupCallbackRef.current?.(activeGroupLaunchable);
     return () => activeGroupCallbackRef.current?.(false);
