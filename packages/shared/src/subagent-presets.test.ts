@@ -99,3 +99,13 @@ describe("fallbackBuiltinDefinitions", () => {
     }
   });
 });
+
+describe("code-reviewer preset — evidence bar", () => {
+  it("states that no findings is valid and every finding cites path:line or an execution comparison", () => {
+    const preset = SUBAGENT_PRESETS.find((p) => p.id === "code-reviewer");
+    expect(preset).toBeDefined();
+    expect(preset?.body).toContain("No findings is a valid result");
+    expect(preset?.body).toContain("observed execution comparison");
+    expect(preset?.body).toContain("path:line");
+  });
+});

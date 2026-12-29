@@ -499,3 +499,14 @@ describe("Antigravity CLI subagent pins", () => {
     expect(disabled.diagnostics[0]).toContain("disabled");
   });
 });
+
+describe("builtin code-reviewer — evidence bar", () => {
+  it("states that no findings is valid and findings must cite evidence", () => {
+    const doc = BUILTIN_SUBAGENT_DOCUMENTS.find((d) => d.includes("name: code-reviewer"));
+    expect(doc).toBeDefined();
+    for (const phrase of ["No findings is a valid result", "observed execution comparison", "path:line"]) {
+      expect(doc).toContain(phrase);
+    }
+  });
+
+});
