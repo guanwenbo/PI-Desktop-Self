@@ -37,9 +37,12 @@ import {
   ANTIGRAVITY_CLI_API_STYLE,
   ANTIGRAVITY_CLI_PROVIDER_ID,
   ANTIGRAVITY_CLI_VENDOR,
+  imageGenerationBindings,
   isCliModelAllowed,
+  isImageOnlyChatModel,
   THINKING_LEVELS,
   type AntigravityCliSettings,
+  type ImageGenerationBinding,
   type ThinkingLevel,
   OAUTH_AUTH_KIND,
   type ModelBinding,
@@ -342,6 +345,29 @@ export async function resolveSessionMoaLaunch(
         return undefined;
       }
       continue;
+    }
+    if (
+      role === "primary" &&
+      isImageOnlyChatModel(
+        imageGenerationBindings(
+          input.settings.imageGenerationModels as
+            | ImageGenerationBinding[]
+            | null
+            | undefined,
+          input.settings.imageGeneration as ImageGenerationBinding | null | undefined,
+        ),
+        binding.id,
+        binding.modelId,
+        binding.modelConfig,
+      )
+    ) {
+      warn("moa primary route is an image-only model; MoA is disabled for this session", {
+        sessionId,
+        routeId: route.id,
+        providerId: route.providerId,
+        modelId: route.modelId,
+      });
+      return undefined;
     }
     bindingsByRouteId.set(route.id, binding);
     capabilityByTarget.set(targetKey(route.providerId, route.modelId), {

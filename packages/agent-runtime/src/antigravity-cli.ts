@@ -15,6 +15,7 @@
  * rejects a conflicting `--effort`).
  */
 import { execFileSync, spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
@@ -425,6 +426,39 @@ function listDescendantPids(rootPid: number): number[] {
   }
 }
 
+/** Find processes carrying this CLI run's environment marker (even detached ones). */
+function listMarkedPids(runId: string): number[] {
+  if (process.platform === "win32" || !runId) return [];
+  const needle = `PI_DESKTOP_CLI_RUN_ID=${runId}`;
+  const variants = [
+    ["eww", "-axo", "pid=,command="],
+    ["-axo", "pid=,command=", "eww"],
+  ];
+  for (const args of variants) {
+    try {
+      const output = execFileSync("ps", args, {
+        encoding: "utf8",
+        timeout: 1000,
+        windowsHide: true,
+      });
+      const pids: number[] = [];
+      for (const line of output.split(/\r?\n/)) {
+        if (!line.includes(needle)) continue;
+        const match = line.trim().match(/^(\d+)\s/);
+        if (!match) continue;
+        const pid = Number(match[1]);
+        if (Number.isInteger(pid) && pid > 0 && pid !== process.pid) {
+          pids.push(pid);
+        }
+      }
+      return pids;
+    } catch {
+      // Try the alternate ps option ordering.
+    }
+  }
+  return [];
+}
+
 function killCliProcessTree(
   child: ReturnType<typeof spawn>,
   signal: NodeJS.Signals,
@@ -503,9 +537,14 @@ function killCliProcessTree(
  */
 function runCliProcess(options: CliProcessOptions): Promise<string> {
   return new Promise((resolve, reject) => {
+    const runId = randomUUID();
     const child = spawn(options.binary, options.args, {
       cwd: options.cwd,
-      env: { ...process.env, AGY_CLI_GRAPHICS: "off" },
+      env: {
+        ...process.env,
+        AGY_CLI_GRAPHICS: "off",
+        PI_DESKTOP_CLI_RUN_ID: runId,
+      },
       stdio: ["ignore", "pipe", "pipe"],
       detached: process.platform !== "win32",
       windowsHide: true,
@@ -540,10 +579,13 @@ function runCliProcess(options: CliProcessOptions): Promise<string> {
       else resolve(value ?? "");
     };
     const rememberDescendants = () => {
-      if (process.platform === "win32" || child.pid === undefined) return;
-      for (const pid of listDescendantPids(child.pid)) {
-        if (pid !== child.pid) trackedDescendants.add(pid);
+      if (process.platform === "win32") return;
+      if (child.pid !== undefined) {
+        for (const pid of listDescendantPids(child.pid)) {
+          if (pid !== child.pid) trackedDescendants.add(pid);
+        }
       }
+      for (const pid of listMarkedPids(runId)) trackedDescendants.add(pid);
     };
     const trackedDescendantsAlive = () => {
       for (const pid of [...trackedDescendants]) {
@@ -699,6 +741,26 @@ function runCliProcess(options: CliProcessOptions): Promise<string> {
         finish(error);
       }
     });
+    child.on("exit", () => {
+      // Exit fires before close and even while stdio is still held open by a
+      // descendant. Snapshot descendants now, arm the settlement deadline, and
+      // kill anything left behind so inherited pipes can close.
+      rememberDescendants();
+      armSettlementDeadline();
+      if (settled) return;
+      const leftoverAlive =
+        trackedDescendantsAlive() ||
+        (process.platform !== "win32" &&
+          child.pid !== undefined &&
+          processGroupAlive(child.pid));
+      if (!leftoverAlive) return;
+      // Normal, failing or aborted exit with leftover processes: kill them now
+      // so a late writer cannot survive into fallback/worktree settlement.
+      if (process.platform !== "win32" && child.pid !== undefined) {
+        void killCliProcessTree(child, "SIGKILL");
+      }
+      killTracked("SIGKILL");
+    });
     child.on("close", (code) => {
       childClosed = true;
       if (settled) return;
@@ -706,22 +768,27 @@ function runCliProcess(options: CliProcessOptions): Promise<string> {
         settlePending();
         return;
       }
+      const leftoverAlive =
+        process.platform !== "win32" &&
+        (trackedDescendantsAlive() ||
+          (child.pid !== undefined && processGroupAlive(child.pid)));
       if (code !== 0) {
-        finish(
-          new Error(
-            `Antigravity CLI exited with code ${code}${err.trim() ? `: ${err.trim().slice(0, 500)}` : ""}`,
-          ),
+        const error = new Error(
+          `Antigravity CLI exited with code ${code}${err.trim() ? `: ${err.trim().slice(0, 500)}` : ""}`,
         );
+        if (leftoverAlive) {
+          terminationError = error;
+          successOutput = undefined;
+          armSettlementDeadline();
+          settlePending();
+          return;
+        }
+        finish(error);
         return;
       }
-      if (
-        process.platform !== "win32" &&
-        child.pid !== undefined &&
-        processGroupAlive(child.pid)
-      ) {
-        // The CLI exited successfully but left processes in its group. Kill
-        // them before reporting success so worktree merge cannot race a late
-        // writer.
+      if (leftoverAlive) {
+        // The CLI exited successfully but left processes behind. Kill them
+        // before reporting success so worktree merge cannot race a late writer.
         successOutput = out;
         if (timeoutTimer) {
           clearTimeout(timeoutTimer);

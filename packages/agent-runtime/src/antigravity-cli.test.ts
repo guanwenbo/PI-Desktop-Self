@@ -25,6 +25,9 @@ beforeAll(() => {
   const escapedPipePidFile = join(dir, "escaped-pipe.pid");
   const leftoverPidFile = join(dir, "leftover.pid");
   const leftoverMarkerFile = join(dir, "leftover-late.txt");
+  const successDetachedPidFile = join(dir, "success-detached.pid");
+  const failLeftoverPidFile = join(dir, "fail-leftover.pid");
+  const failLeftoverMarkerFile = join(dir, "fail-leftover-late.txt");
   const stubbornReadyFile = join(dir, "stubborn-term.ready");
   writeFileSync(
     fakeBinary,
@@ -79,6 +82,29 @@ if (argv.some((arg) => arg.includes("STUBBORN_TERM"))) {
   writeFileSync(${JSON.stringify(leftoverPidFile)}, String(child.pid));
   console.log(JSON.stringify({ status: "SUCCESS", response: "done" }));
   process.exit(0);
+} else if (argv.some((arg) => arg.includes("SUCCESS_DETACHED"))) {
+  const child = spawn(
+    process.execPath,
+    ["-e", "setInterval(() => {}, 1000);"],
+    { detached: true, stdio: "ignore" },
+  );
+  child.unref();
+  writeFileSync(${JSON.stringify(successDetachedPidFile)}, String(child.pid));
+  console.log(JSON.stringify({ status: "SUCCESS", response: "done" }));
+  process.exit(0);
+} else if (argv.some((arg) => arg.includes("FAIL_LEFTOVER"))) {
+  const child = spawn(
+    process.execPath,
+    [
+      "-e",
+      "setTimeout(() => { require('node:fs').writeFileSync(" +
+        JSON.stringify(${JSON.stringify(failLeftoverMarkerFile)}) +
+        ", 'late'); }, 500);",
+    ],
+    { stdio: "ignore" },
+  );
+  writeFileSync(${JSON.stringify(failLeftoverPidFile)}, String(child.pid));
+  process.exit(1);
 } else if (argv.some((arg) => arg.includes("SLOW"))) {
   setTimeout(() => process.exit(0), 60000);
 } else {
@@ -344,7 +370,7 @@ describe("Antigravity CLI delegation", () => {
     }
   });
 
-  it("bounds settlement when an escaped descendant holds stdio open", async () => {
+  it("settles a successful exit whose stdio is held by a detached descendant", async () => {
     const pidFile = join(dir, "escaped-pipe.pid");
     rmSync(pidFile, { force: true });
     let escapedPid = 0;
@@ -354,15 +380,14 @@ describe("Antigravity CLI delegation", () => {
         task: "ESCAPED_PIPE",
         cwd: dir,
         binaryPath: fakeBinary,
-        timeoutMs: 1000,
+        timeoutMs: 5000,
       });
       const elapsed = Date.now() - started;
       escapedPid = Number(readFileSync(pidFile, "utf8")) || 0;
-      expect(result.ok).toBe(false);
-      expect(result.error).toContain("timed out");
-      expect(elapsed).toBeGreaterThanOrEqual(3500);
-      expect(elapsed).toBeLessThan(7000);
+      expect(result.ok).toBe(true);
+      expect(elapsed).toBeLessThan(3000);
       expect(escapedPid).toBeGreaterThan(0);
+      expect(() => process.kill(escapedPid, 0)).toThrow();
     } finally {
       if (escapedPid === 0) {
         try {
@@ -374,6 +399,65 @@ describe("Antigravity CLI delegation", () => {
       if (escapedPid > 0) {
         try {
           process.kill(escapedPid, "SIGKILL");
+        } catch {
+          // already gone
+        }
+      }
+    }
+  });
+
+  it("kills detached descendants left behind by a successful CLI exit", async () => {
+    const pidFile = join(dir, "success-detached.pid");
+    rmSync(pidFile, { force: true });
+    let detachedPid = 0;
+    try {
+      const started = Date.now();
+      const result = await delegateWithAntigravityCli({
+        task: "SUCCESS_DETACHED",
+        cwd: dir,
+        binaryPath: fakeBinary,
+        timeoutMs: 5000,
+      });
+      detachedPid = Number(readFileSync(pidFile, "utf8")) || 0;
+      expect(result.ok).toBe(true);
+      expect(Date.now() - started).toBeLessThan(3000);
+      expect(detachedPid).toBeGreaterThan(0);
+      expect(() => process.kill(detachedPid, 0)).toThrow();
+    } finally {
+      if (detachedPid > 0) {
+        try {
+          process.kill(detachedPid, "SIGKILL");
+        } catch {
+          // already gone
+        }
+      }
+    }
+  });
+
+  it("cleans up leftover processes before reporting a nonzero exit", async () => {
+    const pidFile = join(dir, "fail-leftover.pid");
+    const markerFile = join(dir, "fail-leftover-late.txt");
+    rmSync(pidFile, { force: true });
+    rmSync(markerFile, { force: true });
+    let leftoverPid = 0;
+    try {
+      const result = await delegateWithAntigravityCli({
+        task: "FAIL_LEFTOVER",
+        cwd: dir,
+        binaryPath: fakeBinary,
+        timeoutMs: 5000,
+      });
+      expect(result.ok).toBe(false);
+      expect(result.error).toContain("exited with code 1");
+      leftoverPid = Number(readFileSync(pidFile, "utf8")) || 0;
+      expect(leftoverPid).toBeGreaterThan(0);
+      await new Promise((resolve) => setTimeout(resolve, 700));
+      expect(existsSync(markerFile)).toBe(false);
+      expect(() => process.kill(leftoverPid, 0)).toThrow();
+    } finally {
+      if (leftoverPid > 0) {
+        try {
+          process.kill(leftoverPid, "SIGKILL");
         } catch {
           // already gone
         }
