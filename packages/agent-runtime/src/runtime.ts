@@ -2531,6 +2531,12 @@ export class DesktopAgentRuntime {
           const definition = this.subagents.find(
             (candidate) => normalizeSubagentName(candidate.name) === agentName,
           );
+          if (
+            definition?.model &&
+            isAntigravityCliProviderId(definition.model.providerId)
+          ) {
+            return true;
+          }
           const pinned = definition ? this.subagentProvider(definition) : undefined;
           if (pinned) {
             if (isAntigravityCliProvider(pinned)) return true;
