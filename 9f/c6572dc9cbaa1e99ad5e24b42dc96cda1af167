@@ -1,0 +1,20 @@
+docs/spec/06-delivery/04-e2e-test-plan.md
+  h_b98c004121ae66 1499-1517
+scripts/README.md
+  h_b98c004121ae66 60
+scripts/e2e/repeat.mjs
+  h_b98c004121ae66 1-95
+scripts/e2e/repeat.test.mjs
+  h_b98c004121ae66 1-73
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "9fc6572dc9cbaa1e99ad5e24b42dc96cda1af167",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
