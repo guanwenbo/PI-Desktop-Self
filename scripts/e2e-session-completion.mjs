@@ -15,11 +15,13 @@ import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import { Host, resolveHostBinary } from "./e2e/host.mjs";
 
+
 register(new URL("../apps/desktop/test/helpers/ts-import-hooks.mjs", import.meta.url));
 const { resolveSessionMessageInput } = await import("../packages/host-runtime/src/session-message-input.ts");
 const { formatSessionMessage } = await import("../packages/shared/dist/index.js");
 const scenario = "E2E-SESSION-completion-notice-allows-silence";
 const dataDir = mkdtempSync(join(tmpdir(), "pi-completion-e2e-"));
+const workspaceDir = mkdtempSync(join(tmpdir(), "pi-completion-e2e-ws-"));
 const host = new Host(resolveHostBinary(), dataDir);
 const requests = [];
 let responseText = "";
@@ -57,7 +59,7 @@ async function until(predicate) {
 }
 const uiMessage = (role, content) => ({ id: randomUUID(), role, content, status: "complete", createdAt: new Date().toISOString() });
 async function createSession(title) {
-  return (await host.call("session.create", { title, mode: "agent", projectPath: process.cwd() })).session.id;
+  return (await host.call("session.create", { title, mode: "agent", projectPath: workspaceDir })).session.id;
 }
 async function sendDelivery(sourceSessionId, sessionId, kind, notifyOnCompletion = false) {
   return (await host.call("session.collaboration.send", {
@@ -79,7 +81,7 @@ async function runTurn(sessionId, content, delivery, expectedError = false) {
   await rpc("agent.prompt", {
     sessionId, turnId: turn.turnId, userMessageId: user.id, content: user.content,
     ...(resolved ? { sessionMessage: resolved.origin } : {}),
-    mode: "agent", provider, thinkingLevel: "off", projectPath: process.cwd(),
+    mode: "agent", provider, thinkingLevel: "off", projectPath: workspaceDir,
     commandShell: { id: "bash", label: "Bash", dialect: "posix", available: true, isDefault: true },
   });
   await until(() => events.some((entry) => entry.turnId === turn.turnId && entry.event.type === "agent_end"));
@@ -178,4 +180,5 @@ try {
   await host.stop();
   await new Promise((resolve) => server.close(resolve));
   rmSync(dataDir, { recursive: true, force: true });
+  rmSync(workspaceDir, { recursive: true, force: true });
 }

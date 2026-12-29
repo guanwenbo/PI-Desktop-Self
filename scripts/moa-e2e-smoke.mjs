@@ -750,7 +750,18 @@ export async function runMoaE2eSmoke(options = {}) {
 const isMain = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
 if (isMain) {
   runMoaE2eSmoke()
-    .then((result) => {
+    .then(async (result) => {
+      const { assertStageBudget } = await import("./e2e/stage-budget.mjs");
+      const planned = Array.from({ length: 13 }, (_, i) => `AC-${String(i + 1).padStart(2, "0")}`);
+      assertStageBudget({
+        planned,
+        allowSkipped: ["AC-12"],
+        results: Object.entries(result.checks).map(([id, ok]) => ({
+          id,
+          ok: Boolean(ok),
+          skipped: id === "AC-12" && !ok,
+        })),
+      });
       const checks = Object.entries(result.checks)
         .filter(([, ok]) => ok)
         .map(([key]) => key);

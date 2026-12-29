@@ -7,6 +7,7 @@ import { PROTOCOL_VERSION } from "../packages/shared/dist/protocol.js";
 import { Host, resolveHostBinary } from "./e2e/host.mjs";
 
 const dataDir = mkdtempSync(join(tmpdir(), "pi-agent-live-"));
+const workspaceDir = mkdtempSync(join(tmpdir(), "pi-agent-live-ws-"));
 // No defaults on purpose: this script sends a real prompt with a real key, so
 // the endpoint and model must be chosen explicitly by whoever runs it.
 const REQUIRED_ENV = ["PI_DESKTOP_TEST_API_KEY", "PI_DESKTOP_TEST_BASE_URL", "PI_DESKTOP_TEST_MODEL"];
@@ -18,6 +19,7 @@ if (missingEnv.length > 0) {
       "(OpenAI-compatible base URL), and PI_DESKTOP_TEST_MODEL (model id) to run this live test.",
   );
   rmSync(dataDir, { recursive: true, force: true });
+  rmSync(workspaceDir, { recursive: true, force: true });
   process.exit(1);
 }
 const API_KEY = process.env.PI_DESKTOP_TEST_API_KEY;
@@ -30,6 +32,7 @@ try {
 } catch (error) {
   console.error(error instanceof Error ? error.message : "host-core binary missing");
   rmSync(dataDir, { recursive: true, force: true });
+  rmSync(workspaceDir, { recursive: true, force: true });
   process.exit(1);
 }
 
@@ -51,7 +54,7 @@ try {
   const session = await host.call("session.create", {
     title: "Pi live E2E",
     mode: "agent",
-    projectPath: process.cwd(),
+    projectPath: workspaceDir,
   });
   const turn = await host.call("session.beginTurn", { sessionId: session.session.id });
   durableTurnId = turn.turnId;
@@ -126,6 +129,7 @@ try {
   });
   durableTurnId = undefined;
   console.log(ok ? "PASS E2E-agent-live" : "FAIL E2E-agent-live");
+  if (!ok) process.exitCode = 1;
 } finally {
   await runtime?.dispose();
   try {
@@ -141,6 +145,7 @@ try {
       await host.stop();
     } finally {
       rmSync(dataDir, { recursive: true, force: true });
+    rmSync(workspaceDir, { recursive: true, force: true });
     }
   }
 }
