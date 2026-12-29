@@ -36,6 +36,7 @@ export const DEFAULT_MOA_SCORING_PROMPT = [
   "- executionScore: how likely the proposal can be carried out and adopted as written.",
   "- proposalScore: how sound, specific, and relevant the proposal is to the goal.",
   "Penalize proposals that ignore the goal, repeat failed attempts, or lack concrete steps.",
+  "Agreement across candidates is supporting signal, not independent proof; disagreement is a reason to inspect the evidence, not to vote.",
 ].join("\n");
 
 /** Built-in policy document (SKILL.md-style sections). */

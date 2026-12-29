@@ -366,3 +366,15 @@ test("argument validation fails with exit code 1 and does not call RPC", async (
   );
   assert.match(emptyTrajectories.stderr(), /no usable trajectories/);
 });
+
+test("built-in policy mirror keeps the anti-consensus sentence in both copies", async () => {
+  const { readFileSync } = await import("node:fs");
+  const sentence =
+    "Agreement across candidates is supporting signal, not independent proof; disagreement is a reason to inspect the evidence, not to vote.";
+  assert.ok(DEFAULT_MOA_POLICY_CONTENT.includes(sentence));
+  const source = readFileSync(
+    new URL("../packages/agent-runtime/src/moa/policy.ts", import.meta.url),
+    "utf8",
+  );
+  assert.ok(source.includes(sentence), "policy.ts and scripts/moa-policy.mjs drifted apart");
+});

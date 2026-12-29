@@ -251,3 +251,13 @@ describe("moa policy provider", () => {
     expect(read).toHaveBeenCalledWith({ policyKey: "custom" });
   });
 });
+
+describe("moa default scoring prompt", () => {
+  it("treats candidate agreement as support, not independent proof", () => {
+    expect(DEFAULT_MOA_SCORING_PROMPT).toContain(
+      "Agreement across candidates is supporting signal, not independent proof; " +
+        "disagreement is a reason to inspect the evidence, not to vote.",
+    );
+    expect(DEFAULT_MOA_POLICY.scoringPrompt).toBe(DEFAULT_MOA_SCORING_PROMPT);
+  });
+});
