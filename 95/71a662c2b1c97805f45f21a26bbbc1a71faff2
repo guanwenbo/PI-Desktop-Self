@@ -1,0 +1,22 @@
+apps/desktop/electron/main/antigravity-cli.ts
+  h_b98c004121ae66 9-11,127-130,155-215,217-231,250
+apps/desktop/electron/main/ipc/provider-ipc.ts
+  h_b98c004121ae66 342,344,346-350
+apps/desktop/src/components/settings/CliDelegationPage.tsx
+  h_b98c004121ae66 146,149,283
+apps/desktop/src/lib/api.ts
+  h_b98c004121ae66 978-981
+docs/spec/03-runtime/11-provider-model-system.md
+  h_b98c004121ae66 852-855
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "9571a662c2b1c97805f45f21a26bbbc1a71faff2",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
