@@ -1,4 +1,4 @@
-import { useState, type Dispatch, SetStateAction } from "react";
+import type { Dispatch, SetStateAction } from "react";
 import type { TFunction } from "i18next";
 import {
   keybindingDisplayParts,
@@ -74,6 +74,9 @@ export type ComposerToolbarProps = {
   workSessionLabel?: string;
   /** Session's stored MoA model-group override (`null` follows the default). */
   moaGroupId?: string | null;
+  /** True when a usable MoA group is in effect for the session (strategy mode). */
+  moaGroupActive: boolean;
+  onMoaGroupActiveChange: (active: boolean) => void;
 };
 
 /** Composer controls: mode, permission, model, plugin actions, and send/stop. */
@@ -117,8 +120,9 @@ export function ComposerToolbar({
   workSessionId,
   workSessionLabel,
   moaGroupId = null,
+  moaGroupActive,
+  onMoaGroupActiveChange,
 }: ComposerToolbarProps) {
-  const [moaGroupActive, setMoaGroupActive] = useState(false);
   const showModelPicker = composerModelPickerVisible(mode, moaGroupActive);
   const platform = (window.piDesktop?.platform ?? "darwin") as ShortcutPlatform;
   const steeringShortcut = keybindingDisplayParts("Alt+Enter", platform).join("+");
@@ -205,7 +209,7 @@ export function ComposerToolbar({
             sessionId={workSessionId}
             groupId={moaGroupId}
             compact
-            onActiveGroupChange={setMoaGroupActive}
+            onActiveGroupChange={onMoaGroupActiveChange}
           />
         ) : null}
         {showModelPicker ? (

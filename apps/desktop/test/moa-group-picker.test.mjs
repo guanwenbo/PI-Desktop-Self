@@ -389,12 +389,14 @@ test("MoaGroupPicker UI uses i18n keys, accessible labels and the composer wirin
     "utf8",
   );
   assert.match(toolbar, /import \{ MoaGroupPicker \} from "\.\.\/\.\.\/\.\.\/components\/MoaGroupPicker"/);
-  assert.match(toolbar, /<MoaGroupPicker[\s\S]*?sessionId=\{workSessionId\}[\s\S]*?groupId=\{moaGroupId\}[\s\S]*?compact[\s\S]*?onActiveGroupChange=\{setMoaGroupActive\}[\s\S]*?\/>/);
+  assert.match(toolbar, /<MoaGroupPicker[\s\S]*?sessionId=\{workSessionId\}[\s\S]*?groupId=\{moaGroupId\}[\s\S]*?compact[\s\S]*?onActiveGroupChange=\{onMoaGroupActiveChange\}[\s\S]*?\/>/);
   const composer = await readFile(
     new URL("../src/components/Composer.tsx", import.meta.url),
     "utf8",
   );
   assert.match(composer, /moaGroupId=\{readSessionMoaGroupId\(activeSession\)\}/);
+  assert.match(composer, /moaGroupActive=\{moaGroupActive\}/);
+  assert.match(composer, /onMoaGroupActiveChange=\{setMoaGroupActive\}/);
 });
 
 test("compact composer picker drops inline notices/errors and hides when no group is usable", async () => {
@@ -421,7 +423,7 @@ test("compact composer picker drops inline notices/errors and hides when no grou
     new URL("../src/features/chat/composer/ComposerToolbar.tsx", import.meta.url),
     "utf8",
   );
-  assert.match(toolbar, /onActiveGroupChange=\{setMoaGroupActive\}/);
+  assert.match(toolbar, /onActiveGroupChange=\{onMoaGroupActiveChange\}/);
 
   const menusCss = await readFile(
     new URL("../src/styles/composer-menus.css", import.meta.url),
@@ -458,7 +460,15 @@ test("composer hides the model picker only in strategy mode with an active model
   );
   assert.match(toolbar, /const showModelPicker = composerModelPickerVisible\(mode, moaGroupActive\)/);
   assert.match(toolbar, /\{showModelPicker \? \(\s*<ComposerModelPicker/);
-  assert.match(toolbar, /onActiveGroupChange=\{setMoaGroupActive\}/);
+  assert.match(toolbar, /onActiveGroupChange=\{onMoaGroupActiveChange\}/);
+  const composer = await readFile(
+    new URL("../src/components/Composer.tsx", import.meta.url),
+    "utf8",
+  );
+  assert.match(composer, /const \[moaGroupActive, setMoaGroupActive\] = useState\(false\)/);
+  assert.match(composer, /moaGroupActive=\{moaGroupActive\}/);
+  assert.match(composer, /onMoaGroupActiveChange=\{setMoaGroupActive\}/);
+  assert.match(composer, /mode === "strategy" && moaGroupActive/);
 
   const picker = await readFile(
     new URL("../src/components/MoaGroupPicker.tsx", import.meta.url),

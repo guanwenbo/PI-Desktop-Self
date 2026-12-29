@@ -161,9 +161,9 @@ test("native prompt only dispatches sidecar and cannot create a host queue entry
 
 test("native model readiness never depends on a Desktop provider but read-only fails closed", () => {
   const expression = composer.match(/const modelReady = ([\s\S]*?);/)[1];
-  const evaluateReady = new Function("isImageOnlyChatModel", "imageGenerationCandidates", "settings", "nativeSession", "activeSessionSummary", "provider", "modelId", "remoteSession", "promptAllowed", "selectedModelInfo", `return ${expression}`);
-  const ready = (nativeSession, activeSessionSummary, provider, modelId, settings, remoteSession = false, promptAllowed = false, selectedModelInfo = undefined) =>
-    evaluateReady(isImageOnlyChatModel, imageGenerationBindings(settings?.imageGenerationModels, settings?.imageGeneration), settings, nativeSession, activeSessionSummary, provider, modelId, remoteSession, promptAllowed, selectedModelInfo);
+  const evaluateReady = new Function("isImageOnlyChatModel", "imageGenerationCandidates", "settings", "nativeSession", "activeSessionSummary", "provider", "modelId", "remoteSession", "promptAllowed", "selectedModelInfo", "mode", "moaGroupActive", `return ${expression}`);
+  const ready = (nativeSession, activeSessionSummary, provider, modelId, settings, remoteSession = false, promptAllowed = false, selectedModelInfo = undefined, mode = "agent", moaGroupActive = false) =>
+    evaluateReady(isImageOnlyChatModel, imageGenerationBindings(settings?.imageGenerationModels, settings?.imageGeneration), settings, nativeSession, activeSessionSummary, provider, modelId, remoteSession, promptAllowed, selectedModelInfo, mode, moaGroupActive);
   assert.equal(ready(true, { capabilities: { canPrompt: true } }, undefined, undefined), true);
   assert.equal(ready(true, { capabilities: { canPrompt: false } }, { enabled: true, hasSecret: true }, "model"), false);
   assert.equal(ready(true, {}, undefined, undefined), false);
@@ -196,6 +196,25 @@ test("native model readiness never depends on a Desktop provider but read-only f
   assert.equal(ready(false, {}, { enabled: true, hasSecret: true }, "model", undefined, true, true), true);
   assert.equal(ready(false, {}, { enabled: true, hasSecret: true }, "model", undefined, true, false), false);
   assert.equal(ready(true, { capabilities: { canPrompt: true } }, undefined, undefined, undefined, true, false), false);
+  // Strategy mode with an active MoA group owns the model choice: the stale
+  // session provider/model must not block sending, while other modes keep the
+  // provider checks.
+  assert.equal(
+    ready(false, {}, { enabled: false, hasSecret: false }, "model", undefined, false, false, undefined, "strategy", true),
+    true,
+  );
+  assert.equal(
+    ready(false, {}, { enabled: false, hasSecret: false }, "model", undefined, false, false, undefined, "agent", true),
+    false,
+  );
+  assert.equal(
+    ready(false, {}, { enabled: true, hasSecret: true }, "model", undefined, false, false, undefined, "strategy", false),
+    true,
+  );
+  assert.equal(
+    ready(false, {}, { enabled: false, hasSecret: false }, "model", undefined, true, false, undefined, "strategy", true),
+    false,
+  );
 });
 
 

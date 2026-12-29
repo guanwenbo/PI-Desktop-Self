@@ -157,6 +157,7 @@ export function Composer({
 
   const [modeOpen, setModeOpen] = useState(false);
   const [permissionOpen, setPermissionOpen] = useState(false);
+  const [moaGroupActive, setMoaGroupActive] = useState(false);
   const composerTransformInvalidateRef = useRef<() => void>(() => {});
   const composerShellRef = useRef<HTMLDivElement>(null);
   const dockRef = useRef<HTMLDivElement>(null);
@@ -412,18 +413,22 @@ export function Composer({
   });
   const modelReady = remoteSession ? promptAllowed : nativeSession
     ? activeSessionSummary.capabilities?.canPrompt === true
-    : !!provider &&
-      provider.enabled &&
-      !!modelId &&
-      // Same eligibility session launch enforces: the discovered/catalog row's
-      // output modalities decide, so canSend and launch cannot disagree (#2253).
-      !isImageOnlyChatModel(
-        imageGenerationCandidates,
-        provider.id,
-        modelId,
-        selectedModelInfo,
-      ) &&
-      (provider.hasSecret || provider.authKind === "none");
+    : // In strategy mode an active MoA group owns the model choice (its first
+      // enabled route runs, and the composer hides the model picker), so the
+      // session's recorded provider/model must not block sending.
+      (mode === "strategy" && moaGroupActive) ||
+      (!!provider &&
+        provider.enabled &&
+        !!modelId &&
+        // Same eligibility session launch enforces: the discovered/catalog row's
+        // output modalities decide, so canSend and launch cannot disagree (#2253).
+        !isImageOnlyChatModel(
+          imageGenerationCandidates,
+          provider.id,
+          modelId,
+          selectedModelInfo,
+        ) &&
+        (provider.hasSecret || provider.authKind === "none"));
   const enterToSend = settings?.enterToSend ?? true;
   const hasDraftContent = Boolean(value.trim() || activeFileReferences.length);
 
@@ -668,6 +673,8 @@ export function Composer({
             workSessionId={activeSessionId ?? undefined}
             workSessionLabel={activeSessionSummary?.title}
             moaGroupId={readSessionMoaGroupId(activeSession)}
+            moaGroupActive={moaGroupActive}
+            onMoaGroupActiveChange={setMoaGroupActive}
           />
         </div>
       </div>
