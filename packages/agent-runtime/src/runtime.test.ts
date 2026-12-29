@@ -127,6 +127,23 @@ vi.mock("./subagent.js", async (importOriginal) => {
     },
   };
 });
+const cliDelegationMock = vi.hoisted(() => ({
+  calls: [] as any[],
+  hold: false,
+  pending: [] as Array<(result: unknown) => void>,
+  result: { ok: true, output: "cli done", durationMs: 1 },
+}));
+vi.mock("./cli-delegation.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./cli-delegation.js")>();
+  return {
+    ...actual,
+    runCliDelegation: vi.fn((input: unknown) => {
+      cliDelegationMock.calls.push(input);
+      if (!cliDelegationMock.hold) return Promise.resolve(cliDelegationMock.result);
+      return new Promise((resolve) => cliDelegationMock.pending.push(resolve));
+    }),
+  };
+});
 import {
   DEFAULT_SUBAGENT_IDLE_TIMEOUT_SECONDS,
   MAX_RESUMABLE_CHAINS_PER_AGENT,
@@ -205,6 +222,8 @@ function createRuntime(
     strategyReferenceThinkingLevel: import("@pi-desktop/shared").ThinkingLevel;
     strategyConsultLog: string;
     moa: import("./runtime.js").RuntimeMoaConfig;
+    cliDelegation: import("./runtime.js").RuntimeCliDelegationBackend[];
+    defaultPermissionMode: "ask" | "accept-edits" | "auto";
     onEvent: (envelope: unknown) => void;
   }> = {},
 ) {
@@ -218,6 +237,8 @@ function createRuntime(
     strategyReferenceThinkingLevel: overrides.strategyReferenceThinkingLevel,
     strategyConsultLog: overrides.strategyConsultLog,
     moa: overrides.moa,
+    cliDelegation: overrides.cliDelegation,
+    defaultPermissionMode: overrides.defaultPermissionMode,
     turnId: overrides.turnId,
     provider: overrides.provider ?? provider,
     commandShell: overrides.commandShell ?? commandShell,
@@ -10327,6 +10348,28 @@ describe("DesktopAgentRuntime subagents", () => {
     source: "user",
     filePath: "/home/.agents/subagents/reviewer.md",
   };
+  const cliProvider: RuntimeProviderConfig = {
+    id: "antigravity-cli",
+    name: "Antigravity CLI",
+    vendorKey: "antigravity-cli",
+    modelId: "gemini-4-neon",
+    apiKey: "",
+    authKind: "none",
+    apiStyle: "antigravity_cli",
+    supportsReasoning: true,
+    supportedThinkingLevels: ["off", "low", "medium", "high", "xhigh"],
+  };
+  const cliReviewer: SubagentDefinition = {
+    name: "cli-reviewer",
+    description: "Review a change through Antigravity CLI.",
+    tools: ["Read", "Write", "Bash"],
+    model: { providerId: "antigravity-cli", modelId: "gemini-4-neon" },
+    prompt: "Review the change.",
+    source: "user",
+  };
+  const cliSubagentProviders = {
+    "antigravity-cli/gemini-4-neon": cliProvider,
+  };
 
   function taskTool(runtime: DesktopAgentRuntime) {
     return (runtime as any).agent.state.tools.find(
@@ -11564,6 +11607,168 @@ describe("DesktopAgentRuntime subagents", () => {
     expect((again.details as any).delegationId).toBeDefined();
     subagentRuns.deferred = false;
 
+    await runtime.dispose();
+  });
+
+  it("resolves inherited CLI permissions from a valid session or fails closed to ask", async () => {
+    const cases: Array<{
+      label: string;
+      sessionPermission: () => Promise<unknown>;
+      expectDenied: boolean;
+    }> = [
+      {
+        label: "session lookup failure",
+        sessionPermission: () => Promise.reject(new Error("rpc down")),
+        expectDenied: true,
+      },
+      {
+        label: "missing session",
+        sessionPermission: () => Promise.resolve({}),
+        expectDenied: true,
+      },
+      {
+        label: "explicit ask",
+        sessionPermission: () => Promise.resolve({ session: { permissionMode: "ask" } }),
+        expectDenied: true,
+      },
+      {
+        label: "explicit inherit",
+        sessionPermission: () => Promise.resolve({ session: { permissionMode: "inherit" } }),
+        expectDenied: false,
+      },
+    ];
+    cliDelegationMock.hold = false;
+    for (const entry of cases) {
+      cliDelegationMock.calls.length = 0;
+      const host = {
+        call: vi.fn(async (method: string) => {
+          if (method === "session.get") return entry.sessionPermission();
+          return {};
+        }),
+      };
+      const runtime = createRuntime({
+        subagents: [cliReviewer],
+        subagentProviders: cliSubagentProviders,
+        host,
+        defaultPermissionMode: "auto",
+      });
+      try {
+        const result = await taskTool(runtime).execute("cli-permission", {
+          agent: "cli-reviewer",
+          task: "Review the change.",
+        });
+        expect(result.details.delegationId, entry.label).toBeDefined();
+        await vi.waitFor(() => expect(cliDelegationMock.calls).toHaveLength(1));
+        const deny = cliDelegationMock.calls[0].denyPermissions as string[];
+        expect(deny.includes("write_file(*)"), entry.label).toBe(entry.expectDenied);
+        expect(deny.includes("command(*)"), entry.label).toBe(entry.expectDenied);
+      } finally {
+        await runtime.dispose();
+      }
+    }
+  });
+
+  it("reserves a concurrency slot before async session lookup for parallel CLI Tasks", async () => {
+    let gatePromise: Promise<void> | undefined;
+    let releaseGate: (() => void) | undefined;
+    let gated = false;
+    const host = {
+      call: vi.fn(async (method: string) => {
+        if (method === "session.get") {
+          if (gated) {
+            gatePromise ??= new Promise<void>((resolve) => {
+              releaseGate = resolve;
+            });
+            await gatePromise;
+          }
+          return { session: { permissionMode: "ask" } };
+        }
+        return {};
+      }),
+    };
+    const runtime = createRuntime({
+      subagents: [cliReviewer],
+      subagentProviders: cliSubagentProviders,
+      host,
+      defaultPermissionMode: "ask",
+    });
+    cliDelegationMock.calls.length = 0;
+    cliDelegationMock.pending.length = 0;
+    cliDelegationMock.hold = true;
+    const tool = taskTool(runtime);
+    const MAX = MAX_SUBAGENT_CONCURRENCY;
+    let first: Promise<any> | undefined;
+    let second: Promise<any> | undefined;
+    try {
+      for (let index = 0; index < MAX - 1; index += 1) {
+        const started = await tool.execute(`cli-running-${index}`, {
+          agent: "cli-reviewer",
+          task: "Review.",
+        });
+        expect(started.details.error).toBeUndefined();
+      }
+      expect((runtime as any).runningDelegations()).toHaveLength(MAX - 1);
+      gated = true;
+      first = tool.execute("cli-over-1", { agent: "cli-reviewer", task: "Review." });
+      second = tool.execute("cli-over-2", { agent: "cli-reviewer", task: "Review." });
+      const secondResult = await second;
+      expect(secondResult.details.error).toContain(
+        `${MAX} subagents are already running`,
+      );
+      releaseGate?.();
+      const firstResult = await first;
+      expect(firstResult.details.error).toBeUndefined();
+      expect((runtime as any).runningDelegations()).toHaveLength(MAX);
+      expect(cliDelegationMock.calls).toHaveLength(MAX);
+    } finally {
+      releaseGate?.();
+      cliDelegationMock.hold = false;
+      await Promise.allSettled([first, second]);
+      for (const resolve of cliDelegationMock.pending.splice(0)) {
+        resolve(cliDelegationMock.result);
+      }
+      await vi.waitFor(() =>
+        expect((runtime as any).runningDelegations()).toHaveLength(0),
+      );
+      await runtime.dispose();
+    }
+  });
+
+  it("does not rebuild pre-marker CLI Task rows as resumable chains", async () => {
+    const legacyRow = (
+      id: string,
+      delegationId: string,
+      agent: string,
+      modelId: string,
+      args: Record<string, unknown>,
+    ): UiMessage => ({
+      id,
+      role: "tool",
+      content: "",
+      toolCallId: id,
+      toolName: "Task",
+      toolArgs: { agent, task: "Review.", ...args },
+      toolResult: {
+        details: { delegationId, agent, modelId, status: "completed" },
+      },
+      toolStatus: "success",
+      createdAt: new Date(1_700_000_000_000).toISOString(),
+    });
+    const runtime = createRuntime({
+      subagents: [explorer, cliReviewer],
+      subagentProviders: cliSubagentProviders,
+      history: [
+        legacyRow("legacy-cli-pin", "d-cli-pin", "cli-reviewer", "gemini-4-neon", {}),
+        legacyRow("legacy-cli-override", "d-cli-override", "explorer", "gemini-4-neon", {
+          model: "antigravity-cli/gemini-4-neon",
+        }),
+        legacyRow("legacy-native", "d-native", "explorer", "local-model", {}),
+      ],
+    });
+    const listed = (runtime as any).delegationChains.resumableList({
+      runningDelegationIds: new Set(),
+    });
+    expect(listed.map((entry: any) => entry.latestDelegationId)).toEqual(["d-native"]);
     await runtime.dispose();
   });
 

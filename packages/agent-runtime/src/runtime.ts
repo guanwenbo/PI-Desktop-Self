@@ -7,7 +7,11 @@ import {
   type CliBackendId,
 } from "@pi-desktop/shared";
 import { runCliDelegation } from "./cli-delegation.js";
-import { antigravityCliSubagentDenyRules, isAntigravityCliProvider } from "./antigravity-cli.js";
+import {
+  antigravityCliSubagentDenyRules,
+  isAntigravityCliProvider,
+  isAntigravityCliProviderId,
+} from "./antigravity-cli.js";
 import { buildJobTools } from "./background-job-tools.js";
 import {
   MAX_MUTATION_RECOVERY_FAILURES, BASH_PATCH_FAILURE_KEY,
@@ -2188,6 +2192,8 @@ export class DesktopAgentRuntime {
    * returns; `TaskWait`/`TaskList`/`TaskStop` drive it afterwards.
    */
   private delegations = new Map<string, DelegationRecord>();
+  /** Task starts that passed the concurrency check but have not registered yet. */
+  private pendingSubagentStarts = 0;
   /** Resumable chains rebuilt from the transcript and updated as Task settles. */
   private readonly delegationChains = new DelegationChainRegistry();
   /** Transcript rows used to rebuild a resumed delegate's context (ADR 0279):
@@ -2496,8 +2502,47 @@ export class DesktopAgentRuntime {
     this.fullEntries = this.historyToEntries(this.transcriptHistory, opts.compaction?.throughMessageId);
     this.uniqueToolCalls = createToolCallIdentity(this.fullEntries.map((entry) => entry.message));
     this.activeCompaction = opts.compaction;
+    const cliSubagentModelIds = new Set<string>();
+    for (const candidate of Object.values(this.subagentProviders)) {
+      if (isAntigravityCliProvider(candidate)) {
+        cliSubagentModelIds.add(candidate.modelId);
+      }
+    }
+    for (const backend of this.cliDelegationBackends) {
+      if (backend.modelId) cliSubagentModelIds.add(backend.modelId);
+      for (const modelId of backend.allowedModels ?? []) {
+        cliSubagentModelIds.add(modelId);
+      }
+    }
     this.delegationChains.hydrate(
-      rebuildChainsFromTranscript(this.transcriptHistory),
+      rebuildChainsFromTranscript(this.transcriptHistory, {
+        // Rows from releases before the `cliDelegate` marker have no flag;
+        // recognize them from the Task override or the definition pin so they
+        // never come back as resumable chains after an upgrade.
+        isCliDelegate: ({ agentName, modelId, modelOverride }) => {
+          if (modelOverride) {
+            const resolved = this.subagentProviders[modelOverride];
+            if (resolved) return isAntigravityCliProvider(resolved);
+            const slash = modelOverride.indexOf("/");
+            const providerId =
+              slash > 0 ? modelOverride.slice(0, slash) : modelOverride;
+            return isAntigravityCliProviderId(providerId);
+          }
+          const definition = this.subagents.find(
+            (candidate) => normalizeSubagentName(candidate.name) === agentName,
+          );
+          const pinned = definition ? this.subagentProvider(definition) : undefined;
+          if (pinned) {
+            if (isAntigravityCliProvider(pinned)) return true;
+            return (
+              modelId !== undefined &&
+              pinned.modelId !== modelId &&
+              cliSubagentModelIds.has(modelId)
+            );
+          }
+          return modelId !== undefined && cliSubagentModelIds.has(modelId);
+        },
+      }),
     );
     // Parts: [0] is the product persona; [1:] are operational rules a custom
     // SYSTEM.md must not remove (tool guidance, delegation, scratch, skills).
@@ -5822,20 +5867,6 @@ ${catalog}`,
           const current = this.resolveResumeChain(resume, definition.name);
           if (!current.ok) return this.subagentToolError(toolCallId, current.message);
         }
-        if (this.runningDelegations().length >= MAX_SUBAGENT_CONCURRENCY) {
-          // Name the running delegations so the model can pick which one to
-          // converge or stop, instead of retrying blind.
-          const running = this.runningDelegations();
-          const shown = running
-            .slice(0, 5)
-            .map((record) => `${record.agentName}(${record.delegationId})`)
-            .join(", ");
-          const rest = running.length > 5 ? `, +${running.length - 5} more` : "";
-          return this.subagentToolError(
-            toolCallId,
-            `${MAX_SUBAGENT_CONCURRENCY} subagents are already running for this session: ${shown}${rest}. Call TaskList for the full list, converge some with TaskWait, or stop them with TaskStop before delegating more.`,
-          );
-        }
         if (resumedProvider) provider = resumedProvider;
         const modelChangedFrom =
           resumedChain?.latestModelId && !resumedProvider
@@ -5854,6 +5885,37 @@ ${catalog}`,
             this.noHistoryResumeMessage(resume),
           );
         }
+        // Reserve synchronously before the permission/worktree awaits: another
+        // parallel Task can otherwise pass the same capacity check and register
+        // a delegate before this one resumes.
+        if (
+          this.runningDelegations().length + this.pendingSubagentStarts >=
+          MAX_SUBAGENT_CONCURRENCY
+        ) {
+          // Name the running delegations so the model can pick which one to
+          // converge or stop, instead of retrying blind.
+          const running = this.runningDelegations();
+          const shown = running
+            .slice(0, 5)
+            .map((record) => `${record.agentName}(${record.delegationId})`)
+            .join(", ");
+          const rest = running.length > 5 ? `, +${running.length - 5} more` : "";
+          return this.subagentToolError(
+            toolCallId,
+            `${MAX_SUBAGENT_CONCURRENCY} subagents are already running for this session: ${shown}${rest}. Call TaskList for the full list, converge some with TaskWait, or stop them with TaskStop before delegating more.`,
+          );
+        }
+        this.pendingSubagentStarts += 1;
+        let slotHeld = true;
+        const releaseSlot = () => {
+          if (!slotHeld) return;
+          slotHeld = false;
+          this.pendingSubagentStarts -= 1;
+        };
+        const failStart = (message: string) => {
+          releaseSlot();
+          return this.subagentToolError(toolCallId, message);
+        };
         let cliSessionPermission: SubagentPermission = "ask";
         if (isCliProvider && (!definition.permission || definition.permission === "inherit")) {
           try {
@@ -5861,16 +5923,21 @@ ${catalog}`,
               session?: { permissionMode?: string };
             }>("session.get", { id: this.sessionId, messageLimit: 1 });
             const mode = snapshot?.session?.permissionMode;
+            // Only an explicit session mode, or an explicit `inherit` from a
+            // successfully read session, may follow the global default. A
+            // failed/partial lookup must stay fail-closed.
             cliSessionPermission =
               mode === "auto" || mode === "accept-edits" || mode === "ask"
                 ? mode
-                : this.defaultPermissionMode;
+                : mode === "inherit"
+                  ? this.defaultPermissionMode
+                  : "ask";
           } catch {
-            cliSessionPermission = this.defaultPermissionMode;
+            cliSessionPermission = "ask";
           }
         }
         if (this.disposed || this.runCancelled || this.turnHadError || resumeEpoch !== this.turnEpoch) {
-          return this.subagentToolError(toolCallId, "The parent turn ended before delegation could start.");
+          return failStart("The parent turn ended before delegation could start.");
         }
         const delegationId = randomUUID();
         // ADR 0329: in an isolated session a delegate that can write files gets
@@ -5889,8 +5956,7 @@ ${catalog}`,
               cliWorktreeRoot = created.path.trim();
             }
           } catch (error) {
-            return this.subagentToolError(
-              toolCallId,
+            return failStart(
               `Could not prepare an isolated worktree for the ${definition.name} subagent: ${
                 error instanceof Error ? error.message : String(error)
               }. No work was started.`,
@@ -5898,14 +5964,13 @@ ${catalog}`,
           }
           if (isCliProvider && !cliWorktreeRoot) {
             void this.settleDelegateWorktree(worktreeKey, false, delegationId, !isCliProvider);
-            return this.subagentToolError(
-              toolCallId,
+            return failStart(
               `Could not resolve the isolated worktree for the ${definition.name} subagent. No work was started.`,
             );
           }
           if (this.disposed || this.runCancelled || this.turnHadError || resumeEpoch !== this.turnEpoch) {
             void this.settleDelegateWorktree(worktreeKey, false, delegationId, !isCliProvider);
-            return this.subagentToolError(toolCallId, "The parent turn ended before delegation could start.");
+            return failStart("The parent turn ended before delegation could start.");
           }
         }
         const controller = new AbortController();
@@ -5972,6 +6037,7 @@ ${catalog}`,
           ...(modelChangedFrom ? { modelChangedFrom } : {}),
         };
         this.delegations.set(delegationId, record);
+        releaseSlot();
         this.onDelegationEvent({
           kind: "delegation:started",
           sessionId: this.sessionId,

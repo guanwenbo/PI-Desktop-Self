@@ -499,6 +499,13 @@ export type RebuiltTaskCall = {
   /** Why this run stopped, when its row recorded a reason. */
   stopReason?: string;
 };
+
+/** Persisted identity of a `Task` row used to spot pre-marker CLI delegates. */
+export type RebuiltTaskCallIdentity = {
+  agentName: string;
+  modelId?: string;
+  modelOverride?: string;
+};
 /**
  * Status a rebuilt chain carries after a restart (ADR 0279 §12). The settled
  * status is the one the settlement projection wrote onto the `Task` row. A run
@@ -529,6 +536,14 @@ function chainStatusFromDetail(
  */
 export function rebuildChainsFromTranscript(
   transcript: readonly UiMessage[],
+  options?: {
+    /**
+     * Upgrade adapter: rows written before `cliDelegate` was persisted carry no
+     * marker, so the runtime resolves the Task override / definition pin
+     * against its current providers to identify them.
+     */
+    isCliDelegate?: (call: RebuiltTaskCallIdentity) => boolean;
+  },
 ): DelegationChain[] {
   const calls: RebuiltTaskCall[] = [];
   const callIndexByToolCallId = new Map<string, number>();
@@ -560,10 +575,21 @@ export function rebuildChainsFromTranscript(
           : "",
     );
     if (!agentName) continue;
-    const resume = typeof args?.resume === "string" ? args.resume.trim() : "";
-    const task = typeof args?.task === "string" ? args.task.trim() : "";
+    const modelOverride =
+      typeof args?.model === "string" ? args.model.trim() : "";
     const modelId =
       typeof details?.modelId === "string" ? details.modelId : undefined;
+    if (
+      options?.isCliDelegate?.({
+        agentName,
+        ...(modelId ? { modelId } : {}),
+        ...(modelOverride ? { modelOverride } : {}),
+      })
+    ) {
+      continue;
+    }
+    const resume = typeof args?.resume === "string" ? args.resume.trim() : "";
+    const task = typeof args?.task === "string" ? args.task.trim() : "";
     const call: RebuiltTaskCall = {
       toolCallId: row.toolCallId,
       delegationId,

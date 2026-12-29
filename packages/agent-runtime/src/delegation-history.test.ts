@@ -648,6 +648,45 @@ describe("rebuildChainsFromTranscript", () => {
     expect(rebuildChainsFromTranscript(transcript)).toEqual([]);
   });
 
+  it("skips CLI Task rows marked directly or identified by the upgrade predicate", () => {
+    const transcript: UiMessage[] = [
+      restartedTaskRow("call-marked", {
+        delegationId: "d-marked",
+        agent: "explorer",
+        status: "completed",
+        cliDelegate: true,
+      }),
+      restartedTaskRow(
+        "call-legacy",
+        {
+          delegationId: "d-legacy",
+          agent: "explorer",
+          modelId: "gemini-4-neon",
+          status: "completed",
+        },
+        { args: { model: "antigravity-cli/gemini-4-neon" } },
+      ),
+      restartedTaskRow("call-native", {
+        delegationId: "d-native",
+        agent: "explorer",
+        status: "completed",
+      }),
+    ];
+    const seen: unknown[] = [];
+    const chains = rebuildChainsFromTranscript(transcript, {
+      isCliDelegate: (call) => {
+        seen.push(call);
+        return call.modelOverride === "antigravity-cli/gemini-4-neon";
+      },
+    });
+    expect(chains.map((chain) => chain.delegationIds)).toEqual([["d-native"]]);
+    expect(seen).toContainEqual({
+      agentName: "explorer",
+      modelId: "gemini-4-neon",
+      modelOverride: "antigravity-cli/gemini-4-neon",
+    });
+  });
+
   it("accumulates read files and lines across the chain", () => {
     const transcript: UiMessage[] = [
       taskRow("call-1", "d1", "explore"),
