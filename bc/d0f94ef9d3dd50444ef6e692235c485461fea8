@@ -1,0 +1,20 @@
+apps/desktop/electron/main/runtime/session-moa.ts
+  h_b98c004121ae66 40,42,45,349-371
+apps/desktop/test/moa-image-primary.test.mjs
+  h_b98c004121ae66 1-62
+packages/agent-runtime/src/antigravity-cli.test.ts
+  h_b98c004121ae66 28-30,85-107,373,383,387-388,390,409-467
+packages/agent-runtime/src/antigravity-cli.ts
+  h_b98c004121ae66 18,429-461,540,543-547,582-586,588,744-763,771-774,776-777,779-786,789-791
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "bcd0f94ef9d3dd50444ef6e692235c485461fea8",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
