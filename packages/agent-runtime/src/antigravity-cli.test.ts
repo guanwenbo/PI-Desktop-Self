@@ -336,20 +336,28 @@ describe("Antigravity CLI delegation", () => {
     }
   });
 
-  it("kills detached descendants on timeout", async () => {
+  it("kills detached descendants on abort", async () => {
     const pidFile = join(dir, "escaped.pid");
     rmSync(pidFile, { force: true });
+    const controller = new AbortController();
     let escapedPid = 0;
     try {
-      const result = await delegateWithAntigravityCli({
+      const pending = delegateWithAntigravityCli({
         task: "ESCAPED_STDIO",
         cwd: dir,
         binaryPath: fakeBinary,
-        timeoutMs: 1000,
+        signal: controller.signal,
+        timeoutMs: 5000,
       });
+      for (let attempt = 0; attempt < 300 && !existsSync(pidFile); attempt += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+      expect(existsSync(pidFile)).toBe(true);
       escapedPid = Number(readFileSync(pidFile, "utf8")) || 0;
+      controller.abort();
+      const result = await pending;
       expect(result.ok).toBe(false);
-      expect(result.error).toContain("timed out");
+      expect(result.error).toContain("aborted");
       expect(escapedPid).toBeGreaterThan(0);
       expect(() => process.kill(escapedPid, 0)).toThrow();
     } finally {

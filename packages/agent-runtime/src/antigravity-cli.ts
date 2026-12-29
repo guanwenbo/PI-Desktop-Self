@@ -16,7 +16,7 @@
  */
 import { execFileSync, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
@@ -430,6 +430,25 @@ function listDescendantPids(rootPid: number): number[] {
 function listMarkedPids(runId: string): number[] {
   if (process.platform === "win32" || !runId) return [];
   const needle = `PI_DESKTOP_CLI_RUN_ID=${runId}`;
+  if (process.platform === "linux") {
+    const pids: number[] = [];
+    try {
+      for (const entry of readdirSync("/proc")) {
+        if (!/^\d+$/.test(entry)) continue;
+        const pid = Number(entry);
+        if (pid <= 0 || pid === process.pid) continue;
+        try {
+          const environment = readFileSync(`/proc/${pid}/environ`, "utf8");
+          if (environment.split("\0").includes(needle)) pids.push(pid);
+        } catch {
+          // Process exited or is not readable; skip it.
+        }
+      }
+    } catch {
+      // /proc unavailable; fall through to ps.
+    }
+    if (pids.length > 0) return pids;
+  }
   const variants = [
     ["eww", "-axo", "pid=,command="],
     ["-axo", "pid=,command=", "eww"],
