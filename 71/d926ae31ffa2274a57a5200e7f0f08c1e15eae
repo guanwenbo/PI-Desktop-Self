@@ -1,0 +1,20 @@
+apps/desktop/src/components/Composer.tsx
+  h_b98c004121ae66 160,416-431,676-677
+apps/desktop/src/features/chat/composer/ComposerToolbar.tsx
+  h_b98c004121ae66 1,77-79,123-124,212
+apps/desktop/test/moa-group-picker.test.mjs
+  h_b98c004121ae66 392,398-399,426,463-471
+apps/desktop/test/native-pi-sessions.test.mjs
+  h_b98c004121ae66 164-166,199-217
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "71d926ae31ffa2274a57a5200e7f0f08c1e15eae",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
