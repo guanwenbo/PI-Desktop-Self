@@ -360,26 +360,73 @@ export function createSessionLaunchRuntime({
       { includeDisabled: false },
     );
     for (const row of providers.providers) modelsDevCatalog.configureAccount(row);
+    const mode = normalizeMode(
+      overrides.mode ?? session.mode ?? settings.defaultMode ?? "agent",
+    );
     const requestedProviderId = overrides.providerId ?? session.providerId;
-    const extensionAgentKey = requestedProviderId
-      ? trustedExtensionAgentKeyFromProviderId(requestedProviderId)
+    // Strategy mode resolves MoA before the session provider is validated: an
+    // active model group owns the primary model, so a stale disabled provider
+    // recorded on the session must not block the launch.
+    let moa: RuntimeMoaConfig | undefined;
+    let earlyMoaPrimaryBinding: RuntimeProviderConfig | undefined;
+    if (mode === "strategy") {
+      const primaryProviderFallback =
+        requestedProviderId ??
+        (typeof settings.defaultProviderId === "string" ? settings.defaultProviderId : undefined) ??
+        providers.providers[0]?.id ??
+        "";
+      const primaryModelFallback =
+        overrides.modelId ??
+        session.modelId ??
+        (typeof settings.defaultModelId === "string" ? settings.defaultModelId : undefined) ??
+        providers.providers[0]?.modelId ??
+        providers.providers[0]?.models?.[0]?.id ??
+        "";
+      moa = await resolveSessionMoaLaunch({
+        sessionId,
+        session,
+        settings,
+        primary: { providerId: primaryProviderFallback, modelId: primaryModelFallback },
+        providers: providers.providers,
+        getSecret: async (id) =>
+          (await runtimeState.host!.call<{ value?: string }>("providers.getSecret", { id })).value,
+        vendorBindingFor: (providerId, targetModelId) =>
+          vendorOAuth.bindingFor(providerId, targetModelId).catch(() => undefined),
+        bindingForModel,
+        modelsDevCatalog,
+        warn: (message, data) =>
+          logger.app("session", "warn", message, { sessionId, data }),
+      });
+      const primaryRouteId = moa?.group.routes.find((route) => route.enabled !== false)?.id;
+      earlyMoaPrimaryBinding = primaryRouteId ? moa?.providers[primaryRouteId] : undefined;
+    }
+    const moaOwnsPrimary = mode === "strategy" && earlyMoaPrimaryBinding !== undefined;
+    const effectiveRequestedProviderId = moaOwnsPrimary
+      ? earlyMoaPrimaryBinding!.id
+      : requestedProviderId;
+    const effectiveRequestedModelId = moaOwnsPrimary
+      ? earlyMoaPrimaryBinding!.modelId
+      : overrides.modelId ?? session.modelId;
+    const extensionAgentKey = effectiveRequestedProviderId
+      ? trustedExtensionAgentKeyFromProviderId(effectiveRequestedProviderId)
       : undefined;
     const provider: RuntimeProvider = extensionAgentKey
       ? {
-          id: requestedProviderId!,
+          id: effectiveRequestedProviderId!,
           name: "Plugin agent",
-          modelId: overrides.modelId ?? session.modelId,
+          modelId: effectiveRequestedModelId,
           authKind: "none",
           extensionAgentKey,
         }
-      : requestedProviderId
-        ? providers.providers.find((item) => item.id === requestedProviderId && item.enabled !== false)!
-        :
-        providers.providers.find((item) => item.id === settings.defaultProviderId) ||
-        providers.providers.find(
-          (item) => item.hasSecret || item.hasOauth || item.authKind === "none",
-        ) ||
-        providers.providers[0];
+      : effectiveRequestedProviderId
+        ? providers.providers.find(
+            (item) => item.id === effectiveRequestedProviderId && item.enabled !== false,
+          )!
+        : providers.providers.find((item) => item.id === settings.defaultProviderId) ||
+          providers.providers.find(
+            (item) => item.hasSecret || item.hasOauth || item.authKind === "none",
+          ) ||
+          providers.providers[0];
     if (!provider) {
       throw Object.assign(new Error("No provider configured"), {
         errorCode: ErrorCodes.MODEL_NOT_CONFIGURED,
@@ -402,14 +449,12 @@ export function createSessionLaunchRuntime({
     }
     const modelId = isExtensionAgent
       ? overrides.modelId ?? session.modelId
-      : (provider.id === requestedProviderId
-        ? overrides.modelId ?? session.modelId
-        : undefined) ||
-      (provider.id === settings.defaultProviderId
-        ? settings.defaultModelId
-        : undefined) ||
-      provider.models?.[0]?.id ||
-      provider.defaultModelId;
+      : (provider.id === effectiveRequestedProviderId ? effectiveRequestedModelId : undefined) ||
+        (provider.id === settings.defaultProviderId
+          ? settings.defaultModelId
+          : undefined) ||
+        provider.models?.[0]?.id ||
+        provider.defaultModelId;
     if (!modelId) {
       throw Object.assign(new Error("No model selected for provider"), {
         errorCode: ErrorCodes.MODEL_NOT_CONFIGURED,
@@ -470,7 +515,9 @@ export function createSessionLaunchRuntime({
       thinkingCapabilities,
       normalizeThinkingLevel(
         overrides.thinkingLevel ??
-          (provider.id === requestedProviderId ? session.thinkingLevel : undefined) ??
+          (provider.id === requestedProviderId || moaOwnsPrimary
+            ? session.thinkingLevel
+            : undefined) ??
           storedModel?.defaultThinkingLevel,
       ),
     );
@@ -734,9 +781,7 @@ export function createSessionLaunchRuntime({
         data: { diagnostics: subagentDiagnostics },
       });
     }
-    const mode = normalizeMode(
-      overrides.mode ?? session.mode ?? settings.defaultMode ?? "agent",
-    );
+    // mode was resolved above so strategy MoA can take over before provider checks.
     // Strategy mode only: resolve the reference model the run may consult when
     // it stalls. Missing or unusable configuration leaves the mode as plain
     // Agent; no other mode ever reads this.
@@ -830,30 +875,9 @@ export function createSessionLaunchRuntime({
       }
     }
 
-    // Strategy mode only: assemble the session's MoA launch config from the
-    // selected model group (session override → global default → legacy
-    // `strategyReference` migration). Absent or unusable config means the
-    // session runs as a plain Agent with no `moa` launch param. Resolved MoA
-    // providers carry credentials and ride only the internal sidecar launch
-    // payload, never renderer-visible data.
-    let moa: RuntimeMoaConfig | undefined;
-    if (mode === "strategy") {
-      moa = await resolveSessionMoaLaunch({
-        sessionId,
-        session,
-        settings,
-        primary: { providerId: provider.id, modelId },
-        providers: providers.providers,
-        getSecret: async (id) =>
-          (await runtimeState.host!.call<{ value?: string }>("providers.getSecret", { id })).value,
-        vendorBindingFor: (providerId, targetModelId) =>
-          vendorOAuth.bindingFor(providerId, targetModelId).catch(() => undefined),
-        bindingForModel,
-        modelsDevCatalog,
-        warn: (message, data) =>
-          logger.app("session", "warn", message, { sessionId, data }),
-      });
-    }
+    // Strategy mode only: the MoA launch config was resolved above, before
+    // session-provider validation, so an active group can own the primary
+    // model even when the session's recorded provider/model is gone.
 
     // Bind the vendor-account rows this turn is allowed to sign requests with:
     // the session's own provider, any row a pinned subagent resolved to, the

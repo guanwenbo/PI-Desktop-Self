@@ -6,7 +6,7 @@
  * label and the model families the CLI lists.
  */
 import { execFile } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   CLI_BACKENDS,
@@ -154,6 +154,23 @@ async function probeAntigravityBackend(settings: CliBackendSettings): Promise<Cl
 type CliProbeCache = { settings: CliDelegationSettings; backends: CliBackendStatus[] };
 
 let cachedProbe: CliProbeCache | null | undefined;
+let latestStoreGeneration = 0;
+let inflightProbe: { key: string; promise: Promise<CliBackendStatus[]> } | null = null;
+
+function isCachedStatus(value: unknown): value is CliBackendStatus {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const status = value as Record<string, unknown>;
+  return (
+    typeof status.id === "string" &&
+    typeof status.displayName === "string" &&
+    typeof status.installed === "boolean" &&
+    typeof status.signedIn === "boolean" &&
+    Array.isArray(status.models) &&
+    !!status.settings &&
+    typeof status.settings === "object" &&
+    !Array.isArray(status.settings)
+  );
+}
 
 async function probeCacheFile(): Promise<string | undefined> {
   try {
@@ -175,9 +192,17 @@ async function loadCachedProbe(): Promise<CliProbeCache | null> {
   if (!file) return null;
   try {
     const parsed = JSON.parse(readFileSync(file, "utf8")) as Partial<CliProbeCache>;
-    if (parsed && typeof parsed === "object" && Array.isArray(parsed.backends)) {
+    if (
+      parsed &&
+      typeof parsed === "object" &&
+      parsed.settings &&
+      typeof parsed.settings === "object" &&
+      !Array.isArray(parsed.settings) &&
+      Array.isArray(parsed.backends) &&
+      parsed.backends.every(isCachedStatus)
+    ) {
       cachedProbe = {
-        settings: (parsed.settings ?? {}) as CliDelegationSettings,
+        settings: parsed.settings as CliDelegationSettings,
         backends: parsed.backends,
       };
     }
@@ -192,8 +217,10 @@ function storeCachedProbe(next: CliProbeCache): void {
   void (async () => {
     const file = await probeCacheFile();
     if (!file) return;
+    const temp = `${file}.${process.pid}.tmp`;
     try {
-      writeFileSync(file, JSON.stringify(next), "utf8");
+      writeFileSync(temp, JSON.stringify(next), "utf8");
+      renameSync(temp, file);
     } catch {
       // Best-effort persistence; the in-memory cache still serves this session.
     }
@@ -203,6 +230,8 @@ function storeCachedProbe(next: CliProbeCache): void {
 /** Test hook: forget the cached probe result. */
 export function resetCliProbeCache(): void {
   cachedProbe = null;
+  inflightProbe = null;
+  latestStoreGeneration = 0;
 }
 
 /**
@@ -212,8 +241,8 @@ export function resetCliProbeCache(): void {
  * so the result is cached in memory and beside the app data for the user
  * profile: page switches, app restarts and the MoA/subagent pickers read the
  * cached status with the current saved settings overlaid. `refresh: true`
- * forces a fresh probe (the panel's Refresh button), and a changed
- * binaryPath invalidates the cache automatically.
+ * forces a fresh probe (the panel's Refresh button); a changed or vanished
+ * binaryPath and unhealthy/signed-out results invalidate the cache.
  */
 export async function probeCliBackends(
   rawSettings: unknown,
@@ -224,37 +253,57 @@ export async function probeCliBackends(
   const requestedBinary = settings.backends?.["antigravity-cli"]?.binaryPath ?? "";
   const cachedBinary = cached?.settings.backends?.["antigravity-cli"]?.binaryPath ?? "";
   const cachedCli = cached?.backends.find((status) => status.id === "antigravity-cli");
-  // Reuse the cached probe only when it is a healthy signed-in result; a
-  // missing binary, signed-out state or probe error is retried so a CLI
-  // installed or logged in outside the app shows up on the next open.
+  const currentBinary = resolveAntigravityCliBinary(requestedBinary || undefined);
+  // Reuse the cached probe only when it is a healthy signed-in result for the
+  // binary that still resolves today; missing/signed-out/error states retry.
   const cachedUsable =
-    cachedCli?.installed === true && cachedCli.signedIn === true && !cachedCli.error;
+    cachedCli?.installed === true &&
+    cachedCli.signedIn === true &&
+    !cachedCli.error &&
+    currentBinary !== undefined &&
+    currentBinary === cachedCli.binaryPath;
   if (cached && cachedUsable && requestedBinary === cachedBinary) {
     return cached.backends.map((status) => ({
       ...status,
       settings: settings.backends?.[status.id as CliBackendId] ?? {},
     }));
   }
-  const statuses: CliBackendStatus[] = [];
-  for (const backend of CLI_BACKENDS) {
-    if (backend.id === "antigravity-cli") {
-      statuses.push(
-        await probeAntigravityBackend(settings.backends?.["antigravity-cli"] ?? {}),
-      );
-    } else {
-      statuses.push({
-        id: backend.id,
-        displayName: backend.displayName,
-        installed: false,
-        signedIn: false,
-        models: [],
-        settings: settings.backends?.[backend.id] ?? {},
-        error: "unsupported-backend",
-      });
-    }
+  const key = JSON.stringify(settings);
+  if (!options.refresh && inflightProbe?.key === key) {
+    return inflightProbe.promise;
   }
-  storeCachedProbe({ settings, backends: statuses });
-  return statuses;
+  const generation = ++latestStoreGeneration;
+  const promise = (async () => {
+    const statuses: CliBackendStatus[] = [];
+    for (const backend of CLI_BACKENDS) {
+      if (backend.id === "antigravity-cli") {
+        statuses.push(
+          await probeAntigravityBackend(settings.backends?.["antigravity-cli"] ?? {}),
+        );
+      } else {
+        statuses.push({
+          id: backend.id,
+          displayName: backend.displayName,
+          installed: false,
+          signedIn: false,
+          models: [],
+          settings: settings.backends?.[backend.id] ?? {},
+          error: "unsupported-backend",
+        });
+      }
+    }
+    if (generation >= latestStoreGeneration) {
+      latestStoreGeneration = generation;
+      storeCachedProbe({ settings, backends: statuses });
+    }
+    return statuses;
+  })();
+  if (!options.refresh) inflightProbe = { key, promise };
+  try {
+    return await promise;
+  } finally {
+    if (inflightProbe?.promise === promise) inflightProbe = null;
+  }
 }
 
 export const probeAntigravityCli = probeAntigravityBackend;

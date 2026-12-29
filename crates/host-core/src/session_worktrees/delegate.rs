@@ -215,7 +215,7 @@ pub async fn create_delegate_worktree(
     git: &GitRunner,
     session_id: &str,
     delegation_id: &str,
-) -> Result<WorktreeSummary, WorktreeError> {
+) -> Result<(WorktreeSummary, String), WorktreeError> {
     let session = session_row(state, session_id).await?;
     let existing = registry::for_owner(&state.lock().await.db, session_id, Some(delegation_id))?;
     if let Some(row) = existing {
@@ -227,9 +227,12 @@ pub async fn create_delegate_worktree(
                 if row.status == WorktreeStatus::Missing {
                     let st = state.lock().await;
                     registry::set_status(&st.db, &row.id, WorktreeStatus::Active)?;
-                    return Ok(summary(&registry::get(&st.db, &row.id)?.unwrap_or(row)));
+                    let updated = registry::get(&st.db, &row.id)?.unwrap_or(row);
+                    let path = updated.workspace_root().to_string_lossy().into_owned();
+                    return Ok((summary(&updated), path));
                 }
-                return Ok(summary(&row));
+                let path = row.workspace_root().to_string_lossy().into_owned();
+                return Ok((summary(&row), path));
             }
             // The registered folder was replaced by a link: drop that entry
             // (never its target) so the branch can be re-attached there.
@@ -237,7 +240,8 @@ pub async fn create_delegate_worktree(
                 remove_entry(Path::new(&row.path))?;
             }
             if let Some(row) = reattach(state, git, &session, row.clone()).await? {
-                return Ok(summary(&row));
+                let path = row.workspace_root().to_string_lossy().into_owned();
+                return Ok((summary(&row), path));
             }
         }
         remove_worktree(git, &row).await?;
@@ -350,7 +354,8 @@ pub async fn create_delegate_worktree(
     if let (Some(command), Some(project)) = (command, project_path) {
         tokio::spawn(run_setup(state.clone(), row.clone(), project, command));
     }
-    Ok(summary(&row))
+    let path = row.workspace_root().to_string_lossy().into_owned();
+    Ok((summary(&row), path))
 }
 
 /// Settle a subagent's worktree when it ends. `merge` is true for a completed

@@ -644,6 +644,8 @@ export type DelegationRecord = {
    * worktree in an isolated session (ADR 0329); absent otherwise.
    */
   worktreeKey?: string;
+  /** True when the delegate runs through an external CLI (cannot be resumed). */
+  cliDelegate?: boolean;
   /** Original Task transcript snapshot, available after its immediate result. */
   taskMessage?: UiMessage;
   taskTurnId?: string;
@@ -2029,18 +2031,31 @@ export type DelegateWorktreeSettlement =
   | { result: "kept" };
 
 /** The line appended to a delegate's report about its worktree. */
-export function delegateWorktreeNote(settlement: DelegateWorktreeSettlement, resume: string): string {
+export function delegateWorktreeNote(
+  settlement: DelegateWorktreeSettlement,
+  resume: string,
+  resumable = true,
+): string {
+  const keptNote = resumable
+    ? ""
+    : " This CLI delegate cannot be resumed; the worktree was kept unmerged.";
   switch (settlement.result) {
     case "merged":
       return `Isolated worktree: merged ${settlement.commits} commit(s) into the session workspace.`;
     case "noChanges":
       return "Isolated worktree: no file changes; the worktree was removed.";
     case "conflict":
-      return `Isolated worktree: NOT merged. These files conflict with the session workspace: ${settlement.files.join(", ")}. Continue with ${resume} to resolve them in the subagent's worktree; the merge is retried when it ends.`;
+      return resumable
+        ? `Isolated worktree: NOT merged. These files conflict with the session workspace: ${settlement.files.join(", ")}. Continue with ${resume} to resolve them in the subagent's worktree; the merge is retried when it ends.`
+        : `Isolated worktree: NOT merged. These files conflict with the session workspace: ${settlement.files.join(", ")}.${keptNote}`;
     case "notMerged":
-      return `Isolated worktree: not merged yet (${settlement.reason}). Continue with ${resume} to retry.`;
+      return resumable
+        ? `Isolated worktree: not merged yet (${settlement.reason}). Continue with ${resume} to retry.`
+        : `Isolated worktree: not merged yet (${settlement.reason}).${keptNote}`;
     case "kept":
-      return `Isolated worktree: the run did not complete, so its changes were kept unmerged. Continue with ${resume} to finish them.`;
+      return resumable
+        ? `Isolated worktree: the run did not complete, so its changes were kept unmerged. Continue with ${resume} to finish them.`
+        : `Isolated worktree: the run did not complete, so its changes were kept unmerged.${keptNote}`;
     default:
       return "";
   }
@@ -5477,7 +5492,10 @@ Do not invent objections or turn speculative risks into blockers. Stop when the 
     return {
       name: CLI_DELEGATION_TOOL_NAME,
       label: "Delegate CLI",
-      description: `Delegate one self-contained task to an external CLI agent that runs in the session workspace with its own tools. It works synchronously and returns the CLI's final report; prefer doing the work yourself unless an external CLI is specifically useful. Always use this tool for external CLI work: never invoke the CLI binary directly from Bash, because direct Bash invocation bypasses the configured backend default model, model/thinking scope, and permission handling.\\n\\nAvailable backends:\\n${catalog}`,
+      description: `Delegate one self-contained task to an external CLI agent that runs in the session workspace with its own tools. It works synchronously and returns the CLI's final report; prefer doing the work yourself unless an external CLI is specifically useful. Always use this tool for external CLI work: never invoke the CLI binary directly from Bash, because direct Bash invocation bypasses the configured backend default model, model/thinking scope, and permission handling.
+
+Available backends:
+${catalog}`,
       parameters: Type.Object({
         backend: Type.String({ description: `CLI backend id: ${ids}.` }),
         task: Type.String({ description: "Complete self-contained task instructions for the CLI." }),
@@ -5845,14 +5863,14 @@ Do not invent objections or turn speculative risks into blockers. Stop when the 
             );
           }
           if (isCliProvider && !cliWorktreeRoot) {
-            void this.settleDelegateWorktree(worktreeKey, false, delegationId);
+            void this.settleDelegateWorktree(worktreeKey, false, delegationId, !isCliProvider);
             return this.subagentToolError(
               toolCallId,
               `Could not resolve the isolated worktree for the ${definition.name} subagent. No work was started.`,
             );
           }
           if (this.disposed || this.runCancelled || this.turnHadError || resumeEpoch !== this.turnEpoch) {
-            void this.settleDelegateWorktree(worktreeKey, false, delegationId);
+            void this.settleDelegateWorktree(worktreeKey, false, delegationId, !isCliProvider);
             return this.subagentToolError(toolCallId, "The parent turn ended before delegation could start.");
           }
         }
@@ -5912,6 +5930,7 @@ Do not invent objections or turn speculative risks into blockers. Stop when the 
           startedEpoch: this.turnEpoch,
           reportDelivered: false,
           delegateSessionId: chain.delegateSessionId,
+          ...(isCliProvider ? { cliDelegate: true } : {}),
           ...(worktreeKey ? { worktreeKey } : {}),
           ...(resumedChain ? { resumedFrom: resume } : {}),
           ...(modelChangedFrom ? { modelChangedFrom } : {}),
@@ -5941,30 +5960,82 @@ Do not invent objections or turn speculative risks into blockers. Stop when the 
             "Task:",
             task,
           ].join("\n\n");
-          const denyPermissions = antigravityCliSubagentDenyRules(definition);
-          const fallbackCandidates = (definition.fallbackModels ?? []).flatMap((pin) => {
-            const fallback = this.subagentProviders[subagentModelKey(pin)];
-            if (!fallback || !isAntigravityCliProvider(fallback)) return [];
+          let sessionPermission: SubagentPermission = "ask";
+          if (!definition.permission || definition.permission === "inherit") {
+            try {
+              const snapshot = await this.host.call<{
+                session?: { permissionMode?: string };
+              }>("session.get", { id: this.sessionId });
+              const mode = snapshot?.session?.permissionMode;
+              sessionPermission =
+                mode === "auto" || mode === "accept-edits" || mode === "ask" ? mode : "ask";
+            } catch {
+              sessionPermission = "ask";
+            }
+          }
+          const denyPermissions = antigravityCliSubagentDenyRules({
+            toolNames: declaredToolNames,
+            permission: definition.permission,
+            sessionPermission,
+          });
+          type CliRunFailure = { model: string; code: string; message: string };
+          const skippedFallbackFailures: CliRunFailure[] = [];
+          const seenCandidates = new Set([`${provider.id}/${provider.modelId}`]);
+          const fallbackCandidates: Array<{
+            provider: RuntimeProviderConfig;
+            level: SubagentThinkingLevel;
+          }> = [];
+          for (const pin of definition.fallbackModels ?? []) {
+            const key = subagentModelKey(pin);
+            const fallback = this.subagentProviders[key];
+            if (!fallback) {
+              skippedFallbackFailures.push({
+                model: key,
+                code: "FALLBACK_PROVIDER_UNAVAILABLE",
+                message: "fallback model is not resolved",
+              });
+              continue;
+            }
+            if (!isAntigravityCliProvider(fallback)) {
+              skippedFallbackFailures.push({
+                model: key,
+                code: "CLI_FALLBACK_UNSUPPORTED",
+                message: "fallback model is not an Antigravity CLI provider",
+              });
+              continue;
+            }
+            const signature = `${fallback.id}/${fallback.modelId}`;
+            if (seenCandidates.has(signature)) continue;
+            seenCandidates.add(signature);
             const level = clampThinkingLevel(
               fallback,
               (thinkingOverride as SubagentThinkingLevel | undefined) ??
                 definition.thinkingLevel ??
                 this.thinkingLevel,
             );
-            return [{ provider: fallback, level }];
-          });
+            fallbackCandidates.push({ provider: fallback, level });
+          }
           const candidates = [{ provider, level: thinkingLevel }, ...fallbackCandidates];
           runPromise = (async (): Promise<SubagentRunResult> => {
-            const failures: string[] = [];
+            const attemptFailures: CliRunFailure[] = [];
+            const allFailures = () => [...skippedFallbackFailures, ...attemptFailures];
+            const failurePreamble = () =>
+              allFailures().map(
+                (failure) => `Model ${failure.model} failed (${failure.code}): ${failure.message}`,
+              );
             let last = candidates[0]!;
-            for (const candidate of candidates) {
+            for (const [index, candidate] of candidates.entries()) {
               last = candidate;
               const cliLevel = (candidate.level === "omit"
                 ? clampThinkingLevel(candidate.provider, "medium")
                 : candidate.level) as ThinkingLevel;
+              const attemptTask =
+                index === 0
+                  ? cliPrompt
+                  : `${cliPrompt}\n\nNote: an earlier CLI model attempt failed and may have left partial changes in the workspace. Inspect and account for them.`;
               const result = await runCliDelegation({
                 backendId: "antigravity-cli",
-                task: cliPrompt,
+                task: attemptTask,
                 cwd: cliCwd,
                 modelId: candidate.provider.modelId,
                 thinkingLevel: cliLevel,
@@ -5974,24 +6045,28 @@ Do not invent objections or turn speculative risks into blockers. Stop when the 
                   : {}),
                 signal: abortSignal,
               });
-              const isLast = candidate === candidates[candidates.length - 1];
+              const isLast = index === candidates.length - 1;
               if (result.ok || abortSignal.aborted || isLast) {
                 if (result.ok) {
                   record.modelId = candidate.provider.modelId;
                   record.thinkingLevel = candidate.level;
                 }
-                const detail =
-                  failures.length > 0
-                    ? `${failures.join("; ")}${result.error ? `; ${result.error}` : ""}`
-                    : result.error;
+                const notes = failurePreamble();
+                const report = result.ok
+                  ? [notes.join("\n"), result.output].filter(Boolean).join("\n\n")
+                  : [
+                      notes.join("\n"),
+                      result.error ?? "Antigravity CLI delegation failed",
+                    ]
+                      .filter(Boolean)
+                      .join("\n\n");
+                const failures = allFailures();
                 return {
                   agentName: definition.name,
                   modelId: candidate.provider.modelId,
                   thinkingLevel: candidate.level,
                   status: result.ok ? "completed" : abortSignal.aborted ? "aborted" : "failed",
-                  report: result.ok
-                    ? result.output
-                    : detail ?? "Antigravity CLI delegation failed",
+                  report,
                   turns: 1,
                   toolCalls: 0,
                   ...(result.usage
@@ -6009,24 +6084,29 @@ Do not invent objections or turn speculative risks into blockers. Stop when the 
                         },
                       }
                     : {}),
+                  ...(failures.length > 0 ? { modelFailures: failures } : {}),
                   ...(result.ok
                     ? {}
                     : {
                         error: {
                           code: "CLI_DELEGATION_FAILED",
-                          message: detail ?? "Antigravity CLI delegation failed",
+                          message: report,
                         },
                       }),
                 };
               }
-              failures.push(`${candidate.provider.modelId}: ${result.error ?? "failed"}`);
+              attemptFailures.push({
+                model: `${candidate.provider.id}/${candidate.provider.modelId}`,
+                code: "CLI_DELEGATION_FAILED",
+                message: result.error ?? "failed",
+              });
             }
             return {
               agentName: definition.name,
               modelId: last.provider.modelId,
               thinkingLevel: last.level,
               status: abortSignal.aborted ? "aborted" : "failed",
-              report: failures.join("; ") || "Antigravity CLI delegation failed",
+              report: failurePreamble().join("\n") || "Antigravity CLI delegation failed",
               turns: 1,
               toolCalls: 0,
             };
@@ -6228,6 +6308,7 @@ Do not invent objections or turn speculative risks into blockers. Stop when the 
         record.worktreeKey,
         result.status === "completed",
         record.delegationId,
+        record.cliDelegate !== true,
       );
       if (note) result = { ...result, report: result.report ? `${result.report}\n\n${note}` : note };
     }
@@ -6239,6 +6320,7 @@ Do not invent objections or turn speculative risks into blockers. Stop when the 
     worktreeKey: string,
     merge: boolean,
     delegationId: string,
+    resumable = true,
   ): Promise<string> {
     const resume = `Task(resume: "${delegationId}")`;
     try {
@@ -6246,11 +6328,12 @@ Do not invent objections or turn speculative risks into blockers. Stop when the 
         "worktree.delegate.settle",
         { sessionId: this.sessionId, delegationId: worktreeKey, merge },
       );
-      return delegateWorktreeNote(settlement, resume);
+      return delegateWorktreeNote(settlement, resume, resumable);
     } catch (error) {
-      return `Isolated worktree: merge-back failed (${
-        error instanceof Error ? error.message : String(error)
-      }); the subagent's changes are kept. Continue with ${resume} to retry.`;
+      const reason = error instanceof Error ? error.message : String(error);
+      return resumable
+        ? `Isolated worktree: merge-back failed (${reason}); the subagent's changes are kept. Continue with ${resume} to retry.`
+        : `Isolated worktree: merge-back failed (${reason}); the subagent's changes are kept unmerged. This CLI delegate cannot be resumed.`;
     }
   }
 
@@ -6261,7 +6344,10 @@ Do not invent objections or turn speculative risks into blockers. Stop when the 
   ): void {
     if (record.status !== "running") return;
     if (result.status === "aborted" && record.parentErrorInterrupted && !record.stopRequested) {
-      const message = `The parent turn failed and interrupted this delegation. Continue it with Task(resume: "${record.delegationId}").`;
+      const message =
+        record.cliDelegate === true
+          ? "The parent turn failed and interrupted this CLI delegation."
+          : `The parent turn failed and interrupted this delegation. Continue it with Task(resume: "${record.delegationId}").`;
       result = {
         ...result,
         status: "failed",
