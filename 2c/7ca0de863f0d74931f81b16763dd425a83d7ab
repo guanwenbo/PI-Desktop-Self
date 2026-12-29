@@ -1,0 +1,32 @@
+.github/workflows/docs-check.yml
+  h_b98c004121ae66 17-19,30-32,69-71
+AGENTS.md
+  h_b98c004121ae66 3,103,334-338,340-344,346,527-538,541-545,603-605,607-613,615-619,621,753-755
+CLAUDE.md
+  h_b98c004121ae66 3
+docs/spec/06-delivery/03-ai-development-workflow.md
+  h_b98c004121ae66 664-968
+package.json
+  h_b98c004121ae66 94-95
+packages/agent-runtime/src/index.ts
+  h_b98c004121ae66 28-29
+packages/agent-runtime/src/project-instructions.ts
+  h_b98c004121ae66 13-14
+scripts/README.md
+  h_b98c004121ae66 18
+scripts/check-instruction-budget.mjs
+  h_b98c004121ae66 1-227
+scripts/check-instruction-budget.test.mjs
+  h_b98c004121ae66 1-188
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "2c7ca0de863f0d74931f81b16763dd425a83d7ab",
+  "prompts": {},
+  "humans": {
+    "h_b98c004121ae66": {
+      "author": "gwbgwb <guanwenbo@jd.com>"
+    }
+  }
+}
