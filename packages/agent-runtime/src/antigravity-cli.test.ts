@@ -22,6 +22,9 @@ beforeAll(() => {
   // echoes the received arguments so tests can assert the invocation.
   const descendantPidFile = join(dir, "descendant.pid");
   const escapedPidFile = join(dir, "escaped.pid");
+  const escapedPipePidFile = join(dir, "escaped-pipe.pid");
+  const leftoverPidFile = join(dir, "leftover.pid");
+  const leftoverMarkerFile = join(dir, "leftover-late.txt");
   const stubbornReadyFile = join(dir, "stubborn-term.ready");
   writeFileSync(
     fakeBinary,
@@ -52,6 +55,30 @@ if (argv.some((arg) => arg.includes("STUBBORN_TERM"))) {
   child.unref();
   writeFileSync(${JSON.stringify(escapedPidFile)}, String(child.pid));
   setTimeout(() => {}, 60000);
+} else if (argv.some((arg) => arg.includes("ESCAPED_PIPE"))) {
+  const child = spawn(
+    process.execPath,
+    ["-e", "setInterval(() => {}, 1000);"],
+    { detached: true, stdio: ["ignore", 1, 2] },
+  );
+  child.unref();
+  writeFileSync(${JSON.stringify(escapedPipePidFile)}, String(child.pid));
+  console.log(JSON.stringify({ status: "SUCCESS", response: "done" }));
+  process.exit(0);
+} else if (argv.some((arg) => arg.includes("SUCCESS_LEFTOVER"))) {
+  const child = spawn(
+    process.execPath,
+    [
+      "-e",
+      "setTimeout(() => { require('node:fs').writeFileSync(" +
+        JSON.stringify(${JSON.stringify(leftoverMarkerFile)}) +
+        ", 'late'); }, 500);",
+    ],
+    { stdio: "ignore" },
+  );
+  writeFileSync(${JSON.stringify(leftoverPidFile)}, String(child.pid));
+  console.log(JSON.stringify({ status: "SUCCESS", response: "done" }));
+  process.exit(0);
 } else if (argv.some((arg) => arg.includes("SLOW"))) {
   setTimeout(() => process.exit(0), 60000);
 } else {
@@ -283,14 +310,48 @@ describe("Antigravity CLI delegation", () => {
     }
   });
 
-  it("bounds settlement when an escaped descendant holds stdio open", async () => {
+  it("kills detached descendants on timeout", async () => {
     const pidFile = join(dir, "escaped.pid");
+    rmSync(pidFile, { force: true });
+    let escapedPid = 0;
+    try {
+      const result = await delegateWithAntigravityCli({
+        task: "ESCAPED_STDIO",
+        cwd: dir,
+        binaryPath: fakeBinary,
+        timeoutMs: 1000,
+      });
+      escapedPid = Number(readFileSync(pidFile, "utf8")) || 0;
+      expect(result.ok).toBe(false);
+      expect(result.error).toContain("timed out");
+      expect(escapedPid).toBeGreaterThan(0);
+      expect(() => process.kill(escapedPid, 0)).toThrow();
+    } finally {
+      if (escapedPid === 0) {
+        try {
+          escapedPid = Number(readFileSync(pidFile, "utf8")) || 0;
+        } catch {
+          // no child was started
+        }
+      }
+      if (escapedPid > 0) {
+        try {
+          process.kill(escapedPid, "SIGKILL");
+        } catch {
+          // already gone
+        }
+      }
+    }
+  });
+
+  it("bounds settlement when an escaped descendant holds stdio open", async () => {
+    const pidFile = join(dir, "escaped-pipe.pid");
     rmSync(pidFile, { force: true });
     let escapedPid = 0;
     try {
       const started = Date.now();
       const result = await delegateWithAntigravityCli({
-        task: "ESCAPED_STDIO",
+        task: "ESCAPED_PIPE",
         cwd: dir,
         binaryPath: fakeBinary,
         timeoutMs: 1000,
@@ -313,6 +374,36 @@ describe("Antigravity CLI delegation", () => {
       if (escapedPid > 0) {
         try {
           process.kill(escapedPid, "SIGKILL");
+        } catch {
+          // already gone
+        }
+      }
+    }
+  });
+
+  it("cleans leftover same-group processes before reporting success", async () => {
+    const pidFile = join(dir, "leftover.pid");
+    const markerFile = join(dir, "leftover-late.txt");
+    rmSync(pidFile, { force: true });
+    rmSync(markerFile, { force: true });
+    let leftoverPid = 0;
+    try {
+      const result = await delegateWithAntigravityCli({
+        task: "SUCCESS_LEFTOVER",
+        cwd: dir,
+        binaryPath: fakeBinary,
+        timeoutMs: 5000,
+      });
+      expect(result.ok).toBe(true);
+      leftoverPid = Number(readFileSync(pidFile, "utf8")) || 0;
+      expect(leftoverPid).toBeGreaterThan(0);
+      await new Promise((resolve) => setTimeout(resolve, 700));
+      expect(existsSync(markerFile)).toBe(false);
+      expect(() => process.kill(leftoverPid, 0)).toThrow();
+    } finally {
+      if (leftoverPid > 0) {
+        try {
+          process.kill(leftoverPid, "SIGKILL");
         } catch {
           // already gone
         }

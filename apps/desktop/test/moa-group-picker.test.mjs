@@ -115,6 +115,43 @@ test("launchability mirrors the primary provider checks the host applies", () =>
     true,
   );
   assert.equal(moaGroupLaunchable(null, providers), false);
+
+  // Image-only primary models are rejected by session launch itself.
+  const imageGeneration = [
+    { providerId: "p1", modelId: "image-only" },
+    { providerId: "p1", modelId: "gpt-image-1" },
+    { providerId: "p1", modelId: "dual" },
+  ];
+  const providerModels = {
+    p1: [
+      { modelId: "image-only", modalities: { input: ["text"], output: ["image"] } },
+      { modelId: "dual", modalities: { input: ["text"], output: ["text", "image"] } },
+    ],
+  };
+  assert.equal(
+    moaGroupLaunchable(
+      { ...groupWith("p1"), routes: [{ id: "primary", providerId: "p1", modelId: "image-only" }] },
+      providers,
+      { imageGeneration, providerModels },
+    ),
+    false,
+  );
+  assert.equal(
+    moaGroupLaunchable(
+      { ...groupWith("p1"), routes: [{ id: "primary", providerId: "p1", modelId: "gpt-image-1" }] },
+      providers,
+      { imageGeneration },
+    ),
+    false,
+  );
+  assert.equal(
+    moaGroupLaunchable(
+      { ...groupWith("p1"), routes: [{ id: "primary", providerId: "p1", modelId: "dual" }] },
+      providers,
+      { imageGeneration, providerModels },
+    ),
+    true,
+  );
 });
 
 test("a usable session override wins over the global default", () => {
@@ -524,6 +561,6 @@ test("composer hides the model picker only in strategy mode with an active model
     "utf8",
   );
   assert.match(picker, /onActiveGroupChange\?: \(active: boolean\) => void;/);
-  assert.match(picker, /const activeGroupLaunchable = moaGroupLaunchable\(activeGroup, providers\)/);
+  assert.match(picker, /const activeGroupLaunchable = moaGroupLaunchable\(activeGroup, providers, \{/);
   assert.match(picker, /activeGroupCallbackRef\.current\?\.\(activeGroupLaunchable\)/);
 });

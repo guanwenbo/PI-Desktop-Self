@@ -10,13 +10,18 @@
  * and retries only the global-default half.
  */
 import type {
+  ImageGenerationBindings,
+  ModelInfo,
   MoaConfig,
   MoaConfigGetResult,
   MoaModelGroup,
   MoaSessionGroupUpdateResult,
   ProviderPublic,
 } from "@pi-desktop/shared";
-import { ANTIGRAVITY_CLI_PROVIDER_ID } from "@pi-desktop/shared";
+import {
+  ANTIGRAVITY_CLI_PROVIDER_ID,
+  isImageOnlyChatModel,
+} from "@pi-desktop/shared";
 import { moaErrorKey, normalizeMoaConfig } from "./settings/moa-settings";
 
 export type MoaGroupOption = {
@@ -54,16 +59,23 @@ export type MoaPrimaryProviderState = Pick<
   "id" | "enabled" | "hasSecret" | "authKind"
 >;
 
+export type MoaLaunchContext = {
+  imageGeneration?: ImageGenerationBindings | null;
+  providerModels?: Record<string, readonly ModelInfo[]>;
+};
+
 /**
  * Whether the group's primary route can launch: the same structural checks as
- * the host resolver plus a provider that exists, is enabled, and has a
- * credential (or requires none). Antigravity CLI cannot be a MoA primary.
- * `moaGroupUsable` is only structural; the composer uses this to decide whether
- * strategy+MoA actually owns the model choice.
+ * the host resolver plus a provider that exists, is enabled, has a credential
+ * (or requires none), and is not an image-only conversation model. Antigravity
+ * CLI cannot be a MoA primary. `moaGroupUsable` is only structural; the
+ * composer uses this to decide whether strategy+MoA actually owns the model
+ * choice.
  */
 export function moaGroupLaunchable(
   group: MoaModelGroup | null | undefined,
   providers: readonly MoaPrimaryProviderState[],
+  context?: MoaLaunchContext,
 ): boolean {
   if (!group || group.enabled === false) return false;
   const routes = Array.isArray(group.routes) ? group.routes : [];
@@ -77,7 +89,23 @@ export function moaGroupLaunchable(
   if (primary.providerId === ANTIGRAVITY_CLI_PROVIDER_ID) return false;
   const provider = providers.find((candidate) => candidate.id === primary.providerId);
   if (!provider || provider.enabled !== true) return false;
-  return provider.authKind === "none" || provider.hasSecret === true;
+  if (provider.authKind !== "none" && provider.hasSecret !== true) return false;
+  if (context) {
+    const model = context.providerModels?.[primary.providerId]?.find(
+      (candidate) => candidate.modelId === primary.modelId,
+    );
+    if (
+      isImageOnlyChatModel(
+        context.imageGeneration,
+        primary.providerId,
+        primary.modelId,
+        model,
+      )
+    ) {
+      return false;
+    }
+  }
+  return true;
 }
 
 function groupLabel(group: MoaModelGroup): string {
