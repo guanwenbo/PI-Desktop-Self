@@ -2,6 +2,16 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const esEntries: ChangelogEntry[] = [
   {
+    version: "0.36.0",
+    date: "2026-12-29",
+    highlights: [
+      "Los subagentes de revisión de código ahora aceptan un resultado vacío: cuando no hay nada que encontrar lo dicen, y cada hallazgo debe citar una línea de archivo o una comparación observada antes/después.",
+      "La puntuación de referencia de MoA ya no trata la coincidencia entre candidatos como prueba independiente; la discrepancia es motivo para revisar la evidencia, no para votar.",
+      "Desarrollo de plugins: una entrada rota ya no desinstala el plugin en ejecución, las escrituras de paquetes y habilidades son atómicas, y actualizar una habilidad vinculada conserva el enlace simbólico.",
+      "Las suites E2E de varias etapas ahora fallan cuando una etapa planificada nunca se ejecutó, y los espacios de evaluación rechazan archivos de política, estado de flujo de trabajo y enlaces simbólicos.",
+    ],
+  },
+  {
     version: "0.33.6",
     date: "2026-12-28",
     highlights: [

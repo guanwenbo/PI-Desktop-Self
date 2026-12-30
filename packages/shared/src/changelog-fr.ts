@@ -2,6 +2,16 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const frEntries: ChangelogEntry[] = [
   {
+    version: "0.36.0",
+    date: "2026-12-29",
+    highlights: [
+      "Les sous-agents de revue de code acceptent désormais un résultat vide : quand il n'y a rien à signaler ils le disent, et chaque constat doit citer une ligne de fichier ou une comparaison avant/après observée.",
+      "La notation de référence MoA ne considère plus l'accord entre candidats comme une preuve indépendante ; le désaccord invite à vérifier les preuves plutôt qu'à voter.",
+      "Développement de plugins : un point d'entrée cassé ne désinstalle plus le plugin en cours, les écritures de paquets et de compétences sont atomiques, et la mise à jour d'une compétence liée conserve son lien symbolique.",
+      "Les suites E2E multi-étapes échouent désormais si une étape prévue n'a jamais tourné, et les espaces d'évaluation rejettent les fichiers de politique, l'état du workflow et les liens symboliques.",
+    ],
+  },
+  {
     version: "0.33.6",
     date: "2026-12-28",
     highlights: [

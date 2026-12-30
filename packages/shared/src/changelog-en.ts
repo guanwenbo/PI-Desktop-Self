@@ -2,6 +2,16 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const enEntries: ChangelogEntry[] = [
   {
+    version: "0.36.0",
+    date: "2026-12-29",
+    highlights: [
+      "Code review subagents now allow an empty result: when there is nothing to find they say so, and every finding must cite a file line or an observed before/after comparison.",
+      "MoA reference scoring no longer treats agreement between candidates as independent proof; disagreement is a reason to inspect the evidence rather than to vote.",
+      "Plugin development: a broken entry point no longer takes down the running plugin, package and skill writes are atomic, and updating a linked skill keeps its symlink.",
+      "Multi-stage E2E suites now fail when a planned stage never ran, and evaluation workspaces reject policy files, workflow state, and symlinks.",
+    ],
+  },
+  {
     version: "0.33.6",
     date: "2026-12-28",
     highlights: [

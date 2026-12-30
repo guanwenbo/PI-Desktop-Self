@@ -2,6 +2,16 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const ptBREntries: ChangelogEntry[] = [
   {
+    version: "0.36.0",
+    date: "2026-12-29",
+    highlights: [
+      "Subagentes de revisão de código agora aceitam um resultado vazio: quando não há nada a encontrar eles dizem isso, e cada achado precisa citar uma linha de arquivo ou uma comparação antes/depois observada.",
+      "A pontuação de referência do MoA não trata mais a concordância entre candidatos como prova independente; a divergência é motivo para inspecionar as evidências, não para votar.",
+      "Desenvolvimento de plugins: um ponto de entrada quebrado não desinstala mais o plugin em execução, gravações de pacotes e habilidades são atômicas, e atualizar uma habilidade vinculada mantém o symlink.",
+      "Suítes E2E de várias etapas agora falham quando uma etapa planejada nunca rodou, e os workspaces de avaliação rejeitam arquivos de política, estado de fluxo de trabalho e symlinks.",
+    ],
+  },
+  {
     version: "0.33.6",
     date: "2026-12-28",
     highlights: [

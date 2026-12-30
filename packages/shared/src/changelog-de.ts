@@ -2,6 +2,16 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const deEntries: ChangelogEntry[] = [
   {
+    version: "0.36.0",
+    date: "2026-12-29",
+    highlights: [
+      "Code-Review-Subagenten dürfen jetzt ein leeres Ergebnis liefern: Gibt es nichts zu finden, sagen sie es, und jeder Befund muss eine Dateizeile oder einen beobachteten Vorher/Nachher-Vergleich nennen.",
+      "Die MoA-Referenzbewertung wertet Übereinstimmung zwischen Kandidaten nicht mehr als unabhängigen Beweis; Abweichung ist ein Grund, die Belege zu prüfen, statt abzustimmen.",
+      "Plugin-Entwicklung: Ein kaputter Einstiegspunkt deinstalliert das laufende Plugin nicht mehr, Paket- und Skill-Schreibvorgänge sind atomar, und das Aktualisieren eines verknüpften Skills behält den Symlink.",
+      "Mehrstufige E2E-Suiten schlagen jetzt fehl, wenn eine geplante Stufe nie lief; Bewertungs-Arbeitsbereiche lehnen Richtliniendateien, Workflow-Zustand und Symlinks ab.",
+    ],
+  },
+  {
     version: "0.33.6",
     date: "2026-12-28",
     highlights: [

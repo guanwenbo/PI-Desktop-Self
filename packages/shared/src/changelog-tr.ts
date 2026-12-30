@@ -2,6 +2,16 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const trEntries: ChangelogEntry[] = [
   {
+    version: "0.36.0",
+    date: "2026-12-29",
+    highlights: [
+      "Kod inceleme alt ajanları artık boş bir sonuca izin veriyor: bulunacak bir şey yoksa bunu söylüyorlar ve her bulgu bir dosya satırı veya gözlemlenen bir önce/sonra karşılaştırması belirtmek zorunda.",
+      "MoA referans puanlaması adaylar arasındaki uzlaşmayı artık bağımsız kanıt saymıyor; anlaşmazlık oy vermek değil, kanıtı incelemek için bir nedendir.",
+      "Eklenti geliştirme: bozuk bir giriş noktası artık çalışan eklentiyi kaldırmıyor, paket ve beceri yazımları atomik ve bağlantılı bir beceriyi güncellemek sembolik bağlantıyı koruyor.",
+      "Çok aşamalı E2E paketleri planlanan bir aşama hiç çalışmadığında yeşil özet yerine başarısız oluyor ve değerlendirme çalışma alanları politika dosyalarını, iş akışı durumunu ve sembolik bağlantıları reddediyor.",
+    ],
+  },
+  {
     version: "0.33.6",
     date: "2026-12-28",
     highlights: [
